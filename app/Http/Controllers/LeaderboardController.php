@@ -60,7 +60,7 @@ class LeaderboardController extends Controller
         }
 
         $tournament = Tournament::find($tournamentId);
-        $isFinal = $tournament && $tournament->status === Tournament::CLOSED;
+        $isFinal = $tournament ? $tournament->is_completed : false;
         $hasFee = $tournament && $tournament->has_fee;
 
         // ✅ Dùng TournamentRankService để lấy rank + label chuẩn theo logic getRank

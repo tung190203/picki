@@ -58,8 +58,9 @@ class TournamentRankService
 
         $groups = $type->groups()->get();
 
-        // TH 1: không có group
-        if ($groups->isEmpty()) {
+        // TH 1: Round Robin thuần hoặc không có group
+        // Thể thức đánh vòng tròn không chia bảng và không có đồng hạng.
+        if ((int) $type->format === TournamentType::FORMAT_ROUND_ROBIN || $groups->isEmpty()) {
             $rankings = $this->buildRankingsNoGroups($type);
             return [
                 'group_rankings' => [],
@@ -229,49 +230,11 @@ class TournamentRankService
             $rankingRules = $this->extractRankingRules($type);
             $allMatches = Matches::where('tournament_type_id', $type->id)
                 ->where('status', 'completed')
+                ->with(['results', 'stages'])
                 ->get();
 
             $rankings = $rankings->sort(function ($a, $b) use ($rankingRules, $allMatches) {
-                if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) return 1;
-                if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) return -1;
-
-                foreach ($rankingRules as $ruleId) {
-                    switch ($ruleId) {
-                        case TournamentType::RANKING_WIN_DRAW_LOSE_POINTS:
-                            if ($a['points'] !== $b['points']) return $b['points'] <=> $a['points'];
-                            break;
-                        case TournamentType::RANKING_WIN_RATE:
-                            if (($a['win_rate'] ?? 0) !== ($b['win_rate'] ?? 0)) {
-                                return ($b['win_rate'] ?? 0) <=> ($a['win_rate'] ?? 0);
-                            }
-                            break;
-                        case TournamentType::RANKING_SETS_WON:
-                            if (($a['sets_diff'] ?? 0) !== ($b['sets_diff'] ?? 0)) {
-                                return ($b['sets_diff'] ?? 0) <=> ($a['sets_diff'] ?? 0);
-                            }
-                            break;
-                        case TournamentType::RANKING_POINTS_WON:
-                            if ($a['point_diff'] !== $b['point_diff']) {
-                                return $b['point_diff'] <=> $a['point_diff'];
-                            }
-                            break;
-                        case TournamentType::RANKING_HEAD_TO_HEAD:
-                            $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $allMatches);
-                            if ($h2h !== 0) return $h2h;
-                            break;
-                        case TournamentType::RANKING_RANDOM_DRAW:
-                            return $a['team_id'] <=> $b['team_id'];
-                        case TournamentType::RANKING_GOALS_SCORED:
-                            if (($a['points_for'] ?? 0) !== ($b['points_for'] ?? 0)) {
-                                return ($b['points_for'] ?? 0) <=> ($a['points_for'] ?? 0);
-                            }
-                            break;
-                    }
-                }
-                if ($a['point_diff'] !== $b['point_diff']) {
-                    return $b['point_diff'] <=> $a['point_diff'];
-                }
-                return $a['team_id'] <=> $b['team_id'];
+                return $this->compareRoundRobinEntries($a, $b, $rankingRules, $allMatches);
             })->values();
 
             $rankIndex = 0;
@@ -283,6 +246,7 @@ class TournamentRankService
                 $item['overall_rank'] = $rankIndex;
                 $item['_rank'] = $rankIndex;
                 $item['rank_label'] = "Hạng {$rankIndex}";
+                $item['pending_tie'] = false;
                 $item['_is_champion'] = ($hasAnyPlayed || $isTournamentCompleted) && ($rankIndex === 1);
                 return $item;
             });
@@ -389,8 +353,10 @@ class TournamentRankService
             $completedMatchesInGroup = $allMatches->where('group_id', $group->id)->count();
             $isGroupFinished = $totalMatchesInGroup > 0 && $totalMatchesInGroup === $completedMatchesInGroup;
 
+            $isRoundRobin = (int) $type->format === TournamentType::FORMAT_ROUND_ROBIN;
+
             $tiedTeamIds = [];
-            if ($isGroupFinished) {
+            if ($isGroupFinished && ! $isRoundRobin) {
                 $clusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules);
                 foreach ($clusters as $cluster) {
                     foreach ($cluster['team_ids'] as $tid) {
@@ -403,7 +369,7 @@ class TournamentRankService
                 return $item;
             });
 
-            if ($isGroupFinished) {
+            if ($isGroupFinished && ! $isRoundRobin) {
                 $rankings = $this->manualTiebreakerService->applyManualToGroup(
                     $rankings,
                     (int) $type->id,
@@ -421,7 +387,7 @@ class TournamentRankService
                 return [
                     'group_id' => $group->id,
                     'group_name' => $group->name,
-                    'need_draw_lots' => null,
+                    'need_draw_lots' => $isRoundRobin ? false : null,
                     'advanced_team_ids' => null,
                     'rankings' => $rankings,
                 ];
@@ -430,7 +396,9 @@ class TournamentRankService
             return [
                 'group_id' => $group->id,
                 'group_name' => $group->name,
-                'need_draw_lots' => $this->computeNeedDrawLots($rankings, $numAdvancingForGroup, $rankingRules, (int) $type->id, (int) $group->id),
+                'need_draw_lots' => $isRoundRobin
+                    ? false
+                    : $this->computeNeedDrawLots($rankings, $numAdvancingForGroup, $rankingRules, (int) $type->id, (int) $group->id),
                 'advanced_team_ids' => $this->computeAdvancedTeamIds($rankings, $numAdvancingForGroup),
                 'rankings' => $rankings,
             ];
@@ -589,53 +557,15 @@ class TournamentRankService
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
         } else {
-            // Round Robin có groups
+            // Round Robin: phân định thứ hạng tuyệt đối, không đồng hạng
             $rankingRules = $this->extractRankingRules($type);
             $allMatches = Matches::where('tournament_type_id', $type->id)
                 ->where('status', 'completed')
+                ->with(['results', 'stages'])
                 ->get();
 
             $overallRankings = $overallRankings->sort(function ($a, $b) use ($rankingRules, $allMatches) {
-                if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) return 1;
-                if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) return -1;
-
-                foreach ($rankingRules as $ruleId) {
-                    switch ($ruleId) {
-                        case TournamentType::RANKING_WIN_DRAW_LOSE_POINTS:
-                            if ($a['points'] !== $b['points']) return $b['points'] <=> $a['points'];
-                            break;
-                        case TournamentType::RANKING_WIN_RATE:
-                            if (($a['win_rate'] ?? 0) !== ($b['win_rate'] ?? 0)) {
-                                return ($b['win_rate'] ?? 0) <=> ($a['win_rate'] ?? 0);
-                            }
-                            break;
-                        case TournamentType::RANKING_SETS_WON:
-                            if (($a['sets_diff'] ?? 0) !== ($b['sets_diff'] ?? 0)) {
-                                return ($b['sets_diff'] ?? 0) <=> ($a['sets_diff'] ?? 0);
-                            }
-                            break;
-                        case TournamentType::RANKING_POINTS_WON:
-                            if ($a['point_diff'] !== $b['point_diff']) {
-                                return $b['point_diff'] <=> $a['point_diff'];
-                            }
-                            break;
-                        case TournamentType::RANKING_HEAD_TO_HEAD:
-                            $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $allMatches);
-                            if ($h2h !== 0) return $h2h;
-                            break;
-                        case TournamentType::RANKING_RANDOM_DRAW:
-                            return $a['team_id'] <=> $b['team_id'];
-                        case TournamentType::RANKING_GOALS_SCORED:
-                            if (($a['points_for'] ?? 0) !== ($b['points_for'] ?? 0)) {
-                                return ($b['points_for'] ?? 0) <=> ($a['points_for'] ?? 0);
-                            }
-                            break;
-                    }
-                }
-                if ($a['point_diff'] !== $b['point_diff']) {
-                    return $b['point_diff'] <=> $a['point_diff'];
-                }
-                return $a['team_id'] <=> $b['team_id'];
+                return $this->compareRoundRobinEntries($a, $b, $rankingRules, $allMatches);
             })->values();
 
             $rankIndex = 0;
@@ -646,6 +576,7 @@ class TournamentRankService
                 $rankIndex++;
                 $item['overall_rank'] = $rankIndex;
                 $item['rank_label'] = "Hạng {$rankIndex}";
+                $item['pending_tie'] = false;
                 $item['_is_champion'] = ($hasAnyPlayed || $isTournamentCompleted) && ($rankIndex === 1);
                 return $item;
             });
@@ -1067,14 +998,25 @@ class TournamentRankService
                 $pWon += $leg->home_team_id == $teamId ? $hScore : $aScore;
                 $pLost += $leg->home_team_id == $teamId ? $aScore : $hScore;
 
-                $totalPoints += $leg->points;
-                if ($leg->winner_id === null) {
-                    $draws++;
-                } elseif ((int) $leg->winner_id === (int) $teamId) {
-                    $wins++;
-                    $totalPoints += 3;
+                if ($leg->winner_id !== null) {
+                    if ((int) $leg->winner_id === (int) $teamId) {
+                        $wins++;
+                        $totalPoints += 3;
+                    } else {
+                        $losses++;
+                    }
                 } else {
-                    $losses++;
+                    $myScore = $leg->home_team_id == $teamId ? $hScore : $aScore;
+                    $oppScore = $leg->home_team_id == $teamId ? $aScore : $hScore;
+                    if ($myScore > $oppScore) {
+                        $wins++;
+                        $totalPoints += 3;
+                    } elseif ($myScore < $oppScore) {
+                        $losses++;
+                    } else {
+                        $draws++;
+                        $totalPoints += 1;
+                    }
                 }
                 continue;
             }
@@ -1093,15 +1035,25 @@ class TournamentRankService
             $setsWon += $leg->home_team_id == $teamId ? $homeSetWins : $awaySetWins;
             $setsLost += $leg->home_team_id == $teamId ? $awaySetWins : $homeSetWins;
 
-            $totalPoints += $leg->points;
-            if ($leg->winner_id === null) {
-                $draws++;
-            } elseif ((int) $leg->winner_id === (int) $teamId) {
-                $wins++;
-                $totalPoints += 3;
+            if ($leg->winner_id !== null) {
+                if ((int) $leg->winner_id === (int) $teamId) {
+                    $wins++;
+                    $totalPoints += 3;
+                } else {
+                    $losses++;
+                }
             } else {
-                // ponytail: thua = 0 điểm xếp hạng (giống GroupStandingRanker)
-                $losses++;
+                $mySetWins = $leg->home_team_id == $teamId ? $homeSetWins : $awaySetWins;
+                $oppSetWins = $leg->home_team_id == $teamId ? $awaySetWins : $homeSetWins;
+                if ($mySetWins > $oppSetWins) {
+                    $wins++;
+                    $totalPoints += 3;
+                } elseif ($mySetWins < $oppSetWins) {
+                    $losses++;
+                } else {
+                    $draws++;
+                    $totalPoints += 1;
+                }
             }
 
             $pWon += $leg->results->where('team_id', $teamId)->sum('score');
@@ -1153,6 +1105,75 @@ class TournamentRankService
         return $rankings->take($numAdvancing)->pluck('team_id')->map(fn($id) => (int) $id)->all();
     }
 
+    /**
+     * So sánh 2 đội trong BXH đánh vòng tròn (luôn phân định thứ hạng tuyệt đối, không đồng hạng).
+     */
+    private function compareRoundRobinEntries(array $a, array $b, array $rankingRules, Collection $matches): int
+    {
+        if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) return 1;
+        if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) return -1;
+
+        foreach ($rankingRules as $ruleId) {
+            switch ((int) $ruleId) {
+                case TournamentType::RANKING_WIN_DRAW_LOSE_POINTS:
+                    if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
+                        return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
+                    }
+                    break;
+                case TournamentType::RANKING_WIN_RATE:
+                    if (($a['win_rate'] ?? 0) !== ($b['win_rate'] ?? 0)) {
+                        return ($b['win_rate'] ?? 0) <=> ($a['win_rate'] ?? 0);
+                    }
+                    break;
+                case TournamentType::RANKING_SETS_WON:
+                    if (($a['sets_diff'] ?? 0) !== ($b['sets_diff'] ?? 0)) {
+                        return ($b['sets_diff'] ?? 0) <=> ($a['sets_diff'] ?? 0);
+                    }
+                    break;
+                case TournamentType::RANKING_POINTS_WON:
+                    if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
+                        return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
+                    }
+                    break;
+                case TournamentType::RANKING_HEAD_TO_HEAD:
+                    $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $matches);
+                    if ($h2h !== 0) return $h2h;
+                    break;
+                case TournamentType::RANKING_RANDOM_DRAW:
+                    return ((int) $a['team_id']) <=> ((int) $b['team_id']);
+                case TournamentType::RANKING_GOALS_SCORED:
+                    if (($a['points_for'] ?? 0) !== ($b['points_for'] ?? 0)) {
+                        return ($b['points_for'] ?? 0) <=> ($a['points_for'] ?? 0);
+                    }
+                    break;
+            }
+        }
+
+        // Tie-breaker bổ sung đảm bảo phân định thứ hạng rõ ràng trong vòng tròn
+        if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
+            return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
+        }
+        if (($a['wins'] ?? 0) !== ($b['wins'] ?? 0)) {
+            return ($b['wins'] ?? 0) <=> ($a['wins'] ?? 0);
+        }
+        if (($a['sets_diff'] ?? 0) !== ($b['sets_diff'] ?? 0)) {
+            return ($b['sets_diff'] ?? 0) <=> ($a['sets_diff'] ?? 0);
+        }
+        if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
+            return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
+        }
+        if (($a['points_for'] ?? 0) !== ($b['points_for'] ?? 0)) {
+            return ($b['points_for'] ?? 0) <=> ($a['points_for'] ?? 0);
+        }
+
+        $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $matches);
+        if ($h2h !== 0) {
+            return $h2h;
+        }
+
+        return ((int) $a['team_id']) <=> ((int) $b['team_id']);
+    }
+
     private function getHeadToHeadResultForRank($teamA, $teamB, $matches): int
     {
         $h2hMatches = $matches->filter(function ($m) use ($teamA, $teamB) {
@@ -1162,14 +1183,46 @@ class TournamentRankService
 
         if ($h2hMatches->isEmpty()) return 0;
 
-        $aWins = 0; $bWins = 0;
+        $aWins = 0;
+        $bWins = 0;
+        $aPoints = 0;
+        $bPoints = 0;
+
         foreach ($h2hMatches as $m) {
-            if ($m->winner_id == $teamA) $aWins++;
-            elseif ($m->winner_id == $teamB) $bWins++;
+            $isRally = $m->relationLoaded('stages') ? $m->stages->isNotEmpty() : false;
+            if ($isRally) {
+                $activeStage = $m->stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                    ?? $m->stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $m->stages->first();
+                $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
+                $awayScore = (int) ($activeStage->cumulative_score_b ?? 0);
+            } elseif ($m->relationLoaded('results') && $m->results->isNotEmpty()) {
+                $homeScore = (int) $m->results->where('team_id', $m->home_team_id)->sum('score');
+                $awayScore = (int) $m->results->where('team_id', $m->away_team_id)->sum('score');
+            } else {
+                $homeScore = 0;
+                $awayScore = 0;
+            }
+
+            $aPoints += ($m->home_team_id == $teamA) ? $homeScore : $awayScore;
+            $bPoints += ($m->home_team_id == $teamB) ? $homeScore : $awayScore;
+
+            $winnerId = $m->winner_id !== null ? (int) $m->winner_id : null;
+            if ($winnerId === null && $homeScore !== $awayScore) {
+                $winnerId = $homeScore > $awayScore ? (int) $m->home_team_id : (int) $m->away_team_id;
+            }
+
+            if ($winnerId === (int) $teamA) {
+                $aWins++;
+            } elseif ($winnerId === (int) $teamB) {
+                $bWins++;
+            }
         }
 
         if ($aWins > $bWins) return -1;
         if ($bWins > $aWins) return 1;
+        if ($aPoints > $bPoints) return -1;
+        if ($bPoints > $aPoints) return 1;
         return 0;
     }
 }

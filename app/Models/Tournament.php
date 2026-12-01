@@ -411,21 +411,16 @@ class Tournament extends Model
 
     public function getIsCompletedAttribute(): bool
     {
-        if ($this->status === self::CLOSED) {
-            return true;
-        }
+        $counts = \App\Models\Matches::query()
+            ->join('tournament_types', 'tournament_types.id', '=', 'matches.tournament_type_id')
+            ->where('tournament_types.tournament_id', $this->id)
+            ->where('matches.is_bye', false)
+            ->selectRaw('count(*) as total_count')
+            ->selectRaw('sum(case when matches.status != ? then 1 else 0 end) as pending_count', [\App\Models\Matches::STATUS_COMPLETED])
+            ->first();
 
-        $tournamentType = $this->tournamentTypes->first();
-        if (!$tournamentType) {
-            return false;
-        }
-
-        $allMatches = $tournamentType->matches()->get();
-        if ($allMatches->isEmpty()) {
-            return false;
-        }
-
-        return $allMatches->every(fn($m) => $m->status === 'completed');
+        return (int) ($counts->total_count ?? 0) > 0
+            && (int) ($counts->pending_count ?? 0) === 0;
     }
 
     public function getPosterUrlAttribute()

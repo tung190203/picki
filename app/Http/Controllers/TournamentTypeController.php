@@ -3138,6 +3138,7 @@ class TournamentTypeController extends Controller
         // ✅ Dùng TournamentRankService - single source of truth
         $result = $this->rankService->compute((int) $type->id);
         return ResponseHelper::success([
+            "is_completed" => (bool) ($type->tournament?->is_completed ?? false),
             "group_rankings" => $result["group_rankings"],
             "overall_rankings" => $result["overall_rankings"],
             "rankings" => $result["overall_rankings"],
