@@ -47,6 +47,18 @@ class TiebreakerController extends Controller
     {
         $this->ensureCanEdit($tournamentType, $request);
 
+        if ((int) $tournamentType->format === TournamentType::FORMAT_ROUND_ROBIN) {
+            return ResponseHelper::success([
+                'tournament_type_id' => $tournamentType->id,
+                'group_id' => $group->id,
+                'group_finished' => false,
+                'num_advancing' => 0,
+                'ranking_rules' => $this->extractRankingRules($tournamentType),
+                'existing_manual' => (object)[],
+                'clusters' => [],
+            ]);
+        }
+
         $rankingRules = $this->extractRankingRules($tournamentType);
         $standings = GroupStandingRanker::rank($group, $rankingRules);
 
@@ -79,6 +91,10 @@ class TiebreakerController extends Controller
     public function store(Request $request, TournamentType $tournamentType, Group $group)
     {
         $this->ensureCanEdit($tournamentType, $request);
+
+        if ((int) $tournamentType->format === TournamentType::FORMAT_ROUND_ROBIN) {
+            return ResponseHelper::error('Thể thức đấu vòng tròn không hỗ trợ đồng hạng hoặc bốc thăm.', 422);
+        }
 
         $data = $request->validate([
             'rankings' => 'required|array|min:2',
