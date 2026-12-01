@@ -443,6 +443,248 @@ class TournamentRankConsistencyTest extends TestCase
         $this->assertSame(7, $rows[$teams[3]->id]['rank']);
     }
 
+    /**
+     * BXH khi đánh vòng tròn thuần (FORMAT_ROUND_ROBIN) không bao giờ có đồng hạng:
+     * kể cả khi 3 đội bằng điểm + bằng hiệu số (cycle H2H), rank vẫn phải là 1, 2, 3, 4 duy nhất
+     * và pending_tie luôn = false.
+     */
+    public function test_round_robin_never_has_tied_ranks_even_in_cycle(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
+            'format_specific_config' => [['ranking' => [1, 4, 5]]],
+            'match_rules' => [],
+        ]);
+
+        $teams = collect(range(1, 4))->map(fn($i) => Team::create([
+            'name' => "RR Team $i",
+            'tournament_id' => $tournament->id,
+        ]));
+        foreach ($teams as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore) use ($type): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'round' => 1,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // T0, T1, T2 tạo vòng tròn đồng điểm (6đ) và đồng hiệu số (+4):
+        // T0 > T1 (11-9), T1 > T2 (11-9), T2 > T0 (11-9), và cả 3 đều thắng T3 (11-7)
+        $play($teams[0], $teams[1], 11, 9);
+        $play($teams[1], $teams[2], 11, 9);
+        $play($teams[2], $teams[0], 11, 9);
+        $play($teams[0], $teams[3], 11, 7);
+        $play($teams[1], $teams[3], 11, 7);
+        $play($teams[2], $teams[3], 11, 7);
+
+        (new MatchesController())->recalculateRankings($type->id);
+
+        $computed = app(TournamentRankService::class)->compute($type->id);
+        $overall = $computed['overall_rankings'];
+
+        $this->assertSame([], $computed['group_rankings']);
+        $this->assertCount(4, $overall);
+
+        $ranks = array_column($overall, 'overall_rank');
+        $this->assertSame([1, 2, 3, 4], $ranks, 'Vòng tròn phải có thứ hạng duy nhất 1, 2, 3, 4 (không đồng hạng).');
+
+        foreach ($overall as $idx => $row) {
+            $expectedRank = $idx + 1;
+            $this->assertSame("Hạng {$expectedRank}", $row['rank_label']);
+            $this->assertFalse($row['pending_tie'] ?? false, 'Vòng tròn không được gắn cờ pending_tie.');
+        }
+
+        // Đội T3 thua cả 3 trận đứng hạng 4
+        $this->assertSame($teams[3]->id, $overall[3]['team_id']);
+
+        // Kiểm tra API leaderboard cũng trả về rank duy nhất 1, 2, 3, 4
+        $controller = new LeaderboardController(app(TournamentRankService::class));
+        $request = Request::create("/api/tournaments/{$tournament->id}/leaderboard", 'GET');
+        $request->setUserResolver(fn() => null);
+        $response = $controller->index($request, $tournament->id);
+        $rows = json_decode($response->getContent(), true)['data']['leaderboard'] ?? [];
+
+        $this->assertSame([1, 2, 3, 4], array_column($rows, 'rank'));
+    }
+
+    /**
+     * Round Robin có stale group (ví dụ chuyển từ Mixed -> Round Robin) vẫn phải
+     * tính BXH phẳng không đồng hạng, không trả group_rankings/pending_tie.
+     */
+    public function test_round_robin_ignores_stale_groups_and_has_no_ties(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
+            'format_specific_config' => [['ranking' => [1, 4, 5]]],
+            'match_rules' => [],
+        ]);
+
+        $teams = collect(range(1, 3))->map(fn($i) => Team::create([
+            'name' => "Stale Group Team $i",
+            'tournament_id' => $tournament->id,
+        ]));
+        foreach ($teams as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        // Tạo stale group giống trường hợp đổi từ Mixed sang Round Robin
+        $group = \App\Models\Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $group->teams()->attach($teams->pluck('id')->all());
+
+        // 2 đội hòa nhau trên điểm + hiệu số tổng, nhưng T1 thắng trực tiếp T0
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore) use ($type): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'round' => 1,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // T1 thắng T0 (11-9), T0 thắng T2 (11-7), T2 thắng T1 (11-7)
+        // → T0: 3đ (+2), T1: 3đ (-2), T2: 3đ (0)
+        $play($teams[1], $teams[0], 11, 9);
+        $play($teams[0], $teams[2], 11, 7);
+        $play($teams[2], $teams[1], 11, 7);
+
+        $computed = app(TournamentRankService::class)->compute($type->id);
+
+        $this->assertSame([], $computed['group_rankings']);
+        $this->assertSame([1, 2, 3], array_column($computed['overall_rankings'], 'overall_rank'));
+        $this->assertSame(
+            [$teams[0]->id, $teams[2]->id, $teams[1]->id],
+            array_column($computed['overall_rankings'], 'team_id')
+        );
+    }
+
+    /**
+     * Khi 2 đội bằng điểm và bằng hiệu số trong vòng tròn, đối đầu trực tiếp (H2H)
+     * — kể cả hiệu số H2H khi đá 2 lượt 1-1 — phải phân định thứ hạng rõ ràng.
+     */
+    public function test_round_robin_breaks_tie_by_h2h_and_two_leg_h2h_diff(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
+            'format_specific_config' => [['ranking' => [1, 4, 5]]],
+            'match_rules' => [],
+        ]);
+
+        $teamA = Team::create(['name' => 'Team A', 'tournament_id' => $tournament->id]);
+        $teamB = Team::create(['name' => 'Team B', 'tournament_id' => $tournament->id]);
+        $teamC = Team::create(['name' => 'Team C', 'tournament_id' => $tournament->id]);
+        foreach ([$teamA, $teamB, $teamC] as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore, int $leg = 1) use ($type): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'round' => $leg,
+                'leg' => $leg,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // 2 lượt giữa A và B: A thắng 11-9 (+2), B thắng 11-5 (+6) → hòa 1-1, H2H point diff B tốt hơn (+4)
+        // Trận với C: A thắng C 11-3 (+8), B thắng C 11-11? Dùng 11-7 (+4) cho B → tổng A: 6đ (+6), B: 6đ (+6)
+        $play($teamA, $teamB, 11, 9, 1);
+        $play($teamB, $teamA, 11, 5, 2);
+        $play($teamA, $teamC, 11, 1, 1); // A +10 → tổng A = +2 -6 +10 = +6
+        $play($teamB, $teamC, 11, 9, 1); // B +2  → tổng B = -2 +6 +2  = +6
+
+        $computed = app(TournamentRankService::class)->compute($type->id);
+        $overall = $computed['overall_rankings'];
+
+        $this->assertSame([1, 2, 3], array_column($overall, 'overall_rank'));
+        // B có hiệu số đối đầu H2H tốt hơn (+4 vs -4) nên B xếp trên A dù team_id lớn hơn
+        $this->assertSame($teamB->id, $overall[0]['team_id']);
+        $this->assertSame($teamA->id, $overall[1]['team_id']);
+        $this->assertSame($teamC->id, $overall[2]['team_id']);
+    }
+
+    /**
+     * is_completed và is_final chỉ = true khi TOÀN BỘ trận đấu (không tính bye) của giải
+     * đã được xác nhận kết quả (status = completed), không chỉ dựa vào status = CLOSED.
+     */
+    public function test_is_completed_is_true_only_when_all_matches_are_completed(): void
+    {
+        $tournament = $this->makeTournament(); // status = CLOSED
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
+            'format_specific_config' => [['ranking' => [1, 4, 5]]],
+            'match_rules' => [],
+        ]);
+
+        $teamA = Team::create(['name' => 'Team A', 'tournament_id' => $tournament->id]);
+        $teamB = Team::create(['name' => 'Team B', 'tournament_id' => $tournament->id]);
+        $teamC = Team::create(['name' => 'Team C', 'tournament_id' => $tournament->id]);
+        foreach ([$teamA, $teamB, $teamC] as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        // Chưa có trận nào → dù status = CLOSED thì is_completed vẫn phải false
+        $this->assertFalse($tournament->fresh()->is_completed);
+
+        // Tạo 3 trận vòng tròn: 2 trận completed, 1 trận còn pending
+        $this->playMatch($type, $teamA, $teamB, 1);
+        $this->playMatch($type, $teamB, $teamC, 2);
+        $pendingMatch = Matches::create([
+            'tournament_type_id' => $type->id,
+            'round' => 3,
+            'home_team_id' => $teamA->id,
+            'away_team_id' => $teamC->id,
+            'status' => Matches::STATUS_PENDING,
+        ]);
+
+        (new MatchesController())->recalculateRankings($type->id);
+
+        $this->assertFalse($tournament->fresh()->is_completed, 'Còn trận chưa xác nhận kết quả thì is_completed phải false.');
+
+        $controller = new LeaderboardController(app(TournamentRankService::class));
+        $request = Request::create("/api/tournaments/{$tournament->id}/leaderboard", 'GET');
+        $request->setUserResolver(fn() => null);
+        $payloadPending = json_decode($controller->index($request, $tournament->id)->getContent(), true)['data'];
+        $this->assertFalse($payloadPending['is_final']);
+
+        // Xác nhận kết quả trận cuối cùng → lúc này tất cả trận đã completed
+        $pendingMatch->update([
+            'status' => Matches::STATUS_COMPLETED,
+            'winner_id' => $teamA->id,
+        ]);
+        MatchResult::create(['match_id' => $pendingMatch->id, 'team_id' => $teamA->id, 'score' => 11, 'set_number' => 1]);
+        MatchResult::create(['match_id' => $pendingMatch->id, 'team_id' => $teamC->id, 'score' => 7, 'set_number' => 1]);
+
+        $this->assertTrue($tournament->fresh()->is_completed, 'Tất cả trận đã completed thì is_completed phải true.');
+
+        $payloadDone = json_decode($controller->index($request, $tournament->id)->getContent(), true)['data'];
+        $this->assertTrue($payloadDone['is_final']);
+    }
+
     // =========== Helpers ===========
 
     /**

@@ -90,9 +90,10 @@ class GroupStandingRanker
         )->values();
 
         // ✅ A.6 — Đánh dấu team thuộc cụm đồng hạng (cho FE hiển thị badge + modal)
-        // Chỉ xét đồng hạng khi VÒNG BẢNG ĐÃ KẾT THÚC.
+        // Chỉ xét đồng hạng khi VÒNG BẢNG ĐÃ KẾT THÚC và KHÔNG phải thể thức Vòng tròn thuần.
         // Nếu còn trận chưa đá xong → pending_tie luôn = false (chưa xác định được).
-        $isGroupFinished = app(ManualTiebreakerService::class)->isGroupFinished($group);
+        $isRoundRobin = (int) ($group->tournamentType?->format ?? 0) === \App\Models\TournamentType::FORMAT_ROUND_ROBIN;
+        $isGroupFinished = ! $isRoundRobin && app(ManualTiebreakerService::class)->isGroupFinished($group);
 
         if ($isGroupFinished) {
             $tiedClusters = $manualService->findTiedClusters($sorted, $rankingRules);
