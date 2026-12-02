@@ -33,6 +33,10 @@ class MiniTournamentSearchController extends Controller
 
         if ($isMap) {
             $items = $query
+                ->whereHas('competitionLocation', function ($q) {
+                    $q->whereNotNull('latitude')
+                        ->whereNotNull('longitude');
+                })
                 ->select([
                     'id', 'name', 'poster', 'start_time', 'end_time',
                     'has_fee', 'fee_amount', 'max_players', 'sport_id', 'status',
