@@ -498,6 +498,15 @@ class SearchV2Controller extends Controller
 
     private function mapResponse($query, string $tab, array $params): \Illuminate\Http\JsonResponse
     {
+        // map_mode: với kèo đấu / giải đấu chỉ trả về các mục có sân đấu đầy đủ lat/lng
+        // (không trả về trong data và không tính vào meta.total).
+        if (in_array($tab, [SearchFilterConfig::TAB_MATCH, SearchFilterConfig::TAB_TOURNAMENT], true)) {
+            $query->whereHas('competitionLocation', function ($q) {
+                $q->whereNotNull('latitude')
+                    ->whereNotNull('longitude');
+            });
+        }
+
         // map_mode always returns ALL matching items (per_page is intentionally ignored)
         $items = $query->get();
         $userId = Auth::check() ? Auth::id() : null;
