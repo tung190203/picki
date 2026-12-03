@@ -28,7 +28,9 @@ class TournamentTypeResource extends JsonResource
             'num_legs_label' => $this->num_legs_label,
             'match_rules' => $this->normalizeMatchRules($this->match_rules),
             'scoring_type' => $this->resource->getScoringType(),
-            'stage_points' => array_values($ruleConfig['stage_points'] ?? []),
+            'stage_points' => is_array($ruleConfig['stage_points'] ?? null)
+                ? array_values($ruleConfig['stage_points'])
+                : [],
             'rules' => $this->rules,
             'rules_file_path' => $this->rules_file_path ? asset('storage/' . $this->rules_file_path) : null,
             'format_specific_config' => $this->normalizeFormatSpecificConfig($this->format_specific_config),
