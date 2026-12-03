@@ -570,6 +570,10 @@ class CourtBoardService
      */
     public function applyAssignmentsToNewKnockoutMatches(TournamentType $type): void
     {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('court_assignments')) {
+            return;
+        }
+
         $tournament = $type->tournament;
         if (!$tournament) {
             return;
