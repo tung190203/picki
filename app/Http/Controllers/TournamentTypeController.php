@@ -216,8 +216,8 @@ class TournamentTypeController extends Controller
                 $type->rules = $validated['rules'];
                 $type->save();
             }
-            if (array_key_exists('num_legs', $validated)) {
-                $type->num_legs = $validated['num_legs'];
+            if (array_key_exists('num_legs', $validated) && $validated['num_legs'] !== null) {
+                $type->num_legs = (int) $validated['num_legs'];
                 $type->save();
             }
 
@@ -285,7 +285,13 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
-            return ResponseHelper::error('Có lỗi xảy ra khi tạo lịch thi đấu', 500);
+            \Log::error('autoGenerateMatches() failed', [
+                'tournament_type_id' => $tournamentType->id,
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return ResponseHelper::error('Có lỗi xảy ra khi xếp bảng tự động', 500);
         }
     }
 
@@ -542,8 +548,8 @@ class TournamentTypeController extends Controller
             }
 
             // Ghi đè số lượt đấu
-            if (array_key_exists('num_legs', $validated)) {
-                $tournamentType->num_legs = $validated['num_legs'];
+            if (array_key_exists('num_legs', $validated) && $validated['num_legs'] !== null) {
+                $tournamentType->num_legs = (int) $validated['num_legs'];
             }
 
             $tournamentType->save();
@@ -637,7 +643,7 @@ class TournamentTypeController extends Controller
         }
 
         $config = $type->format_specific_config ?? [];
-        $numLegs = $type->num_legs ?? 1;
+        $numLegs = max(1, (int) ($type->num_legs ?? 1));
 
         // Chọn branch theo format
         switch ($type->format) {
@@ -1196,7 +1202,9 @@ class TournamentTypeController extends Controller
         // Chỉ chạy khi cross_group_ranking.enabled VÀ num_advancing_teams=1
         // (mỗi bảng chỉ lấy Nhất). Khi num_advancing_teams>=2, mỗi bảng đã có Nhất+Nhì
         // đi tiếp, không cần so sánh Nhì tốt nhất giữa các bảng.
-        $crossGroupRaw = $mainConfig['cross_group_ranking'] ?? [];
+        $crossGroupRaw = is_array($mainConfig['cross_group_ranking'] ?? null)
+            ? $mainConfig['cross_group_ranking']
+            : [];
         $crossGroupEval = $this->crossGroupRankingService->evaluate($type, $crossGroupRaw);
 
         if ($crossGroupEval['applied']) {
@@ -1679,7 +1687,7 @@ class TournamentTypeController extends Controller
             return;
         }
 
-        $numLegs = (int) ($type->num_legs ?? 1);
+        $numLegs = max(1, (int) ($type->num_legs ?? 1));
 
         $allRound2Matches = Matches::where('tournament_type_id', $type->id)
             ->where('round', 2)
@@ -2481,7 +2489,7 @@ class TournamentTypeController extends Controller
             $tournamentId,
             $knockoutNextMatchesById
         ) {
-            $numLegs = (int) ($type->num_legs ?? 1);
+            $numLegs = max(1, (int) ($type->num_legs ?? 1));
             $sortedMatches = $roundMatches->sortBy('id')->values();
             $matchGroups = $sortedMatches->chunk($numLegs);
 
@@ -2888,7 +2896,7 @@ class TournamentTypeController extends Controller
             ->max('round') ?? 2;
 
         $allKnockoutRounds = $knockoutMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $advancementRules, $finalKnockoutRound, $tournamentId, $knockoutNextMatchesById) {
-            $numLegs = (int) ($type->num_legs ?? 1);
+            $numLegs = max(1, (int) ($type->num_legs ?? 1));
             $sortedMatches = $roundMatches->sortBy('id')->values();
             $matchGroups = $sortedMatches->chunk($numLegs);
 
@@ -4158,6 +4166,12 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
+            \Log::error('assignTeamsAndGenerate() failed', [
+                'tournament_type_id' => $tournamentType->id,
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
             return ResponseHelper::error('Có lỗi xảy ra khi sắp xếp đội', 500);
         }
     }
@@ -4168,7 +4182,7 @@ class TournamentTypeController extends Controller
     protected function generateMatchesForTypeWithAssignedTeams(TournamentType $type)
     {
         $config = $type->format_specific_config ?? [];
-        $numLegs = $type->num_legs ?? 1;
+        $numLegs = max(1, (int) ($type->num_legs ?? 1));
 
         switch ($type->format) {
             case TournamentType::FORMAT_ROUND_ROBIN:
@@ -4330,7 +4344,9 @@ class TournamentTypeController extends Controller
         // Chỉ chạy khi cross_group_ranking.enabled VÀ num_advancing_teams=1
         // (mỗi bảng chỉ lấy Nhất). Khi num_advancing_teams>=2, mỗi bảng đã có Nhất+Nhì
         // đi tiếp, không cần so sánh Nhì tốt nhất giữa các bảng.
-        $crossGroupRaw = $mainConfig['cross_group_ranking'] ?? [];
+        $crossGroupRaw = is_array($mainConfig['cross_group_ranking'] ?? null)
+            ? $mainConfig['cross_group_ranking']
+            : [];
         $crossGroupEval = $this->crossGroupRankingService->evaluate($type, $crossGroupRaw);
 
         if ($crossGroupEval['applied']) {
@@ -4583,7 +4599,7 @@ class TournamentTypeController extends Controller
         if ($teams->count() < 2) return;
 
         $config = $type->format_specific_config ?? [];
-        $numLegs = $type->num_legs ?? 1;
+        $numLegs = max(1, (int) ($type->num_legs ?? 1));
 
         // generateMixed với preserveKnockout=false vì knockout đã bị xóa ở trên
         $this->generateMixed($type, $teams, $config, $numLegs, false);
