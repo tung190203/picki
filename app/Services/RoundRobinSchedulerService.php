@@ -287,6 +287,9 @@ class RoundRobinSchedulerService
                 if ($b['wins'] !== $a['wins']) {
                     return $b['wins'] - $a['wins'];
                 }
+                if (abs($b['win_rate'] - $a['win_rate']) > 0.01) {
+                    return $b['win_rate'] <=> $a['win_rate'];
+                }
                 if (abs($b['avg_point_diff'] - $a['avg_point_diff']) > 0.01) {
                     return $b['avg_point_diff'] <=> $a['avg_point_diff'];
                 }
