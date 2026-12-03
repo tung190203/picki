@@ -255,6 +255,35 @@ class MatchesController extends Controller
         $this->recalculateRankings($match->tournament_type_id);
     }
 
+    /**
+     * Trigger cập nhật BXH + đẩy đội vào vòng kế tiếp (vòng bảng → knockout, bán kết → chung kết / tranh hạng 3)
+     * sau khi một trận đấu hoàn thành (dùng cho Rally Scoring / MatchStageService).
+     */
+    public function handleCompletedMatchAdvancement(Matches $match): void
+    {
+        $match->loadMissing('tournamentType');
+        $tournamentType = $match->tournamentType;
+        if (!$tournamentType) {
+            return;
+        }
+
+        $numLegs = max(1, (int) ($tournamentType->num_legs ?? 1));
+        $winnerTeamId = $match->winner_id ? (int) $match->winner_id : null;
+
+        if (
+            $numLegs === 1 &&
+            $winnerTeamId &&
+            in_array((int) $tournamentType->format, [
+                TournamentType::FORMAT_MIXED,
+                TournamentType::FORMAT_ELIMINATION,
+            ], true)
+        ) {
+            $this->advanceWinnerToNextRound($match, $winnerTeamId);
+        }
+
+        $this->recalculateRankings($match->tournament_type_id);
+    }
+
     private function advanceWinnerToNextRound($match, $winnerTeamId)
     {
         $tournamentType = $match->tournamentType;
@@ -1458,6 +1487,7 @@ class MatchesController extends Controller
 
             // Đồng bộ kết quả trận rally sang MatchResult (1 set duy nhất với điểm lũy kế chặng cuối)
             app(\App\Services\MatchStageService::class)->syncToMatchResult($match);
+            $match->load('results');
 
             $this->processMatchCompletionBig($match, $tournament, $setsPerMatch);
         } else {
