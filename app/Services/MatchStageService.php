@@ -624,6 +624,9 @@ class MatchStageService
         // Đồng bộ won_match và điểm lũy kế cho MatchResult theo winner
         $this->syncToMatchResult($match);
 
+        // Cập nhật BXH + tự động đẩy đội vào vòng kế tiếp (vòng bảng -> knockout, bán kết -> chung kết / tranh hạng 3)
+        app(\App\Http\Controllers\MatchesController::class)->handleCompletedMatchAdvancement($match);
+
         TournamentMatchUpdated::dispatch($match);
     }
 }

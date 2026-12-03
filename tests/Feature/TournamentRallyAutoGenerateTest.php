@@ -137,4 +137,63 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $res->assertStatus(200);
         $this->assertGreaterThan(0, $type->matches()->count());
     }
+
+    /**
+     * Khi nhập xong tất cả các trận vòng bảng theo thể thức Rally (qua MatchStageService),
+     * các trận Bán kết (round 2) phải tự động được fill đúng Nhất/Nhì từng bảng,
+     * và sau khi nhập xong Bán kết thì Chung kết + Tranh hạng 3 cũng tự động được fill.
+     */
+    public function test_rally_completing_pool_and_knockout_stages_auto_fills_next_rounds(): void
+    {
+        [$creator, $tournament, $type, $teams] = $this->makeRallyMixedTournament();
+
+        $this->actingAs($creator, 'api')
+            ->postJson("/api/tournament-types/{$type->id}/auto-generate-matches")
+            ->assertStatus(200);
+
+        $stageService = app(\App\Services\MatchStageService::class);
+
+        $completeRallyMatch = function (\App\Models\Matches $match, bool $homeWins) use ($stageService, $creator): void {
+            $stages = [
+                ['stage_no' => 1, 'cumulative_score_a' => $homeWins ? 10 : 7,  'cumulative_score_b' => $homeWins ? 7 : 10],
+                ['stage_no' => 2, 'cumulative_score_a' => $homeWins ? 20 : 14, 'cumulative_score_b' => $homeWins ? 14 : 20],
+                ['stage_no' => 3, 'cumulative_score_a' => $homeWins ? 30 : 21, 'cumulative_score_b' => $homeWins ? 21 : 30],
+            ];
+            $stageService->upsertStages($match->fresh(), $stages, $creator->id);
+        };
+
+        // Hoàn thành toàn bộ 12 trận vòng bảng (round = 1)
+        $poolMatches = $type->matches()->where('round', 1)->orderBy('id')->get();
+        $this->assertCount(12, $poolMatches);
+
+        foreach ($poolMatches as $match) {
+            // Đội có team_id nhỏ hơn luôn thắng để có thứ hạng rõ ràng 1, 2, 3, 4 trong mỗi bảng
+            $homeWins = (int) $match->home_team_id < (int) $match->away_team_id;
+            $completeRallyMatch($match, $homeWins);
+        }
+
+        // Kiểm tra 2 trận Bán kết (round = 2) đã được fill đủ cả home & away
+        $semiMatches = $type->matches()->where('round', 2)->orderBy('id')->get();
+        $this->assertCount(2, $semiMatches);
+
+        foreach ($semiMatches as $semi) {
+            $this->assertNotNull($semi->home_team_id, 'Bán kết phải được fill home_team_id sau khi xong vòng bảng Rally.');
+            $this->assertNotNull($semi->away_team_id, 'Bán kết phải được fill away_team_id sau khi xong vòng bảng Rally.');
+        }
+
+        // Hoàn thành 2 trận Bán kết → Chung kết & Tranh hạng 3 phải tự động được fill
+        $semiWinners = [];
+        $semiLosers = [];
+        foreach ($semiMatches as $semi) {
+            $completeRallyMatch($semi, true);
+            $semiWinners[] = (int) $semi->home_team_id;
+            $semiLosers[] = (int) $semi->away_team_id;
+        }
+
+        $finalMatch = $type->matches()->where('round', 3)->where('is_third_place', false)->firstOrFail();
+        $thirdPlaceMatch = $type->matches()->where('is_third_place', true)->firstOrFail();
+
+        $this->assertEqualsCanonicalizing($semiWinners, [(int) $finalMatch->home_team_id, (int) $finalMatch->away_team_id]);
+        $this->assertEqualsCanonicalizing($semiLosers, [(int) $thirdPlaceMatch->home_team_id, (int) $thirdPlaceMatch->away_team_id]);
+    }
 }
