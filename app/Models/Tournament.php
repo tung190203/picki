@@ -512,6 +512,10 @@ class Tournament extends Model
 
     public function hasScoringPermission(int $userId): bool
     {
+        if (User::isAppAdmin($userId)) {
+            return true;
+        }
+
         return $this->staff->contains(
             fn($staff) =>
             (int) $staff->pivot->user_id === $userId

@@ -722,6 +722,10 @@ class MiniTournament extends Model
 
     public function hasScoringPermission(int $userId): bool
     {
+        if (User::isAppAdmin($userId)) {
+            return true;
+        }
+
         // Organizer + BTC + Trọng tài đều được nhập điểm
         return $this->hasOrganizerOrStaff($userId) || $this->hasReferee($userId);
     }
