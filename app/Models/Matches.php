@@ -150,6 +150,10 @@ class Matches extends Model
      */
     public function isClaimedByAnotherReferee(int $userId): bool
     {
+        if (User::isAppAdmin($userId)) {
+            return false;
+        }
+
         if (!in_array($this->live_status, [
             self::LIVE_STATUS_PLAYING,
             self::LIVE_STATUS_TIMEOUT,

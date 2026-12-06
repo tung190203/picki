@@ -1241,6 +1241,18 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     }
 
     /**
+     * Kiểm tra user có phải admin toàn app (role = admin hoặc is_super_admin = true).
+     */
+    public static function isAppAdmin(?int $userId): bool
+    {
+        if (!$userId) {
+            return false;
+        }
+
+        return self::isAdmin($userId) || self::isSuperAdmin($userId);
+    }
+
+    /**
      * Clear is_admin and is_super_admin cache for a user.
      * Call this when user's role or is_super_admin changes.
      */

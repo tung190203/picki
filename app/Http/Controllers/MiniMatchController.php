@@ -486,7 +486,7 @@ class MiniMatchController extends Controller
             }
         }
 
-        if (!$miniTournament->hasOrganizerOrStaff(Auth::id())) {
+        if (!$miniTournament->hasOrganizerOrStaff(Auth::id()) && !User::isAppAdmin(Auth::id())) {
             return ResponseHelper::error('Bạn không có quyền sửa trận đấu', 403);
         }
 
@@ -877,7 +877,7 @@ class MiniMatchController extends Controller
         $tournament = $match->miniTournament;
         $sportId = $tournament->sport_id;
         $currentUserId = Auth::id();
-        $isOrganizer = $tournament->hasOrganizerOrStaff($currentUserId);
+        $isOrganizer = $tournament->hasOrganizerOrStaff($currentUserId) || User::isAppAdmin($currentUserId);
         $isReferee = $tournament->hasReferee($currentUserId);
 
         // Kiểm tra quyền xác nhận
