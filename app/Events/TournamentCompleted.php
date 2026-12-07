@@ -37,4 +37,12 @@ class TournamentCompleted
             new PrivateChannel('channel-name'),
         ];
     }
+
+    public function broadcastWith(): array
+    {
+        return [
+            'tournament_id' => $this->tournament->id,
+            'status' => $this->tournament->status,
+        ];
+    }
 }

@@ -40,22 +40,54 @@ class TournamentScoreUpdated implements ShouldBroadcastNow
             'tournament_id' => $this->tournamentId,
             'trigger_match_id' => $this->match->id,
             'version' => (int) $this->match->match_version,
-            'matches' => self::snapshot($this->tournamentId),
+            'matches' => self::snapshot($this->tournamentId, $this->match->id),
         ];
     }
 
     /**
-     * Snapshot các trận đang diễn ra của giải.
+     * Snapshot các trận đang diễn ra của giải (+ trận vừa trigger để FE nhận
+     * trạng thái finish/completed ngay khi chốt trận).
      *
-     * is_going_on = đã bắt đầu (started_at khác null) VÀ chưa confirm kết quả.
-     * Trận chưa bắt đầu / đã confirm sẽ không vào danh sách — picker chỉ cần
-     * những trận có thể đổi tỉ số trong tương lai gần.
+     * Chỉ lấy trận đang đá + trigger_match để payload luôn nhỏ hơn giới hạn 10KB của Pusher,
+     * kể cả với các giải đông đội (50-200+ trận).
      */
-    public static function snapshot(int $tournamentId): array
+    public static function snapshot(int $tournamentId, ?int $triggerMatchId = null): array
     {
-        return static::buildQuery($tournamentId)
-            ->with('results')
-            ->get()
+        $query = static::buildQuery($tournamentId)
+            ->where(function (Builder $q) use ($triggerMatchId) {
+                $q->where(function (Builder $live) {
+                    $live->whereNotNull('started_at')
+                        ->where(function (Builder $st) {
+                            $st->whereNull('status')
+                                ->orWhere('status', '!=', Matches::STATUS_COMPLETED);
+                        })
+                        ->where(function (Builder $ls) {
+                            $ls->whereNull('live_status')
+                                ->orWhere('live_status', '!=', Matches::LIVE_STATUS_FINISHED);
+                        })
+                        ->where(function (Builder $confirm) {
+                            $confirm->whereNull('home_team_confirm')
+                                ->orWhere('home_team_confirm', '!=', 1)
+                                ->orWhereNull('away_team_confirm')
+                                ->orWhere('away_team_confirm', '!=', 1);
+                        });
+                });
+
+                if ($triggerMatchId !== null) {
+                    $q->orWhere('matches.id', $triggerMatchId);
+                }
+            })
+            ->with('results');
+
+        $rows = $query->get();
+
+        // Đảm bảo trận trigger luôn đứng đầu và giới hạn tối đa 40 trận (~7.6KB < 10240B Pusher)
+        if ($triggerMatchId !== null) {
+            $rows = $rows->sortByDesc(fn (Matches $m) => (int) $m->id === $triggerMatchId ? 1 : 0)->values();
+        }
+        $rows = $rows->take(40);
+
+        return $rows
             ->map(function (Matches $m) {
                 $currentSet = (int) ($m->current_set ?: 1);
                 // Phải lấy dòng của ĐỘI NHÀ: `team_score` là điểm của chính đội đó,
