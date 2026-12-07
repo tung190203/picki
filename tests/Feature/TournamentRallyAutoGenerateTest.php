@@ -196,4 +196,31 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $this->assertEqualsCanonicalizing($semiWinners, [(int) $finalMatch->home_team_id, (int) $finalMatch->away_team_id]);
         $this->assertEqualsCanonicalizing($semiLosers, [(int) $thirdPlaceMatch->home_team_id, (int) $thirdPlaceMatch->away_team_id]);
     }
+
+    /**
+     * Không cho phép gọi POST /api/tournament-types/store tạo trùng tournament_type thứ 2
+     * trên cùng một giải đấu.
+     */
+    public function test_store_blocks_duplicate_tournament_type_for_same_tournament(): void
+    {
+        [$creator, $tournament, $type] = $this->makeRallyMixedTournament();
+
+        $dupRes = $this->actingAs($creator, 'api')->postJson('/api/tournament-types/store', [
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_MIXED,
+            'match_rules' => [
+                ['stage_points' => [10, 20, 30]],
+            ],
+            'format_specific_config' => [[
+                'pool_stage' => [
+                    'number_competing_teams' => 2,
+                    'num_advancing_teams' => 2,
+                ],
+                'ranking' => [1, 4, 5],
+            ]],
+        ]);
+
+        $dupRes->assertStatus(409);
+        $this->assertSame(1, TournamentType::where('tournament_id', $tournament->id)->count());
+    }
 }
