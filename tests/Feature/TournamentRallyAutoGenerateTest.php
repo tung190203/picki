@@ -768,6 +768,13 @@ class TournamentRallyAutoGenerateTest extends TestCase
             ]);
         $rallyRes3->assertStatus(200)
             ->assertJsonCount(1, 'data.stages')
-            ->assertJsonPath('data.stages.0.cumulative_score_b', 8);
+            ->assertJsonPath('data.stages.0.cumulative_score_b', 8)
+            ->assertJsonPath('data.is_final', true);
+
+        // GET /api/matches/{matchId}/stages cũng phải trả is_final
+        $this->actingAs($creator, 'api')
+            ->getJson("/api/matches/{$match->id}/stages")
+            ->assertStatus(200)
+            ->assertJsonPath('data.is_final', true);
     }
 }
