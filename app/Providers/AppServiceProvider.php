@@ -93,22 +93,7 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureRateLimiting(): void
     {
-        $isLocalOrDev = in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true);
-
-        RateLimiter::for('api', function (Request $request) use ($isLocalOrDev) {
-            if ($isLocalOrDev) {
-                return Limit::none();
-            }
-
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
-        });
-
-        RateLimiter::for('clubs', function (Request $request) use ($isLocalOrDev) {
-            if ($isLocalOrDev) {
-                return Limit::none();
-            }
-
-            return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
-        });
+        // Đã gom toàn bộ định nghĩa RateLimiter ('api', 'clubs', 'auth-strict')
+        // về RouteServiceProvider::boot() để tránh bị ghi đè chéo giữa 2 provider.
     }
 }
