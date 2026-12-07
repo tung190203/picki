@@ -641,7 +641,8 @@ class UserController extends Controller
             ->with([
                 'createdBy', 'club', 'sport',
                 'tournamentStaffs', 'competitionLocation',
-                'teams', 'participants',
+                'teams' => fn($q) => $q->withCount(['members', 'guestMembers']),
+                'participants',
                 'tournamentTypes.groups.matches.homeTeam',
                 'tournamentTypes.groups.matches.awayTeam',
                 'tournamentTypes.groups.matches.results',
@@ -707,7 +708,8 @@ class UserController extends Controller
             ->with([
                 'createdBy', 'club', 'sport',
                 'tournamentStaffs', 'competitionLocation',
-                'teams', 'participants',
+                'teams' => fn($q) => $q->withCount(['members', 'guestMembers']),
+                'participants',
                 'tournamentTypes.groups.matches.homeTeam',
                 'tournamentTypes.groups.matches.awayTeam',
                 'tournamentTypes.groups.matches.results',

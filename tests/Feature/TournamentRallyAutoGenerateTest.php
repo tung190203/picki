@@ -223,4 +223,110 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $dupRes->assertStatus(409);
         $this->assertSame(1, TournamentType::where('tournament_id', $tournament->id)->count());
     }
+
+    /**
+     * Kiểm tra is_final trong API bracket:
+     * - Round Robin: mọi trận (kể cả vòng cuối) đều is_final = false.
+     * - Mixed/Elimination khi filter theo court/referee chỉ chứa Bán kết: Bán kết vẫn phải is_final = false.
+     */
+    public function test_bracket_is_final_is_accurate_for_round_robin_and_filtered_mixed(): void
+    {
+        [$creator, $tournament, $type] = $this->makeRallyMixedTournament();
+
+        $this->actingAs($creator, 'api')
+            ->postJson("/api/tournament-types/{$type->id}/auto-generate-matches")
+            ->assertStatus(200);
+
+        // Gán Bán kết (round 2) sang sân 2, Chung kết (round 3) ở sân 1
+        $type->matches()->where('round', 2)->update(['court' => 2]);
+        $type->matches()->where('round', 3)->update(['court' => 1]);
+
+        // Filter theo court=2 (chỉ có Bán kết) → is_final phải là false (không bị nhảy thành true)
+        $filteredRes = $this->actingAs($creator, 'api')
+            ->getJson("/api/tournament-types/{$type->id}/bracket?court=2");
+        $filteredRes->assertStatus(200);
+        $knockoutRounds = $filteredRes->json('data.knockout_stage');
+        $this->assertNotEmpty($knockoutRounds);
+        foreach ($knockoutRounds as $roundData) {
+            foreach ($roundData['matches'] as $m) {
+                $this->assertFalse((bool) $m['is_final'], 'Bán kết khi filter theo sân không được đánh is_final = true.');
+            }
+        }
+
+        // Round Robin: mọi vòng (kể cả vòng cuối) đều is_final = false
+        $sport = Sport::firstOrCreate(['slug' => 'pickleball'], ['name' => 'Pickleball']);
+        $rrTournament = Tournament::create([
+            'name' => 'RR Bracket Test',
+            'sport_id' => $sport->id,
+            'start_date' => now()->addDay(),
+            'end_date' => now()->addDays(2),
+            'duration' => 1440,
+            'participant' => 'team',
+            'max_team' => 4,
+            'player_per_team' => 2,
+            'status' => Tournament::OPEN,
+            'created_by' => $creator->id,
+        ]);
+        for ($i = 1; $i <= 4; $i++) {
+            Team::create(['name' => "RR {$i}", 'tournament_id' => $rrTournament->id]);
+        }
+
+        $this->actingAs($creator, 'api')->postJson('/api/tournament-types/store', [
+            'tournament_id' => $rrTournament->id,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
+            'match_rules' => [['sets_per_match' => 1, 'points_to_win_set' => 11, 'winning_rule' => 1]],
+            'format_specific_config' => [['ranking' => [1, 4, 5]]],
+        ])->assertStatus(200);
+
+        $rrType = TournamentType::where('tournament_id', $rrTournament->id)->firstOrFail();
+        $rrRes = $this->actingAs($creator, 'api')
+            ->getJson("/api/tournament-types/{$rrType->id}/bracket");
+        $rrRes->assertStatus(200);
+
+        foreach ($rrRes->json('data.bracket') as $roundData) {
+            foreach ($roundData['matches'] as $m) {
+                $this->assertFalse((bool) $m['is_final'], 'Khi còn nhiều trận chưa xong, tất cả trận Round Robin phải is_final = false.');
+            }
+        }
+
+        // Hoàn thành 5/6 trận → chỉ duy nhất trận còn lại có is_final = true
+        $rrMatches = $rrType->matches()->orderBy('id')->get();
+        $this->assertCount(6, $rrMatches);
+        $lastPendingMatch = $rrMatches->last();
+        foreach ($rrMatches->slice(0, 5) as $m) {
+            $m->update([
+                'status' => \App\Models\Matches::STATUS_COMPLETED,
+                'winner_id' => $m->home_team_id,
+            ]);
+        }
+
+        $rrResOneLeft = $this->actingAs($creator, 'api')
+            ->getJson("/api/tournament-types/{$rrType->id}/bracket");
+        $rrResOneLeft->assertStatus(200);
+
+        $finalMatchIds = [];
+        foreach ($rrResOneLeft->json('data.bracket') as $roundData) {
+            foreach ($roundData['matches'] as $m) {
+                if (!empty($m['is_final'])) {
+                    $finalMatchIds[] = (int) $m['match_id'];
+                }
+            }
+        }
+        $this->assertSame([(int) $lastPendingMatch->id], $finalMatchIds, 'Khi chỉ còn 1 trận chưa hoàn thành, duy nhất trận đó phải có is_final = true.');
+
+        // Hoàn thành nốt trận cuối (6/6) → tất cả lại về is_final = false
+        $lastPendingMatch->update([
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $lastPendingMatch->home_team_id,
+        ]);
+
+        $rrResAllDone = $this->actingAs($creator, 'api')
+            ->getJson("/api/tournament-types/{$rrType->id}/bracket");
+        $rrResAllDone->assertStatus(200);
+        foreach ($rrResAllDone->json('data.bracket') as $roundData) {
+            foreach ($roundData['matches'] as $m) {
+                $this->assertFalse((bool) $m['is_final'], 'Khi đã xong toàn bộ 6/6 trận, không còn trận pending nào là is_final.');
+            }
+        }
+    }
 }
