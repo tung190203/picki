@@ -40,6 +40,8 @@ class MatchesController extends Controller
             ->where('tournament_type_id', $tournamenttypeId)
             ->paginate($validated['per_page'] ?? Matches::PER_PAGE);
 
+        Matches::preloadIsFinal($matches->getCollection());
+
         $data = [
             'matches' => MatchesResource::collection($matches),
         ];
@@ -1353,6 +1355,10 @@ class MatchesController extends Controller
 
         $legWinnerId = $winnerTeamIds[0];
 
+        // Ghi nhận is_final TRƯỚC khi chốt trận (quan trọng với Round Robin:
+        // trận cuối cùng sau khi chuyển status=completed sẽ còn 0 trận pending).
+        $wasFinalBeforeConfirm = $match->isFinal();
+
         // ===================================
         // XỬ LÝ CONFIRM
         // ===================================
@@ -1429,8 +1435,13 @@ class MatchesController extends Controller
 
         TournamentMatchUpdated::dispatch($match->fresh(['results', 'tournamentType.tournament', 'homeTeam.members', 'homeTeam.guestMembers.participant', 'homeTeam.guestMembers.participant.user', 'homeTeam.guestMembers.participant.guarantor', 'awayTeam.members', 'awayTeam.guestMembers.participant', 'awayTeam.guestMembers.participant.user', 'awayTeam.guestMembers.participant.guarantor']));
 
+        $freshMatch = $match->fresh(['results', 'tournamentType.tournament', 'homeTeam.members', 'homeTeam.guestMembers.participant', 'homeTeam.guestMembers.participant.user', 'homeTeam.guestMembers.participant.guarantor', 'awayTeam.members', 'awayTeam.guestMembers.participant', 'awayTeam.guestMembers.participant.user', 'awayTeam.guestMembers.participant.guarantor']);
+        if ($wasFinalBeforeConfirm) {
+            $freshMatch->setIsFinalOverride(true);
+        }
+
         return ResponseHelper::success(
-            new MatchesResource($match->fresh(['results', 'tournamentType.tournament', 'homeTeam.members', 'homeTeam.guestMembers.participant', 'homeTeam.guestMembers.participant.user', 'homeTeam.guestMembers.participant.guarantor', 'awayTeam.members', 'awayTeam.guestMembers.participant', 'awayTeam.guestMembers.participant.user', 'awayTeam.guestMembers.participant.guarantor'])),
+            new MatchesResource($freshMatch),
             'Xác nhận kết quả thành công'
         );
     }
@@ -1468,6 +1479,9 @@ class MatchesController extends Controller
             ? (int) $match->home_team_id
             : (int) $match->away_team_id;
 
+        // Ghi nhận is_final TRƯỚC khi chốt trận (quan trọng với Round Robin)
+        $wasFinalBeforeConfirm = $match->isFinal();
+
         // Cập nhật confirm flags
         if ($isOrganizer) {
             $match->home_team_confirm = true;
@@ -1504,18 +1518,23 @@ class MatchesController extends Controller
             'stages.members.user',
         ]));
 
+        $freshMatch = $match->fresh([
+            'results',
+            'tournamentType.tournament',
+            'homeTeam.members',
+            'homeTeam.guestMembers.participant',
+            'homeTeam.guestMembers.participant.user',
+            'awayTeam.members',
+            'awayTeam.guestMembers.participant',
+            'awayTeam.guestMembers.participant.user',
+            'stages.members.user',
+        ]);
+        if ($wasFinalBeforeConfirm) {
+            $freshMatch->setIsFinalOverride(true);
+        }
+
         return ResponseHelper::success(
-            new MatchesResource($match->fresh([
-                'results',
-                'tournamentType.tournament',
-                'homeTeam.members',
-                'homeTeam.guestMembers.participant',
-                'homeTeam.guestMembers.participant.user',
-                'awayTeam.members',
-                'awayTeam.guestMembers.participant',
-                'awayTeam.guestMembers.participant.user',
-                'stages.members.user',
-            ])),
+            new MatchesResource($freshMatch),
             'Xác nhận kết quả rally thành công'
         );
     }

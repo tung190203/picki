@@ -176,6 +176,7 @@ class MatchDetailResource extends JsonResource
             'is_bye' => $this->is_bye,
             'is_loser_bracket' => $this->is_loser_bracket,
             'is_third_place' => $this->is_third_place,
+            'is_final' => $this->isFinal(),
             'winner_id' => $this->winner_id,
             'has_anchor' => collect()
             ->merge(
