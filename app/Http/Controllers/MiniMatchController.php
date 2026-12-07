@@ -38,59 +38,10 @@ class MiniMatchController extends Controller
         $userId = Auth::id();
         $isOrganizer = $miniTournament->hasOrganizer($userId);
 
-        // Kèo chưa công bố (draft): chỉ organizer xem được nội dung
-        // Với standard format, participant đã confirmed cũng được thấy matches
-        $isConfirmedParticipant = false;
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT && !$isOrganizer) {
-            $isConfirmedParticipant = $miniTournament->participants()
-                ->where('user_id', $userId)
-                ->where('is_confirmed', true)
-                ->exists();
-        }
-
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT
-            && !$isOrganizer
-            && !$isConfirmedParticipant
-        ) {
-            return ResponseHelper::success([
-                'matches' => [],
-                'rounds' => [],
-                'match_format' => $miniTournament->match_format,
-                'is_session_started' => $miniTournament->is_session_started,
-                'session_status' => $miniTournament->session_status,
-                'total_matches' => 0,
-                'confirmed_matches' => 0,
-                'current_round' => null,
-                'is_organizer' => false,
-                'tournament' => [
-                    'id' => $miniTournament->id,
-                    'name' => $miniTournament->name,
-                    'status' => $miniTournament->status,
-                    'status_text' => $miniTournament->status_text,
-                    'format' => $miniTournament->format,
-                    'format_text' => $miniTournament->format_text,
-                    'play_mode' => $miniTournament->play_mode,
-                    'play_mode_text' => $miniTournament->play_mode_text,
-                    'sport' => $miniTournament->sport ? [
-                        'id' => $miniTournament->sport->id,
-                        'name' => $miniTournament->sport->name,
-                    ] : null,
-                    'competition_location' => $miniTournament->competitionLocation ? [
-                        'id' => $miniTournament->competitionLocation->id,
-                        'name' => $miniTournament->competitionLocation->name,
-                        'address' => $miniTournament->competitionLocation->address,
-                    ] : null,
-                    'start_time' => $miniTournament->start_time?->toIsoString(),
-                    'end_time' => $miniTournament->end_time?->toIsoString(),
-                ],
-                'participants' => [],
-                'statistics' => [
-                    'total_participants' => 0,
-                    'confirmed_participants' => 0,
-                    'male_participants' => 0,
-                    'female_participants' => 0,
-                ],
-            ], 'Lấy danh sách trận đấu thành công');
+        // Kèo draft hoặc private: chỉ người tạo, BTC/staff, người được add vào kèo,
+        // super admin/app admin và admin CLB (nếu kèo của CLB) mới xem được.
+        if (!$miniTournament->canView($userId)) {
+            return ResponseHelper::error('Bạn không có quyền xem kèo đấu này', 403);
         }
 
         // Load matches with only the relations actually needed by MiniMatchResource.
@@ -349,11 +300,9 @@ class MiniMatchController extends Controller
         $match = MiniMatch::withFullRelations()->findOrFail($matchId);
         $miniTournament = $match->miniTournament;
         $userId = Auth::id();
-        $isOrganizer = $miniTournament->hasOrganizer($userId);
 
-        // Kèo chưa công bố (status = 1 = STATUS_DRAFT): chỉ organizer mới xem được
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT && !$isOrganizer) {
-            return ResponseHelper::error('Kèo đấu chưa được công bố', 403);
+        if (!$miniTournament->canView($userId)) {
+            return ResponseHelper::error('Bạn không có quyền xem trận đấu này', 403);
         }
 
         return ResponseHelper::success(new MiniMatchResource($match), 'Lấy thông tin trận đấu thành công');
@@ -840,8 +789,12 @@ class MiniMatchController extends Controller
         $userId = Auth::id();
         $isOrganizer = $miniTournament->hasOrganizer($userId);
 
-        // Kèo chưa công bố: chỉ organizer mới tạo được QR
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT && !$isOrganizer) {
+        // Kèo chưa công bố: chỉ organizer / admin hệ thống / admin CLB mới tạo được QR
+        if ($miniTournament->status === MiniTournament::STATUS_DRAFT
+            && !$isOrganizer
+            && !User::isAppAdmin($userId)
+            && !$miniTournament->isClubAdmin($userId)
+        ) {
             return ResponseHelper::error('Kèo đấu chưa được công bố', 403);
         }
 
@@ -865,8 +818,12 @@ class MiniMatchController extends Controller
             }
         }
 
-        // Kèo chưa công bố (status = 1 = STATUS_DRAFT): chỉ organizer hoặc referee mới thao tác được
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT && !$miniTournament->hasOrganizerOrStaff(Auth::id())) {
+        // Kèo chưa công bố (status = 1 = STATUS_DRAFT): chỉ organizer / BTC / admin hệ thống / admin CLB mới thao tác được
+        if ($miniTournament->status === MiniTournament::STATUS_DRAFT
+            && !$miniTournament->hasOrganizerOrStaff(Auth::id())
+            && !User::isAppAdmin(Auth::id())
+            && !$miniTournament->isClubAdmin(Auth::id())
+        ) {
             return ResponseHelper::error('Kèo đấu chưa được công bố', 403);
         }
 

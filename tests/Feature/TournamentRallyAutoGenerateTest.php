@@ -637,4 +637,94 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $this->assertSame('Vòng bảng', $byTeamId[$teams[4]->id]['last_round'], 'Đội dừng ở vòng bảng phải có last_round = Vòng bảng.');
         $this->assertSame('Vòng bảng', $byTeamId[$teams[5]->id]['last_round'], 'Đội dừng ở vòng bảng phải có last_round = Vòng bảng.');
     }
+
+    /**
+     * Đảm bảo API POST /api/matches/update/{matchId} lưu thẳng court_id/court + referee_id
+     * cho Admin/BTC giải (không cần setup trước court-board, không xóa điểm cũ khi chỉ gán sân/trọng tài),
+     * đồng thời chặn Trọng tài thường tự ý đổi sân/trọng tài (403).
+     */
+    public function test_update_match_saves_court_and_referee_for_admin_btc_only(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([
+            \App\Events\SuperAdmin\TournamentMatchUpdated::class,
+            \App\Events\MatchScorePublicUpdated::class,
+            \App\Events\TournamentScoreUpdated::class,
+        ]);
+
+        [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
+        $referee = \App\Models\User::factory()->create(['role' => \App\Models\User::PLAYER, 'is_super_admin' => false]);
+        $tournament->staff()->attach($referee->id, ['role' => \App\Models\TournamentStaff::ROLE_REFEREE]);
+
+        $court1 = \App\Models\TournamentCourt::create([
+            'tournament_id' => $tournament->id,
+            'name' => 'Sân 1',
+            'sort_order' => 1,
+        ]);
+        $court2 = \App\Models\TournamentCourt::create([
+            'tournament_id' => $tournament->id,
+            'name' => 'Sân 2',
+            'sort_order' => 2,
+        ]);
+
+        $match = \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[1]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'live_status' => \App\Models\Matches::LIVE_STATUS_WAITING,
+            'is_bye' => false,
+        ]);
+
+        // 1. Admin/BTC gán thẳng court_id + referee_id (không gửi results) -> lưu thành công, không tự đổi sang playing
+        $res = $this->actingAs($creator, 'api')
+            ->postJson("/api/matches/update/{$match->id}", [
+                'court_id' => $court1->id,
+                'referee_id' => $referee->id,
+            ]);
+        $res->assertStatus(200)
+            ->assertJsonPath('data.legs.0.court_id', $court1->id)
+            ->assertJsonPath('data.legs.0.court_name', 'Sân 1')
+            ->assertJsonPath('data.legs.0.court', 1)
+            ->assertJsonPath('data.legs.0.referee.id', $referee->id);
+
+        $match->refresh();
+        $this->assertSame($court1->id, (int) $match->court_id);
+        $this->assertSame(1, (int) $match->court);
+        $this->assertSame($referee->id, (int) $match->referee_id);
+        $this->assertNull($match->started_at, 'Chỉ gán sân/trọng tài không được tự đánh dấu started_at.');
+
+        // 2. Trọng tài thường cố đổi sân -> bị chặn 403
+        $this->actingAs($referee, 'api')
+            ->postJson("/api/matches/update/{$match->id}", [
+                'court_id' => $court2->id,
+            ])
+            ->assertStatus(403);
+
+        // 3. Trọng tài thường gửi điểm (giữ nguyên court_id & referee_id hiện tại) -> vẫn lưu điểm bình thường
+        $this->actingAs($referee, 'api')
+            ->postJson("/api/matches/update/{$match->id}", [
+                'court_id' => $court1->id,
+                'referee_id' => $referee->id,
+                'results' => [
+                    ['set_number' => 1, 'team_id' => $teams[0]->id, 'score' => 11],
+                    ['set_number' => 1, 'team_id' => $teams[1]->id, 'score' => 7],
+                ],
+            ])
+            ->assertStatus(200);
+        $this->assertSame(2, $match->results()->count());
+
+        // 4. Admin/BTC đổi sang sân 2 (không gửi results) -> điểm cũ vẫn giữ nguyên, không bị xóa
+        $this->actingAs($creator, 'api')
+            ->postJson("/api/matches/update/{$match->id}", [
+                'court_id' => $court2->id,
+                'referee_id' => null,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.legs.0.court_id', $court2->id)
+            ->assertJsonPath('data.legs.0.referee', null);
+
+        $this->assertSame(2, $match->results()->count(), 'Đổi sân/trọng tài không được xóa điểm số cũ.');
+    }
 }
