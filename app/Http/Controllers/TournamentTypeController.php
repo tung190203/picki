@@ -2029,12 +2029,30 @@ class TournamentTypeController extends Controller
         $allMatches = $query->get();
         $totalRounds = $allMatches->max('round') ?? 1;
 
+        // ✅ Round Robin: tính động is_final — chỉ trả true cho trận duy nhất còn lại chưa hoàn thành
+        // (tính trên toàn bộ trận thực của giải để không bị sai khi filter theo court/referee_id).
+        $allTournamentMatches = ($refereeId || ($court !== null && $court !== ''))
+            ? $type->matches()->where('is_bye', false)->get(['round', 'home_team_id', 'away_team_id', 'status'])
+            : $allMatches->filter(fn($m) => !($m->is_bye ?? false));
+
+        $pendingPairKeys = $allTournamentMatches
+            ->groupBy(function ($match) {
+                $teams = [(int) $match->home_team_id, (int) $match->away_team_id];
+                sort($teams);
+                return $match->round . ':' . implode('_', $teams);
+            })
+            ->filter(fn($legs) => $legs->contains(fn($l) => $l->status !== 'completed'))
+            ->keys()
+            ->values();
+
+        $lastRemainingPairKey = $pendingPairKeys->count() === 1 ? $pendingPairKeys->first() : null;
+
         // 1. Nhóm theo Round trước để tạo cấu trúc giống Bracket của Elimination
-        $rounds = $allMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $totalRounds, $tournamentId) {
+        $rounds = $allMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $totalRounds, $tournamentId, $lastRemainingPairKey) {
 
             // 2. Trong mỗi Round, nhóm các Leg thành 1 cặp đấu
             $groupedMatches = $roundMatches->groupBy(function ($match) {
-                $teams = [$match->home_team_id, $match->away_team_id];
+                $teams = [(int) $match->home_team_id, (int) $match->away_team_id];
                 sort($teams);
                 return implode('_', $teams);
             })->values();
@@ -2042,7 +2060,7 @@ class TournamentTypeController extends Controller
             return [
                 'round' => $round,
                 'round_name' => "Vòng " . $round, // Hoặc dùng hàm getRoundName nếu muốn
-                'matches' => $groupedMatches->map(function ($legs) use($round, $totalRounds, $tournamentId) {
+                'matches' => $groupedMatches->map(function ($legs) use($round, $totalRounds, $tournamentId, $lastRemainingPairKey) {
                     $leg1 = $legs->firstWhere('leg', 1) ?? $legs->first();
                     $baseHomeId = $leg1->home_team_id;
                     $baseAwayId = $leg1->away_team_id;
@@ -2050,7 +2068,12 @@ class TournamentTypeController extends Controller
                     $homeTotal = 0;
                     $awayTotal = 0;
 
-                    $isFinal = ($round == $totalRounds) && ($legs->count() > 0);
+                    $pairTeams = [(int) $baseHomeId, (int) $baseAwayId];
+                    sort($pairTeams);
+                    $pairKey = $round . ':' . implode('_', $pairTeams);
+
+                    // Chỉ true khi toàn giải vòng tròn còn đúng 1 trận duy nhất chưa hoàn thành
+                    $isFinal = ($lastRemainingPairKey !== null) && ($pairKey === $lastRemainingPairKey);
 
                     // 3. Format Legs — dùng BracketService (hòa set → phá bằng tổng điểm)
                     $formattedLegs = $legs->map(function ($leg) use ($baseHomeId, $baseAwayId, &$homeTotal, &$awayTotal) {
@@ -2147,13 +2170,16 @@ class TournamentTypeController extends Controller
             ? Matches::whereIn('id', $nextMatchIds)->get()->keyBy('id')
             : collect();
 
-        // ✅ FIX: Tìm round chung kết knockout theo từng branch (round cao nhất KHÔNG PHẢI tranh hạng 3)
-        $finalRound = $matches
-            ->filter(fn($m) => !($m->is_third_place ?? false))
-            ->max('round') ?? 1;
+        // ✅ FIX: Tính round chung kết theo toàn bộ trận của tournament_type (không bị ảnh hưởng bởi filter referee_id/court)
+        $allNonThirdMatches = ($refereeId || ($court !== null && $court !== ''))
+            ? $type->matches()->where(function ($q) {
+                $q->where('is_third_place', false)->orWhereNull('is_third_place');
+            })->get(['round', 'bracket_type'])
+            : $matches->filter(fn($m) => !($m->is_third_place ?? false));
 
-        $finalRoundsByBranch = $matches
-            ->filter(fn($m) => !($m->is_third_place ?? false))
+        $finalRound = $allNonThirdMatches->max('round') ?? 1;
+
+        $finalRoundsByBranch = $allNonThirdMatches
             ->groupBy(fn($m) => $m->bracket_type ?? 'main')
             ->map(fn($branchMatches) => $branchMatches->max('round') ?? 1);
 
@@ -2483,13 +2509,20 @@ class TournamentTypeController extends Controller
             ? Matches::whereIn('id', $knockoutNextMatchIds)->get()->keyBy('id')
             : collect();
 
-        // ✅ FIX: Tìm round chung kết knockout theo từng branch (round cao nhất KHÔNG PHẢI tranh hạng 3)
-        $finalKnockoutRound = $knockoutMatches
-            ->filter(fn($m) => !($m->is_third_place ?? false))
-            ->max('round') ?? 2;
+        // ✅ FIX: Tính round chung kết knockout theo toàn bộ trận knockout của tournament_type
+        // (không bị ảnh hưởng bởi filter referee_id/court).
+        $allNonThirdKnockoutMatches = ($refereeId || ($court !== null && $court !== ''))
+            ? $type->matches()
+                ->where('round', '>=', 2)
+                ->where(function ($q) {
+                    $q->where('is_third_place', false)->orWhereNull('is_third_place');
+                })
+                ->get(['round', 'bracket_type'])
+            : $knockoutMatches->filter(fn($m) => !($m->is_third_place ?? false));
 
-        $finalKnockoutRoundsByBranch = $knockoutMatches
-            ->filter(fn($m) => !($m->is_third_place ?? false))
+        $finalKnockoutRound = $allNonThirdKnockoutMatches->max('round') ?? 2;
+
+        $finalKnockoutRoundsByBranch = $allNonThirdKnockoutMatches
             ->groupBy(fn($m) => $m->bracket_type ?? 'main')
             ->map(fn($branchMatches) => $branchMatches->max('round') ?? 2);
 
