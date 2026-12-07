@@ -329,4 +329,64 @@ class TournamentRallyAutoGenerateTest extends TestCase
             }
         }
     }
+
+    /**
+     * Đảm bảo TournamentScoreUpdated không vượt giới hạn 10240 bytes của Pusher
+     * kể cả khi giải có > 60 trận, vẫn giữ đủ trận đang đá (kể cả confirm = null) + trận trigger vừa chốt.
+     */
+    public function test_tournament_score_updated_payload_stays_under_pusher_10kb_limit(): void
+    {
+        [$creator, $tournament, $type, $teams] = $this->makeRallyMixedTournament();
+
+        // Tạo 65 trận trong giải (60 trận chưa đá / đã xong, 2 trận đang đá, 1 trận vừa confirm làm trigger)
+        for ($i = 0; $i < 60; $i++) {
+            \App\Models\Matches::create([
+                'tournament_type_id' => $type->id,
+                'round' => 1,
+                'leg' => 1,
+                'home_team_id' => $teams[0]->id,
+                'away_team_id' => $teams[1]->id,
+                'status' => $i % 2 === 0 ? \App\Models\Matches::STATUS_PENDING : \App\Models\Matches::STATUS_COMPLETED,
+                'is_bye' => false,
+            ]);
+        }
+
+        $liveMatch = \App\Models\Matches::create([
+            'tournament_type_id' => $type->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[2]->id,
+            'away_team_id' => $teams[3]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'live_status' => \App\Models\Matches::LIVE_STATUS_PLAYING,
+            'started_at' => now(),
+            'home_team_confirm' => 0,
+            'away_team_confirm' => 0,
+            'is_bye' => false,
+        ]);
+
+        $triggerJustFinished = \App\Models\Matches::create([
+            'tournament_type_id' => $type->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[4]->id,
+            'away_team_id' => $teams[5]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'live_status' => \App\Models\Matches::LIVE_STATUS_FINISHED,
+            'started_at' => now()->subMinutes(10),
+            'home_team_confirm' => 1,
+            'away_team_confirm' => 1,
+            'is_bye' => false,
+        ]);
+
+        $event = new \App\Events\TournamentScoreUpdated($tournament->id, $triggerJustFinished);
+        $payload = $event->broadcastWith();
+        $bytes = strlen(json_encode($payload));
+
+        $this->assertLessThan(10240, $bytes, 'Payload socket phải nhỏ hơn 10240 bytes của Pusher.');
+        $matchIds = array_column($payload['matches'], 'match_id');
+        $this->assertCount(2, $matchIds);
+        $this->assertSame($triggerJustFinished->id, $matchIds[0], 'Trận trigger phải đứng đầu mảng matches.');
+        $this->assertContains($liveMatch->id, $matchIds, 'Trận đang diễn ra phải nằm trong snapshot.');
+    }
 }
