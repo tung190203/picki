@@ -730,6 +730,69 @@ class MiniTournament extends Model
         return $this->hasOrganizerOrStaff($userId) || $this->hasReferee($userId);
     }
 
+    /**
+     * Kèo draft hoặc private có cùng chế độ giới hạn quyền xem.
+     */
+    public function isRestrictedVisibility(): bool
+    {
+        return (int) $this->status === self::STATUS_DRAFT || (bool) $this->is_private;
+    }
+
+    /**
+     * Kiểm tra user có phải Admin/Quản lý CLB chủ quản của kèo không (nếu kèo thuộc CLB).
+     */
+    public function isClubAdmin(?int $userId): bool
+    {
+        if (!$userId || !$this->club_id) {
+            return false;
+        }
+
+        $club = $this->relationLoaded('club') ? $this->club : $this->club()->first();
+        return $club ? $club->canManage($userId) : false;
+    }
+
+    /**
+     * Phân quyền xem kèo (draft và private áp dụng chung):
+     * - Kèo công khai (không draft, không private): ai cũng xem được.
+     * - Kèo draft hoặc private: chỉ các đối tượng sau được xem (cả chi tiết kèo lẫn trận đấu):
+     *   1. Người tạo kèo (`created_by`) + BTC / Staff / Trọng tài của kèo
+     *   2. Người được add / mời vào kèo (`mini_participants`)
+     *   3. Admin / Super Admin hệ thống (`User::isAppAdmin`)
+     *   4. Admin CLB (`club.canManage`) nếu kèo thuộc CLB
+     */
+    public function canView(?int $userId): bool
+    {
+        if (!$this->isRestrictedVisibility()) {
+            return true;
+        }
+
+        if (!$userId) {
+            return false;
+        }
+
+        if (User::isAppAdmin($userId)) {
+            return true;
+        }
+
+        if ((int) $this->created_by === $userId) {
+            return true;
+        }
+
+        if ($this->hasOrganizerOrStaff($userId) || $this->hasReferee($userId)) {
+            return true;
+        }
+
+        if ($this->isClubAdmin($userId)) {
+            return true;
+        }
+
+        if ($this->relationLoaded('participants')) {
+            return $this->participants->contains(fn ($p) => (int) $p->user_id === $userId);
+        }
+
+        return $this->participants()->where('user_id', $userId)->exists();
+    }
+
     public function scopeFilter($query, $filter)
     {
         return $query

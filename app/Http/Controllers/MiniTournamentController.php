@@ -342,30 +342,47 @@ class MiniTournamentController extends Controller
 
         $query->whereDate('start_time', '>=', $nowVN);
         $userId = auth()->id();
-        $query->where(function ($q) use ($userId) {
-            // Kèo công khai, không private, không ở trạng thái draft/cancelled/closed
-            $q->where(function ($publicSub) {
-                $publicSub->where('is_private', '!=', 1)
-                    ->whereNotIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_CLOSED, MiniTournament::STATUS_CANCELLED]);
+        if (!\App\Models\User::isAppAdmin($userId)) {
+            $query->where(function ($q) use ($userId) {
+                // Kèo công khai, không private, không ở trạng thái draft/cancelled/closed
+                $q->where(function ($publicSub) {
+                    $publicSub->where('is_private', '!=', 1)
+                        ->whereNotIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_CLOSED, MiniTournament::STATUS_CANCELLED]);
+                });
+
+                if ($userId) {
+                    // Người tạo kèo
+                    $q->orWhere('created_by', $userId);
+
+                    // Organizer / BTC / Trọng tài của kèo
+                    $q->orWhere(function ($staffSub) use ($userId) {
+                        $staffSub->whereHas('miniTournamentStaffs', function ($staffQuery) use ($userId) {
+                            $staffQuery->where('user_id', $userId);
+                        });
+                    });
+
+                    // Participant: thấy tất cả kèo mình được add/tham gia (kể cả draft/private)
+                    $q->orWhere(function ($partSub) use ($userId) {
+                        $partSub->whereHas('participants', function ($partQuery) use ($userId) {
+                            $partQuery->where('user_id', $userId);
+                        });
+                    });
+
+                    // Admin CLB: thấy tất cả kèo của CLB mình quản lý (kể cả draft/private)
+                    $q->orWhereHas('club', function ($clubQuery) use ($userId) {
+                        $clubQuery->where('created_by', $userId)
+                            ->orWhereHas('activeMembers', function ($memberQuery) use ($userId) {
+                                $memberQuery->where('user_id', $userId)
+                                    ->whereIn('role', [
+                                        \App\Enums\ClubMemberRole::Admin,
+                                        \App\Enums\ClubMemberRole::Manager,
+                                        \App\Enums\ClubMemberRole::Secretary,
+                                    ]);
+                            });
+                    });
+                }
             });
-
-            if ($userId) {
-                // Organizer: thấy tất cả kèo mình tổ chức (kể cả draft)
-                $q->orWhere(function ($staffSub) use ($userId) {
-                    $staffSub->whereHas('miniTournamentStaffs', function ($staffQuery) use ($userId) {
-                        $staffQuery->where('user_id', $userId)
-                            ->where('role', MiniTournamentStaff::ROLE_ORGANIZER);
-                    });
-                });
-
-                // Participant: thấy tất cả kèo mình tham gia (kể cả draft)
-                $q->orWhere(function ($partSub) use ($userId) {
-                    $partSub->whereHas('participants', function ($partQuery) use ($userId) {
-                        $partQuery->where('user_id', $userId);
-                    });
-                });
-            }
-        });
+        }
 
         $miniTournaments = $query->paginate($validated['per_page'] ?? MiniTournament::PER_PAGE);
 
@@ -392,22 +409,11 @@ class MiniTournamentController extends Controller
             ->findOrFail($id);
 
         $userId = Auth::id();
-        $isOrganizer = $miniTournament->hasOrganizer($userId);
 
-        // Kèo chưa công bố (status = 1 = STATUS_DRAFT):
-        // - Organizer: thấy tất cả (bao gồm matches)
-        // - Người được mời (is_invited=true, is_confirmed=false): thấy kèo nhưng ẩn matches
-        // - Người khác: không thấy matches
-        if ($miniTournament->status === MiniTournament::STATUS_DRAFT) {
-            $isInvited = $miniTournament->participants->contains(fn($p) =>
-                (int) $p->user_id === (int) $userId
-                && (bool) $p->is_invited === true
-                && (bool) $p->is_confirmed === false
-            );
-
-            if (!$isOrganizer && !$isInvited) {
-                $miniTournament->setRelation('matches', collect());
-            }
+        // Kèo draft hoặc private: chỉ người tạo, BTC/staff, người được add vào kèo,
+        // super admin/app admin và admin CLB (nếu kèo của CLB) mới xem được.
+        if (!$miniTournament->canView($userId)) {
+            return ResponseHelper::error('Bạn không có quyền xem kèo đấu này', 403);
         }
 
         return ResponseHelper::success(new MiniTournamentResource($miniTournament), 'Lấy thông tin chi tiết kèo đấu thành công');

@@ -68,6 +68,7 @@ class MatchesController extends Controller
     {
         $validated = $request->validate([
             'court' => 'nullable|integer',
+            'court_id' => 'nullable|integer|exists:tournament_courts,id',
             'referee_id' => 'nullable|integer|exists:users,id',
             'results' => 'nullable|array|min:1',
             'results.*.id' => 'sometimes|exists:match_results,id',
@@ -82,108 +83,166 @@ class MatchesController extends Controller
             return ResponseHelper::error('Không tìm thấy trận đấu.', 404);
         }
         $tournament = $match->tournamentType->tournament->load('staff');
-        $canScore = $tournament->hasScoringPermission(Auth::id());
+        $userId = Auth::id();
+        $canScore = $tournament->hasScoringPermission($userId);
+        $isAdminOrBtc = $tournament->hasOrganizerOrStaff($userId)
+            || (int) $tournament->created_by === (int) $userId
+            || \App\Models\User::isAppAdmin($userId);
 
-        if (!$canScore) {
+        if (!$canScore && !$isAdminOrBtc) {
             return ResponseHelper::error('Bạn không có quyền thực hiện hành động này', 400);
         }
+
+        $hasResults = array_key_exists('results', $validated) && !empty($validated['results']);
 
         // Trận đã chốt kết quả (cả 2 đội confirm) => không được sửa điểm.
         // Nếu chỉ 1 đội đã confirm, BTC vẫn sửa được và cờ confirm sẽ bị reset
         // bên dưới (đội đã confirm phải xác nhận lại) — nếu chặn ở đây thì đoạn
         // reset cờ confirm phía dưới là dead code.
-        if ($match->status === Matches::STATUS_COMPLETED
-            || ($match->home_team_confirm == 1 && $match->away_team_confirm == 1)) {
+        if ($hasResults && ($match->status === Matches::STATUS_COMPLETED
+            || ($match->home_team_confirm == 1 && $match->away_team_confirm == 1))) {
             return ResponseHelper::error('Kết quả trận đấu đã được xác nhận không thể thay đổi điểm số', 400);
         }
 
-        // Cập nhật court và referee
-        $matchUpdate = ['court' => $validated['court'] ?? $match->court];
-        if (isset($validated['referee_id'])) {
-            $matchUpdate['referee_id'] = $validated['referee_id'];
-        }
-        $match->update($matchUpdate);
+        // Gán sân & trọng tài: dành riêng cho Admin / BTC giải
+        $wantsCourtIdChange = array_key_exists('court_id', $validated)
+            && (int) ($validated['court_id'] ?? 0) !== (int) ($match->court_id ?? 0);
+        $wantsCourtChange = array_key_exists('court', $validated)
+            && !array_key_exists('court_id', $validated)
+            && (int) ($validated['court'] ?? 0) !== (int) ($match->court ?? 0);
+        $currentRefId = (int) ($match->leg == 1 ? ($match->referee_id ?? 0) : ($match->leg_referee_id ?? $match->referee_id ?? 0));
+        $wantsRefereeChange = array_key_exists('referee_id', $validated)
+            && (int) ($validated['referee_id'] ?? 0) !== $currentRefId;
 
-        // Validate cơ bọc: mỗi set phải có đủ 2 đội
-        $sets = collect($validated['results'] ?? [])->groupBy('set_number');
-        $keepIds = [];
-        $maxSetNumber = 0;
-
-        foreach ($sets as $setNumber => $setResults) {
-            // chỉ xử lý khi có đủ 2 đội trong set
-            if ($setResults->count() !== 2) {
-                return ResponseHelper::error("Set $setNumber thiếu kết quả của một đội. Vui lòng cung cấp điểm số cho cả hai đội.", 400);
-            }
-
-            $homeEntry = $setResults->firstWhere('team_id', $match->home_team_id);
-            $awayEntry = $setResults->firstWhere('team_id', $match->away_team_id);
-            if (!$homeEntry || !$awayEntry) {
-                return ResponseHelper::error("Set $setNumber: kết quả không khớp với 2 đội của trận đấu.", 400);
-            }
-
-            $A = (int)$homeEntry['score'];
-            $B = (int)$awayEntry['score'];
-
-            // Kiểm tra điểm số không âm
-            if ($A < 0 || $B < 0) {
-                return ResponseHelper::error("Điểm số không hợp lệ trong set $setNumber.", 400);
-            }
-
-            $maxSetNumber = max($maxSetNumber, (int) $setNumber);
-
-            // Lưu kết quả (won_match tạm thời = false, sẽ tính lại khi confirm)
-            // Ghi CẢ `score` (legacy) và `team_score`/`opponent_score` (màn chiếu livescore)
-            // — trước đây chỉ ghi `score` nên màn picker đọc `team_score` luôn thấy 0-0.
-            foreach ([$homeEntry, $awayEntry] as $entry) {
-                $isHome = (int) $entry['team_id'] === (int) $match->home_team_id;
-                $result = $match->results()->updateOrCreate(
-                    [
-                        'match_id' => $match->id,
-                        'team_id' => $entry['team_id'],
-                        'set_number' => $entry['set_number'],
-                    ],
-                    [
-                        'score' => $entry['score'],
-                        'team_score' => $entry['score'],
-                        'opponent_score' => $isHome ? $B : $A,
-                        'won_match' => false, // Sẽ được tính lại khi confirm
-                    ]
-                );
-                $keepIds[] = $result->id;
-            }
+        if (!$isAdminOrBtc && ($wantsCourtIdChange || $wantsCourtChange || $wantsRefereeChange)) {
+            return ResponseHelper::error('Chỉ Admin/BTC giải mới có quyền gán sân và trọng tài.', 403);
         }
 
-        // 🧹 Xoá kết quả thừa
-        $match->results()->whereNotIn('id', $keepIds)->delete();
-        $match->update([
-            'home_team_confirm' => 0,
-            'away_team_confirm' => 0,
-        ]);
-
-        // Đồng bộ trạng thái live để màn chiếu / picker thấy đúng:
-        // - current_set = set cuối BTC vừa nhập
-        // - started_at: BTC nhập điểm => trận đã bắt đầu (nếu chưa có)
-        // - match_version tăng để FE bỏ qua event realtime đến lệch thứ tự
         $matchUpdate = [];
-        if ($maxSetNumber > 0) {
-            $matchUpdate['current_set'] = $maxSetNumber;
-        }
-        if (!$match->started_at) {
-            $matchUpdate['started_at'] = now();
-        }
-        if ($match->live_status === 'waiting') {
-            $matchUpdate['live_status'] = 'playing';
-        }
-        $matchUpdate['match_version'] = DB::raw('match_version + 1');
-        $match->update($matchUpdate);
+        if ($isAdminOrBtc) {
+            if (array_key_exists('court_id', $validated)) {
+                if ($validated['court_id'] === null) {
+                    $matchUpdate['court_id'] = null;
+                    $matchUpdate['court'] = null;
+                } else {
+                    $tournamentCourt = \App\Models\TournamentCourt::where('id', $validated['court_id'])
+                        ->where('tournament_id', $tournament->id)
+                        ->first();
+                    if (!$tournamentCourt) {
+                        return ResponseHelper::error('Sân không thuộc giải đấu này.', 422);
+                    }
+                    $matchUpdate['court_id'] = $tournamentCourt->id;
+                    $matchUpdate['court'] = $tournamentCourt->sort_order;
+                }
+            } elseif (array_key_exists('court', $validated)) {
+                if ($validated['court'] === null) {
+                    $matchUpdate['court'] = null;
+                    $matchUpdate['court_id'] = null;
+                } else {
+                    $matchUpdate['court'] = (int) $validated['court'];
+                    $matchedCourt = \App\Models\TournamentCourt::where('tournament_id', $tournament->id)
+                        ->where('sort_order', (int) $validated['court'])
+                        ->first();
+                    $matchUpdate['court_id'] = $matchedCourt?->id;
+                }
+            }
 
-        $match->load(['results', 'homeTeam', 'awayTeam', 'referee', 'tournamentType.tournament']);
+            if (array_key_exists('referee_id', $validated)) {
+                $matchUpdate['referee_id'] = $validated['referee_id'];
+                if ((int) ($match->leg ?? 1) > 1) {
+                    $matchUpdate['leg_referee_id'] = $validated['referee_id'];
+                }
+            }
+        }
+
+        if (!empty($matchUpdate)) {
+            $match->update($matchUpdate);
+        }
+
+        if ($hasResults) {
+            // Validate cơ bản: mỗi set phải có đủ 2 đội
+            $sets = collect($validated['results'])->groupBy('set_number');
+            $keepIds = [];
+            $maxSetNumber = 0;
+
+            foreach ($sets as $setNumber => $setResults) {
+                // chỉ xử lý khi có đủ 2 đội trong set
+                if ($setResults->count() !== 2) {
+                    return ResponseHelper::error("Set $setNumber thiếu kết quả của một đội. Vui lòng cung cấp điểm số cho cả hai đội.", 400);
+                }
+
+                $homeEntry = $setResults->firstWhere('team_id', $match->home_team_id);
+                $awayEntry = $setResults->firstWhere('team_id', $match->away_team_id);
+                if (!$homeEntry || !$awayEntry) {
+                    return ResponseHelper::error("Set $setNumber: kết quả không khớp với 2 đội của trận đấu.", 400);
+                }
+
+                $A = (int)$homeEntry['score'];
+                $B = (int)$awayEntry['score'];
+
+                // Kiểm tra điểm số không âm
+                if ($A < 0 || $B < 0) {
+                    return ResponseHelper::error("Điểm số không hợp lệ trong set $setNumber.", 400);
+                }
+
+                $maxSetNumber = max($maxSetNumber, (int) $setNumber);
+
+                // Lưu kết quả (won_match tạm thời = false, sẽ tính lại khi confirm)
+                // Ghi CẢ `score` (legacy) và `team_score`/`opponent_score` (màn chiếu livescore)
+                // — trước đây chỉ ghi `score` nên màn picker đọc `team_score` luôn thấy 0-0.
+                foreach ([$homeEntry, $awayEntry] as $entry) {
+                    $isHome = (int) $entry['team_id'] === (int) $match->home_team_id;
+                    $result = $match->results()->updateOrCreate(
+                        [
+                            'match_id' => $match->id,
+                            'team_id' => $entry['team_id'],
+                            'set_number' => $entry['set_number'],
+                        ],
+                        [
+                            'score' => $entry['score'],
+                            'team_score' => $entry['score'],
+                            'opponent_score' => $isHome ? $B : $A,
+                            'won_match' => false, // Sẽ được tính lại khi confirm
+                        ]
+                    );
+                    $keepIds[] = $result->id;
+                }
+            }
+
+            // 🧹 Xoá kết quả thừa
+            $match->results()->whereNotIn('id', $keepIds)->delete();
+            $match->update([
+                'home_team_confirm' => 0,
+                'away_team_confirm' => 0,
+            ]);
+
+            // Đồng bộ trạng thái live để màn chiếu / picker thấy đúng:
+            // - current_set = set cuối BTC vừa nhập
+            // - started_at: BTC nhập điểm => trận đã bắt đầu (nếu chưa có)
+            // - match_version tăng để FE bỏ qua event realtime đến lệch thứ tự
+            $liveUpdate = [];
+            if ($maxSetNumber > 0) {
+                $liveUpdate['current_set'] = $maxSetNumber;
+            }
+            if (!$match->started_at) {
+                $liveUpdate['started_at'] = now();
+            }
+            if ($match->live_status === 'waiting') {
+                $liveUpdate['live_status'] = 'playing';
+            }
+            $liveUpdate['match_version'] = DB::raw('match_version + 1');
+            $match->update($liveUpdate);
+        }
+
+        $match->load(['results', 'homeTeam', 'awayTeam', 'referee', 'legReferee', 'tournamentCourt', 'tournamentType.tournament']);
         TournamentMatchUpdated::dispatch($match);
 
-        // Realtime cho màn picker + màn chiếu: BTC nhập điểm cũng phải đẩy snapshot
-        // lên kênh `tournament.{id}` — trước đây chỉ có màn trọng tài mới bắn.
-        $this->broadcastTournamentScore($match->fresh());
-        Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
+        if ($hasResults) {
+            // Realtime cho màn picker + màn chiếu: BTC nhập điểm cũng phải đẩy snapshot
+            // lên kênh `tournament.{id}` — trước đây chỉ có màn trọng tài mới bắn.
+            $this->broadcastTournamentScore($match->fresh());
+            Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
+        }
 
         return ResponseHelper::success(new MatchDetailResource($match));
     }
