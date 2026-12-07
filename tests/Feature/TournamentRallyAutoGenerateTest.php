@@ -726,5 +726,48 @@ class TournamentRallyAutoGenerateTest extends TestCase
             ->assertJsonPath('data.legs.0.referee', null);
 
         $this->assertSame(2, $match->results()->count(), 'Đổi sân/trọng tài không được xóa điểm số cũ.');
+
+        // 5. Rally saveStages: chỉ gán sân/trọng tài không gửi stages -> giữ nguyên stages cũ; gửi stages mới -> ghi đè sạch
+        $rallyRes1 = $this->actingAs($creator, 'api')
+            ->postJson("/api/matches/{$match->id}/stages", [
+                'court_id' => $court1->id,
+                'referee_id' => $referee->id,
+                'stages' => [
+                    ['stage_no' => 1, 'cumulative_score_a' => 10, 'cumulative_score_b' => 6],
+                    ['stage_no' => 2, 'cumulative_score_a' => 15, 'cumulative_score_b' => 10],
+                ],
+            ]);
+        $rallyRes1->assertStatus(200)
+            ->assertJsonPath('data.court_id', $court1->id)
+            ->assertJsonPath('data.referee.id', $referee->id)
+            ->assertJsonCount(2, 'data.stages');
+
+        // Chỉ đổi sân ở rally (không gửi stages) -> 2 stages cũ vẫn giữ nguyên
+        $rallyRes2 = $this->actingAs($creator, 'api')
+            ->postJson("/api/matches/{$match->id}/stages", [
+                'court_id' => $court2->id,
+                'stages' => [],
+            ]);
+        $rallyRes2->assertStatus(200)
+            ->assertJsonPath('data.court_id', $court2->id)
+            ->assertJsonCount(2, 'data.stages');
+
+        // Trọng tài thường cố đổi sân ở rally -> 403
+        $this->actingAs($referee, 'api')
+            ->postJson("/api/matches/{$match->id}/stages", [
+                'court_id' => $court1->id,
+            ])
+            ->assertStatus(403);
+
+        // Ghi đè lại chỉ còn stage 1 -> stage 2 cũ bị xóa sạch
+        $rallyRes3 = $this->actingAs($creator, 'api')
+            ->postJson("/api/matches/{$match->id}/stages", [
+                'stages' => [
+                    ['stage_no' => 1, 'cumulative_score_a' => 10, 'cumulative_score_b' => 8],
+                ],
+            ]);
+        $rallyRes3->assertStatus(200)
+            ->assertJsonCount(1, 'data.stages')
+            ->assertJsonPath('data.stages.0.cumulative_score_b', 8);
     }
 }
