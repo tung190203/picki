@@ -389,4 +389,252 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $this->assertSame($triggerJustFinished->id, $matchIds[0], 'Trận trigger phải đứng đầu mảng matches.');
         $this->assertContains($liveMatch->id, $matchIds, 'Trận đang diễn ra phải nằm trong snapshot.');
     }
+
+    /**
+     * Đảm bảo API GET /api/matches/detail/{id} và POST /api/matches/confirm-result/{id}
+     * luôn trả field `is_final` chính xác cho cả Mixed/Elimination lẫn Round Robin.
+     */
+    public function test_match_detail_and_confirm_result_include_is_final(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([
+            \App\Events\SuperAdmin\TournamentMatchUpdated::class,
+            \App\Events\MatchScorePublicUpdated::class,
+            \App\Events\TournamentScoreUpdated::class,
+            \App\Events\TournamentAdvanced::class,
+            \App\Events\TournamentCompleted::class,
+        ]);
+
+        // 1. Mixed: pool -> false, bán kết -> false, tranh hạng 3 -> false, chung kết -> true
+        [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
+        $group = \App\Models\Group::create([
+            'tournament_type_id' => $mixedType->id,
+            'name' => 'Bảng A',
+        ]);
+
+        $poolMatch = \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => $group->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[1]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+        $semiMatch = \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 1,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[1]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+        $thirdPlaceMatch = \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 2,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'is_third_place' => true,
+            'home_team_id' => $teams[2]->id,
+            'away_team_id' => $teams[3]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+        $finalMatch = \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 2,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'is_third_place' => false,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[4]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$poolMatch->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', false);
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$semiMatch->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', false);
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$thirdPlaceMatch->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', false);
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$finalMatch->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', true);
+
+        // 2. Round Robin (2 trận): trận 1 confirm -> is_final = false; trận 2 detail & confirm -> is_final = true
+        $rrType = \App\Models\TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => \App\Models\TournamentType::FORMAT_ROUND_ROBIN,
+            'num_legs' => 1,
+            'match_rules' => [[
+                'sets_per_match' => 1,
+                'points_to_win_set' => 11,
+                'winning_rule' => 2,
+                'max_points' => 15,
+            ]],
+        ]);
+
+        $rr1 = \App\Models\Matches::create([
+            'tournament_type_id' => $rrType->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[1]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+        $rr2 = \App\Models\Matches::create([
+            'tournament_type_id' => $rrType->id,
+            'round' => 2,
+            'leg' => 1,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[2]->id,
+            'status' => \App\Models\Matches::STATUS_PENDING,
+            'is_bye' => false,
+        ]);
+
+        foreach ([[$rr1, $teams[0]->id, $teams[1]->id], [$rr2, $teams[0]->id, $teams[2]->id]] as [$m, $hId, $aId]) {
+            \App\Models\MatchResult::create([
+                'match_id' => $m->id,
+                'team_id' => $hId,
+                'set_number' => 1,
+                'score' => 11,
+                'team_score' => 11,
+                'opponent_score' => 5,
+                'won_match' => true,
+            ]);
+            \App\Models\MatchResult::create([
+                'match_id' => $m->id,
+                'team_id' => $aId,
+                'set_number' => 1,
+                'score' => 5,
+                'team_score' => 5,
+                'opponent_score' => 11,
+                'won_match' => false,
+            ]);
+        }
+
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$rr1->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', false);
+
+        $this->actingAs($creator, 'api')->postJson("/api/matches/confirm-result/{$rr1->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', false);
+
+        // Giờ chỉ còn duy nhất rr2 chưa xong -> detail và confirm đều phải trả is_final = true
+        $this->actingAs($creator, 'api')->getJson("/api/matches/detail/{$rr2->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', true);
+
+        $this->actingAs($creator, 'api')->postJson("/api/matches/confirm-result/{$rr2->id}")
+            ->assertStatus(200)->assertJsonPath('data.is_final', true);
+    }
+
+    /**
+     * Đảm bảo API GET /api/tournaments/{id}/leaderboard trả đúng field `last_round`
+     * theo số vòng thực tế của nhánh knockout (không hardcode round 3 = Bán kết, round 2 = Tứ kết).
+     */
+    public function test_leaderboard_last_round_matches_actual_knockout_rounds(): void
+    {
+        [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
+        $group = \App\Models\Group::create([
+            'tournament_type_id' => $mixedType->id,
+            'name' => 'Bảng A',
+        ]);
+
+        // Tạo TeamRanking cho 6 đội (4 đội vào knockout + 2 đội dừng ở vòng bảng)
+        for ($i = 0; $i < 6; $i++) {
+            \App\Models\TeamRanking::create([
+                'tournament_type_id' => $mixedType->id,
+                'group_id' => $group->id,
+                'team_id' => $teams[$i]->id,
+                'rank' => $i + 1,
+            ]);
+        }
+
+        // Vòng bảng (round = 1, group_id != null) — đội 4 & 5 chỉ đá vòng bảng
+        \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => $group->id,
+            'round' => 1,
+            'leg' => 1,
+            'home_team_id' => $teams[4]->id,
+            'away_team_id' => $teams[5]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $teams[4]->id,
+            'is_bye' => false,
+        ]);
+
+        // Bán kết (round = 2, group_id = null): team 0 vs team 2, team 1 vs team 3
+        \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 2,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[2]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $teams[0]->id,
+            'is_bye' => false,
+        ]);
+        \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 2,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'home_team_id' => $teams[1]->id,
+            'away_team_id' => $teams[3]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $teams[1]->id,
+            'is_bye' => false,
+        ]);
+
+        // Chung kết (round = 3): team 0 thắng team 1
+        \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 3,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'is_third_place' => false,
+            'home_team_id' => $teams[0]->id,
+            'away_team_id' => $teams[1]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $teams[0]->id,
+            'is_bye' => false,
+        ]);
+
+        // Tranh hạng ba (round = 3, is_third_place = true): team 2 thắng team 3
+        \App\Models\Matches::create([
+            'tournament_type_id' => $mixedType->id,
+            'group_id' => null,
+            'round' => 3,
+            'leg' => 1,
+            'bracket_type' => 'main',
+            'is_third_place' => true,
+            'home_team_id' => $teams[2]->id,
+            'away_team_id' => $teams[3]->id,
+            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'winner_id' => $teams[2]->id,
+            'is_bye' => false,
+        ]);
+
+        $res = $this->actingAs($creator, 'api')
+            ->getJson("/api/tournaments/{$tournament->id}/leaderboard?sport_id={$tournament->sport_id}");
+        $res->assertStatus(200);
+
+        $byTeamId = collect($res->json('data.leaderboard'))->keyBy('id');
+
+        $this->assertSame('Chung kết', $byTeamId[$teams[0]->id]['last_round'], 'Đội vô địch phải có last_round = Chung kết.');
+        $this->assertSame('Chung kết', $byTeamId[$teams[1]->id]['last_round'], 'Đội á quân phải có last_round = Chung kết.');
+        $this->assertSame('Bán kết', $byTeamId[$teams[2]->id]['last_round'], 'Đội hạng 3 phải có last_round = Bán kết.');
+        $this->assertSame('Bán kết', $byTeamId[$teams[3]->id]['last_round'], 'Đội hạng 4 phải có last_round = Bán kết.');
+        $this->assertSame('Vòng bảng', $byTeamId[$teams[4]->id]['last_round'], 'Đội dừng ở vòng bảng phải có last_round = Vòng bảng.');
+        $this->assertSame('Vòng bảng', $byTeamId[$teams[5]->id]['last_round'], 'Đội dừng ở vòng bảng phải có last_round = Vòng bảng.');
+    }
 }
