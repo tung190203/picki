@@ -273,7 +273,9 @@ class LeaderboardController extends Controller
 
     private function getTeamStats($teamIds, int $sportId, int $tournamentId): array
     {
-        $ttIds = TournamentType::where('tournament_id', $tournamentId)->pluck('id');
+        $tournamentTypes = TournamentType::where('tournament_id', $tournamentId)
+            ->get(['id', 'format'])
+            ->keyBy('id');
 
         $matches = DB::table('matches as m')
             ->join('tournament_types as tt', 'm.tournament_type_id', '=', 'tt.id')
@@ -281,7 +283,9 @@ class LeaderboardController extends Controller
             ->whereIn('m.home_team_id', $teamIds)
             ->where('m.status', 'completed')
             ->whereNotNull('m.winner_id')
-            ->where('m.is_third_place', '!=', true)
+            ->where(function ($q) {
+                $q->whereNull('m.is_third_place')->orWhere('m.is_third_place', false);
+            })
             ->select('m.home_team_id as team_id', 'm.winner_id', 'm.round')
             ->unionAll(
                 DB::table('matches as m')
@@ -290,7 +294,9 @@ class LeaderboardController extends Controller
                     ->whereIn('m.away_team_id', $teamIds)
                     ->where('m.status', 'completed')
                     ->whereNotNull('m.winner_id')
-                    ->where('m.is_third_place', '!=', true)
+                    ->where(function ($q) {
+                        $q->whereNull('m.is_third_place')->orWhere('m.is_third_place', false);
+                    })
                     ->select('m.away_team_id as team_id', 'm.winner_id', 'm.round')
             );
 
@@ -299,9 +305,10 @@ class LeaderboardController extends Controller
             ->select('team_id')
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN winner_id = team_id THEN 1 ELSE 0 END) as wins')
-            ->selectRaw('MAX(round) as last_round')
             ->groupBy('team_id')
             ->get();
+
+        $lastRoundByTeam = $this->resolveLastRoundLabelsByTeam($tournamentTypes, $teamIds);
 
         $stats = [];
         foreach ($teamIds as $teamId) {
@@ -309,14 +316,141 @@ class LeaderboardController extends Controller
             $stats[$teamId] = [
                 'total_matches' => (int) ($row->total ?? 0),
                 'win_rate'      => $row && $row->total > 0 ? round(($row->wins / $row->total) * 100, 2) : 0,
-                'total_vndupr'    => 0,
-                'last_round'    => $row->last_round ?? null,
+                'total_vndupr'  => 0,
+                'last_round'    => $lastRoundByTeam[(int) $teamId] ?? null,
             ];
         }
 
         $this->loadVnduprAvg($stats, $teamIds, $sportId, $tournamentId);
 
         return $stats;
+    }
+
+    /**
+     * Tính tên vòng cuối cùng (`last_round`) cho từng đội dựa trên format thực tế
+     * và số vòng tối đa của từng nhánh (main/sub) thay vì hardcode số round.
+     */
+    private function resolveLastRoundLabelsByTeam($tournamentTypes, $teamIds): array
+    {
+        if ($tournamentTypes->isEmpty()) {
+            return [];
+        }
+
+        $ttIds = $tournamentTypes->keys()->all();
+        $teamIdSet = array_flip(collect($teamIds)->map(fn ($id) => (int) $id)->all());
+
+        // Lấy toàn bộ trận (không bye) của giải để biết finalRound thực tế của từng nhánh
+        $allMatches = DB::table('matches')
+            ->whereIn('tournament_type_id', $ttIds)
+            ->where(function ($q) {
+                $q->whereNull('is_bye')->orWhere('is_bye', false);
+            })
+            ->get([
+                'tournament_type_id',
+                'group_id',
+                'bracket_type',
+                'round',
+                'status',
+                'winner_id',
+                'is_third_place',
+                'home_team_id',
+                'away_team_id',
+            ]);
+
+        // Tính finalRound cho từng (tournament_type_id, branch)
+        $branchFinalRounds = [];
+        foreach ($allMatches as $m) {
+            $type = $tournamentTypes->get($m->tournament_type_id);
+            if (!$type) {
+                continue;
+            }
+            $format = (int) $type->format;
+            if ($format === TournamentType::FORMAT_MIXED && $m->group_id !== null) {
+                continue;
+            }
+            if ($format !== TournamentType::FORMAT_ELIMINATION && $format !== TournamentType::FORMAT_MIXED) {
+                continue;
+            }
+            $branch = $m->bracket_type ?: 'main';
+            $round = (int) $m->round;
+            $current = $branchFinalRounds[$m->tournament_type_id][$branch] ?? 0;
+            if ($round > $current) {
+                $branchFinalRounds[$m->tournament_type_id][$branch] = $round;
+            }
+        }
+
+        // Thu thập thông tin vòng cao nhất đã hoàn thành (không tính tranh hạng 3) cho từng đội
+        $teamProgress = []; // teamId => ['knockout_main' => [typeId, round], 'knockout_sub' => [...], 'pool' => true, 'round_robin' => true]
+        foreach ($allMatches as $m) {
+            if ($m->status !== Matches::STATUS_COMPLETED || $m->winner_id === null) {
+                continue;
+            }
+            if ((bool) ($m->is_third_place ?? false)) {
+                continue;
+            }
+
+            $type = $tournamentTypes->get($m->tournament_type_id);
+            if (!$type) {
+                continue;
+            }
+            $format = (int) $type->format;
+            $branch = $m->bracket_type ?: 'main';
+            $round = (int) $m->round;
+
+            foreach ([(int) $m->home_team_id, (int) $m->away_team_id] as $tid) {
+                if (!$tid || !isset($teamIdSet[$tid])) {
+                    continue;
+                }
+
+                if ($format === TournamentType::FORMAT_ROUND_ROBIN) {
+                    $teamProgress[$tid]['round_robin'] = true;
+                } elseif ($format === TournamentType::FORMAT_MIXED && $m->group_id !== null) {
+                    $teamProgress[$tid]['pool'] = true;
+                } elseif ($format === TournamentType::FORMAT_ELIMINATION || $format === TournamentType::FORMAT_MIXED) {
+                    $key = $branch === 'main' ? 'knockout_main' : 'knockout_sub';
+                    $existing = $teamProgress[$tid][$key] ?? null;
+                    if ($existing === null || $round > $existing['round']) {
+                        $teamProgress[$tid][$key] = [
+                            'type_id' => (int) $m->tournament_type_id,
+                            'branch'  => $branch,
+                            'round'   => $round,
+                        ];
+                    }
+                }
+            }
+        }
+
+        $result = [];
+        foreach ($teamProgress as $tid => $prog) {
+            if (isset($prog['knockout_main'])) {
+                $ko = $prog['knockout_main'];
+                $finalRound = $branchFinalRounds[$ko['type_id']][$ko['branch']] ?? $ko['round'];
+                $result[$tid] = $this->formatKnockoutRoundLabel($finalRound, $ko['round']);
+            } elseif (isset($prog['knockout_sub'])) {
+                $ko = $prog['knockout_sub'];
+                $finalRound = $branchFinalRounds[$ko['type_id']][$ko['branch']] ?? $ko['round'];
+                $result[$tid] = $this->formatKnockoutRoundLabel($finalRound, $ko['round']);
+            } elseif (!empty($prog['pool'])) {
+                $result[$tid] = 'Vòng bảng';
+            } elseif (!empty($prog['round_robin'])) {
+                $result[$tid] = 'Vòng tròn';
+            }
+        }
+
+        return $result;
+    }
+
+    private function formatKnockoutRoundLabel(int $finalRound, int $round): string
+    {
+        $distance = $finalRound - $round;
+        return match ($distance) {
+            0 => 'Chung kết',
+            1 => 'Bán kết',
+            2 => 'Tứ kết',
+            3 => 'Vòng 1/8',
+            4 => 'Vòng 1/16',
+            default => "Vòng {$round}",
+        };
     }    private function loadVnduprAvg(array &$stats, $teamIds, int $sportId, int $tournamentId): void
     {
         if (empty($stats)) return;

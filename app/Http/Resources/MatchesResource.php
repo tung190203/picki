@@ -57,6 +57,7 @@ class MatchesResource extends JsonResource
             'is_bye' => $this->is_bye,
             'is_loser_bracket' => $this->is_loser_bracket,
             'is_third_place' => $this->is_third_place,
+            'is_final' => $this->isFinal(),
             'bracket_type' => $this->bracket_type ?? 'main',
             'court' => $this->court ?? $this->tournamentCourt?->sort_order,
             'court_id' => $this->court_id,

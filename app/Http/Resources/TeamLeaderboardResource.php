@@ -10,10 +10,10 @@ class TeamLeaderboardResource extends JsonResource
     private int $rank;
     private int $totalMatches;
     private float $winRate;
-    private int|null $lastRound;
+    private string|int|null $lastRound;
     private string|null $rankLabel;
 
-    public function __construct(array $data, int $rank, int $totalMatches, float $winRate, int|null $lastRound = null, ?string $rankLabel = null)
+    public function __construct(array $data, int $rank, int $totalMatches, float $winRate, string|int|null $lastRound = null, ?string $rankLabel = null)
     {
         parent::__construct($data);
         $this->rank = $rank;
@@ -23,10 +23,14 @@ class TeamLeaderboardResource extends JsonResource
         $this->rankLabel = $rankLabel;
     }
 
-    private function formatLastRound(int|null $round): string|null
+    private function formatLastRound(string|int|null $round): string|null
     {
         if ($round === null) {
             return null;
+        }
+
+        if (is_string($round)) {
+            return $round;
         }
 
         return match (true) {
