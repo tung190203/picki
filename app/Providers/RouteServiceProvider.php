@@ -30,8 +30,24 @@ class RouteServiceProvider extends ServiceProvider
         Route::pattern('activityId', '[0-9]+');
         Route::pattern('expenseId', '[0-9]+');
 
-        RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        $isLocalOrDev = in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true);
+
+        RateLimiter::for('api', function (Request $request) use ($isLocalOrDev) {
+            if ($isLocalOrDev) {
+                return Limit::none();
+            }
+
+            $key = $request->user()?->id ?: $request->user('api')?->id ?: $request->ip();
+            return Limit::perMinute((int) env('API_RATE_LIMIT_PER_MINUTE', 300))->by($key);
+        });
+
+        RateLimiter::for('clubs', function (Request $request) use ($isLocalOrDev) {
+            if ($isLocalOrDev) {
+                return Limit::none();
+            }
+
+            $key = $request->user()?->id ?: $request->user('api')?->id ?: $request->ip();
+            return Limit::perMinute((int) env('CLUBS_RATE_LIMIT_PER_MINUTE', 300))->by($key);
         });
 
         RateLimiter::for('auth-strict', function (Request $request) {
