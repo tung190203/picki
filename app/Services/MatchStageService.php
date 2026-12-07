@@ -187,6 +187,19 @@ class MatchStageService
                 $savedStages->push($stage);
             }
 
+            // Xoá các stage thừa (nếu client gửi lại danh sách chặng ngắn hơn để ghi đè)
+            $sentStageNos = array_column($validated, 'stage_no');
+            $staleStages = MatchStage::where('match_id', $match->id)
+                ->whereNotIn('stage_no', $sentStageNos)
+                ->lockForUpdate()
+                ->get();
+            foreach ($staleStages as $stale) {
+                if (VnduprHistory::where('match_stage_id', $stale->id)->exists()) {
+                    app(VnduprRatingEngine::class)->reverse($match->id, $stale->id);
+                }
+                $stale->delete();
+            }
+
             // Quyết định trạng thái trận
             $this->maybeDecideMatchCompletion($match);
 

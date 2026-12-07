@@ -70,7 +70,7 @@ class MatchesController extends Controller
             'court' => 'nullable|integer',
             'court_id' => 'nullable|integer|exists:tournament_courts,id',
             'referee_id' => 'nullable|integer|exists:users,id',
-            'results' => 'nullable|array|min:1',
+            'results' => 'nullable|array',
             'results.*.id' => 'sometimes|exists:match_results,id',
             'results.*.set_number' => 'required|integer|min:1',
             'results.*.team_id' => 'required|integer|exists:teams,id',
@@ -105,58 +105,9 @@ class MatchesController extends Controller
         }
 
         // Gán sân & trọng tài: dành riêng cho Admin / BTC giải
-        $wantsCourtIdChange = array_key_exists('court_id', $validated)
-            && (int) ($validated['court_id'] ?? 0) !== (int) ($match->court_id ?? 0);
-        $wantsCourtChange = array_key_exists('court', $validated)
-            && !array_key_exists('court_id', $validated)
-            && (int) ($validated['court'] ?? 0) !== (int) ($match->court ?? 0);
-        $currentRefId = (int) ($match->leg == 1 ? ($match->referee_id ?? 0) : ($match->leg_referee_id ?? $match->referee_id ?? 0));
-        $wantsRefereeChange = array_key_exists('referee_id', $validated)
-            && (int) ($validated['referee_id'] ?? 0) !== $currentRefId;
-
-        if (!$isAdminOrBtc && ($wantsCourtIdChange || $wantsCourtChange || $wantsRefereeChange)) {
-            return ResponseHelper::error('Chỉ Admin/BTC giải mới có quyền gán sân và trọng tài.', 403);
-        }
-
-        $matchUpdate = [];
-        if ($isAdminOrBtc) {
-            if (array_key_exists('court_id', $validated)) {
-                if ($validated['court_id'] === null) {
-                    $matchUpdate['court_id'] = null;
-                    $matchUpdate['court'] = null;
-                } else {
-                    $tournamentCourt = \App\Models\TournamentCourt::where('id', $validated['court_id'])
-                        ->where('tournament_id', $tournament->id)
-                        ->first();
-                    if (!$tournamentCourt) {
-                        return ResponseHelper::error('Sân không thuộc giải đấu này.', 422);
-                    }
-                    $matchUpdate['court_id'] = $tournamentCourt->id;
-                    $matchUpdate['court'] = $tournamentCourt->sort_order;
-                }
-            } elseif (array_key_exists('court', $validated)) {
-                if ($validated['court'] === null) {
-                    $matchUpdate['court'] = null;
-                    $matchUpdate['court_id'] = null;
-                } else {
-                    $matchUpdate['court'] = (int) $validated['court'];
-                    $matchedCourt = \App\Models\TournamentCourt::where('tournament_id', $tournament->id)
-                        ->where('sort_order', (int) $validated['court'])
-                        ->first();
-                    $matchUpdate['court_id'] = $matchedCourt?->id;
-                }
-            }
-
-            if (array_key_exists('referee_id', $validated)) {
-                $matchUpdate['referee_id'] = $validated['referee_id'];
-                if ((int) ($match->leg ?? 1) > 1) {
-                    $matchUpdate['leg_referee_id'] = $validated['referee_id'];
-                }
-            }
-        }
-
-        if (!empty($matchUpdate)) {
-            $match->update($matchUpdate);
+        $courtRefError = $this->applyCourtAndRefereeUpdate($match, $tournament, $validated, $userId, $isAdminOrBtc);
+        if ($courtRefError) {
+            return $courtRefError;
         }
 
         if ($hasResults) {
@@ -2644,28 +2595,109 @@ class MatchesController extends Controller
     // ========================================================================
 
     /**
+     * Helper dùng chung cho `update()` (standard) và `saveStages()` (rally):
+     * Lưu thẳng `court_id` / `court` / `referee_id` cho Admin/BTC giải, chặn trọng tài thường tự ý đổi.
+     */
+    private function applyCourtAndRefereeUpdate(
+        Matches $match,
+        $tournament,
+        array $validated,
+        int $userId,
+        bool $isAdminOrBtc
+    ) {
+        $wantsCourtIdChange = array_key_exists('court_id', $validated)
+            && (int) ($validated['court_id'] ?? 0) !== (int) ($match->court_id ?? 0);
+        $wantsCourtChange = array_key_exists('court', $validated)
+            && !array_key_exists('court_id', $validated)
+            && (int) ($validated['court'] ?? 0) !== (int) ($match->court ?? 0);
+        $currentRefId = (int) ($match->leg == 1 ? ($match->referee_id ?? 0) : ($match->leg_referee_id ?? $match->referee_id ?? 0));
+        $wantsRefereeChange = array_key_exists('referee_id', $validated)
+            && (int) ($validated['referee_id'] ?? 0) !== $currentRefId;
+
+        if (!$isAdminOrBtc && ($wantsCourtIdChange || $wantsCourtChange || $wantsRefereeChange)) {
+            return ResponseHelper::error('Chỉ Admin/BTC giải mới có quyền gán sân và trọng tài.', 403);
+        }
+
+        if (!$isAdminOrBtc) {
+            return null;
+        }
+
+        $matchUpdate = [];
+        if (array_key_exists('court_id', $validated)) {
+            if ($validated['court_id'] === null) {
+                $matchUpdate['court_id'] = null;
+                $matchUpdate['court'] = null;
+            } else {
+                $tournamentCourt = \App\Models\TournamentCourt::where('id', $validated['court_id'])
+                    ->where('tournament_id', $tournament->id)
+                    ->first();
+                if (!$tournamentCourt) {
+                    return ResponseHelper::error('Sân không thuộc giải đấu này.', 422);
+                }
+                $matchUpdate['court_id'] = $tournamentCourt->id;
+                $matchUpdate['court'] = $tournamentCourt->sort_order;
+            }
+        } elseif (array_key_exists('court', $validated)) {
+            if ($validated['court'] === null) {
+                $matchUpdate['court'] = null;
+                $matchUpdate['court_id'] = null;
+            } else {
+                $matchUpdate['court'] = (int) $validated['court'];
+                $matchedCourt = \App\Models\TournamentCourt::where('tournament_id', $tournament->id)
+                    ->where('sort_order', (int) $validated['court'])
+                    ->first();
+                $matchUpdate['court_id'] = $matchedCourt?->id;
+            }
+        }
+
+        if (array_key_exists('referee_id', $validated)) {
+            $matchUpdate['referee_id'] = $validated['referee_id'];
+            if ((int) ($match->leg ?? 1) > 1) {
+                $matchUpdate['leg_referee_id'] = $validated['referee_id'];
+            }
+        }
+
+        if (!empty($matchUpdate)) {
+            $match->update($matchUpdate);
+        }
+
+        return null;
+    }
+
+    /**
      * POST /api/matches/{matchId}/stages
-     * Lưu stages cho một trận rally. Idempotent theo (match_id, stage_no).
+     * Lưu stages (và/hoặc sân + trọng tài cho Admin/BTC giải) cho một trận rally.
+     * Idempotent theo (match_id, stage_no).
      */
     public function saveStages(Request $request, $matchId)
     {
         $user = $request->user();
-        $match = Matches::find($matchId);
+        $match = Matches::with('tournamentType.tournament.staff')->find($matchId);
 
         if (!$match) {
             return ResponseHelper::error('Match not found', 404);
         }
 
-        if (!$match->hasScoringPermission($user->id)) {
+        $tournament = $match->tournamentType?->tournament;
+        $isAdminOrBtc = $tournament && (
+            $tournament->hasOrganizerOrStaff($user->id)
+            || (int) $tournament->created_by === (int) $user->id
+            || \App\Models\User::isAppAdmin($user->id)
+        );
+
+        if (!$match->hasScoringPermission($user->id) && !$isAdminOrBtc) {
             return ResponseHelper::error('Không có quyền', 403);
         }
 
-        if ($match->isClaimedByAnotherReferee($user->id)) {
+        if (!$isAdminOrBtc && $match->isClaimedByAnotherReferee($user->id)) {
             return ResponseHelper::error('Trận đã giao cho trọng tài khác', 403, ['error_code' => 'NOT_MATCH_REFEREE']);
         }
 
         $validated = $request->validate([
-            'stages' => 'required|array|min:1',
+            'court' => 'nullable|integer',
+            'court_id' => 'nullable|integer|exists:tournament_courts,id',
+            'referee_id' => 'nullable|integer|exists:users,id',
+            'stages' => 'nullable|array',
             'stages.*.stage_no' => 'required|integer|min:1',
             'stages.*.cumulative_score_a' => 'required|integer|min:0',
             'stages.*.cumulative_score_b' => 'required|integer|min:0',
@@ -2674,22 +2706,37 @@ class MatchesController extends Controller
             'stages.*.members.*.team_id' => 'required_with:stages.*.members|integer',
         ]);
 
-        $match->load('tournamentType.tournament');
-
-        try {
-            $savedStages = app(\App\Services\MatchStageService::class)
-                ->upsertStages($match, $validated['stages'], $user->id);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return ResponseHelper::error('Validation failed', 422, $e->errors());
+        if ($tournament) {
+            $courtRefError = $this->applyCourtAndRefereeUpdate($match, $tournament, $validated, $user->id, $isAdminOrBtc);
+            if ($courtRefError) {
+                return $courtRefError;
+            }
         }
 
-        // Service đã re-fetch match + stages rồi, chỉ load thêm relations cần cho response.
-        $match->loadMissing('results', 'homeTeam', 'awayTeam');
+        $hasStages = array_key_exists('stages', $validated) && !empty($validated['stages']);
+
+        if ($hasStages) {
+            try {
+                $savedStages = app(\App\Services\MatchStageService::class)
+                    ->upsertStages($match, $validated['stages'], $user->id);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                return ResponseHelper::error('Validation failed', 422, $e->errors());
+            }
+        } else {
+            $savedStages = $match->stages()->orderBy('stage_no')->get();
+        }
+
+        $match = $match->fresh(['results', 'homeTeam', 'awayTeam', 'referee', 'legReferee', 'tournamentCourt']);
+        $ref = ($match->leg ?? 1) == 1 ? $match->referee : ($match->legReferee ?? $match->referee);
 
         return ResponseHelper::success([
             'match_id' => $match->id,
             'status' => $match->status,
             'winner_id' => $match->winner_id,
+            'court' => $match->court ?? $match->tournamentCourt?->sort_order,
+            'court_id' => $match->court_id,
+            'court_name' => $match->tournamentCourt?->name,
+            'referee' => $ref ? ['id' => $ref->id, 'name' => $ref->full_name] : null,
             'stages' => $savedStages->map(fn ($s) => [
                 'stage_no' => $s->stage_no,
                 'cumulative_score_a' => $s->cumulative_score_a,
