@@ -277,18 +277,32 @@ class UserTournamentResource extends JsonResource
      */
     protected function getParticipatedTeamCount(): int
     {
+        $requiredPlayers = max(1, (int) ($this->player_per_team ?? 2));
+
         if ($this->relationLoaded('teams') && $this->teams) {
-            return $this->teams->filter(fn($t) => ($t->members_count ?? 0) >= 2)->count();
+            if ($this->teams->isEmpty()) {
+                return 0;
+            }
+
+            $firstTeam = $this->teams->first();
+            $hasCounts = array_key_exists('members_count', $firstTeam->getAttributes())
+                || array_key_exists('guest_members_count', $firstTeam->getAttributes());
+
+            if ($hasCounts) {
+                return $this->teams->filter(
+                    fn($t) => ((int) ($t->members_count ?? 0) + (int) ($t->guest_members_count ?? 0)) >= $requiredPlayers
+                )->count();
+            }
         }
 
         return DB::table('teams')
             ->where('tournament_id', $this->id)
-            ->whereExists(function ($q) {
+            ->whereExists(function ($q) use ($requiredPlayers) {
                 $q->select(DB::raw(1))
                     ->from('team_members')
                     ->whereColumn('team_members.team_id', 'teams.id')
                     ->groupBy('team_members.team_id')
-                    ->havingRaw('COUNT(*) >= 2');
+                    ->havingRaw('COUNT(*) >= ?', [$requiredPlayers]);
             })
             ->count();
     }
