@@ -2713,6 +2713,7 @@ class MatchesController extends Controller
             }
         }
 
+        $wasFinalBeforeSave = $match->isFinal();
         $hasStages = array_key_exists('stages', $validated) && !empty($validated['stages']);
 
         if ($hasStages) {
@@ -2726,13 +2727,15 @@ class MatchesController extends Controller
             $savedStages = $match->stages()->orderBy('stage_no')->get();
         }
 
-        $match = $match->fresh(['results', 'homeTeam', 'awayTeam', 'referee', 'legReferee', 'tournamentCourt']);
+        $match = $match->fresh(['results', 'homeTeam', 'awayTeam', 'referee', 'legReferee', 'tournamentCourt', 'tournamentType']);
         $ref = ($match->leg ?? 1) == 1 ? $match->referee : ($match->legReferee ?? $match->referee);
+        $isFinal = $wasFinalBeforeSave || $match->isFinal();
 
         return ResponseHelper::success([
             'match_id' => $match->id,
             'status' => $match->status,
             'winner_id' => $match->winner_id,
+            'is_final' => $isFinal,
             'court' => $match->court ?? $match->tournamentCourt?->sort_order,
             'court_id' => $match->court_id,
             'court_name' => $match->tournamentCourt?->name,
@@ -2756,7 +2759,7 @@ class MatchesController extends Controller
      */
     public function getStages(Request $request, $matchId)
     {
-        $match = Matches::with('stages.members.user', 'homeTeam', 'awayTeam')->find($matchId);
+        $match = Matches::with('stages.members.user', 'homeTeam', 'awayTeam', 'tournamentType')->find($matchId);
 
         if (!$match) {
             return ResponseHelper::error('Match not found', 404);
@@ -2799,6 +2802,7 @@ class MatchesController extends Controller
             'match_id' => $match->id,
             'status' => $match->status,
             'winner_id' => $match->winner_id,
+            'is_final' => $match->isFinal(),
             'stages' => $stages,
         ], 'Lấy stages thành công');
     }
