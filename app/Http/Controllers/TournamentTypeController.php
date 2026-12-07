@@ -124,6 +124,18 @@ class TournamentTypeController extends Controller
 
         DB::beginTransaction();
         try {
+            // Khóa row tournament trong transaction để chống double-click / race condition
+            // tạo trùng 2 tournament_type trên cùng 1 giải.
+            Tournament::where('id', $validated['tournament_id'])->lockForUpdate()->first();
+
+            if (TournamentType::where('tournament_id', $validated['tournament_id'])->exists()) {
+                DB::rollBack();
+                return ResponseHelper::error(
+                    'Giải đấu này đã có thể thức thi đấu. Vui lòng cập nhật thể thức hiện có thay vì tạo mới.',
+                    409
+                );
+            }
+
             if ($request->hasFile('rules_file_path')) {
                 $path = $request->file('rules_file_path')->store('tournament_rules', 'public');
                 $validated['rules_file_path'] = $path;
