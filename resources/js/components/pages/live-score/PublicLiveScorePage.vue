@@ -187,9 +187,6 @@
                         <span v-if="matchRules?.sets_per_match">Best of {{ matchRules.sets_per_match }}</span>
                         <span v-if="matchRules?.points_to_win_set">{{ matchRules.points_to_win_set }} điểm</span>
                         <span v-if="winningRuleText">{{ winningRuleText }}</span>
-                        <span v-if="isMatchOver" class="lf-hold">
-                            Giữ tỉ số {{ holdCountdown }}s
-                        </span>
                     </div>
                     <div v-if="prefs.showClock" class="lf-clock">
                         <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -536,41 +533,25 @@ const isConfirmed = computed(() => {
     return (d.home_team_confirm === 1 && d.away_team_confirm === 1) || d.status === 'completed'
 })
 
-// ============ TỰ LÀM MỚI & GIỮ TỈ SỐ ============
-// Máy chiếu chạy cả ngày. Ba chế độ:
-//   - trận đang đá  -> tự fetch mỗi AUTO_RELOAD_MS (dự phòng cho lúc Pusher rớt)
-//   - trận vừa xong -> giữ nguyên tỉ số HOLD_AFTER_END_MS để khán giả kịp nhìn
-//   - hết giờ       -> reload trang để dọn trạng thái cũ
+// ============ TỰ LÀM MỚI DỰ PHÒNG ============
+// Máy chiếu chạy dài giờ:
+//   - trận đang đá  -> tự fetch ngầm mỗi AUTO_RELOAD_MS (dự phòng lúc Pusher rớt),
+//                      không reload cứng trang nên không nháy màn loading đỏ.
+//   - trận đã xong  -> giữ nguyên bảng tỉ số cuối, KHÔNG gọi window.location.reload()
+//                      tránh vòng lặp nháy màn đỏ mỗi 60s.
 const AUTO_RELOAD_MS = 5 * 60 * 1000      // 5 phút khi đang đá
-const HOLD_AFTER_END_MS = 60 * 1000       // giữ tỉ số 60s sau khi trận kết thúc
-const HARD_RELOAD_MS = 2 * 60 * 60 * 1000 // cứng lại sau 2h để tránh rò bộ nhớ
-
-// Số giây còn lại của giai đoạn giữ tỉ số sau khi trận xong.
-const holdRemaining = ref(0)
-
-// Đồng hồ giữ tỉ số, dạng mm:ss cho footer.
-const holdCountdown = computed(() => {
-    const s = holdRemaining.value
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-})
+const HARD_RELOAD_MS = 2 * 60 * 60 * 1000 // nạp lại cứng sau 2h nếu trận vẫn đang đá
 
 let autoReloadTimer = null
-let countdownTimer = null
 let pageOpenedAt = Date.now()
 
 // Trận đã kết thúc chưa?
 const isMatchOver = computed(() => status.value === 'completed' || isConfirmed.value)
 
-const currentInterval = computed(() => (isMatchOver.value ? HOLD_AFTER_END_MS : AUTO_RELOAD_MS))
-
 const stopAutoReload = () => {
     if (autoReloadTimer) {
         clearTimeout(autoReloadTimer)
         autoReloadTimer = null
-    }
-    if (countdownTimer) {
-        clearInterval(countdownTimer)
-        countdownTimer = null
     }
 }
 
@@ -581,38 +562,24 @@ const hardReload = () => {
 const scheduleAutoReload = () => {
     stopAutoReload()
 
-    // Hết 2h: nạp lại cứng, giải phóng bộ nhớ cho phiên chiếu kéo dài.
+    // Trận đã kết thúc -> giữ nguyên bảng điểm, không tự reload trang nữa.
+    if (isMatchOver.value) {
+        return
+    }
+
+    // Hết 2h khi trận vẫn đang đá: nạp lại cứng để giải phóng bộ nhớ cho phiên chiếu dài.
     if (Date.now() - pageOpenedAt >= HARD_RELOAD_MS) {
         hardReload()
         return
     }
 
-    let remaining = currentInterval.value
-
-    // Sau khi trận kết thúc, chỉ giữ 60s rồi reload — không chạy vô hạn.
-    const isHold = isMatchOver.value
-
-    const deadline = Date.now() + remaining
-
-    countdownTimer = setInterval(() => {
-        const secs = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-        // Chỉ hiện đồng hồ giữ khi trận đã xong; lúc đang đá thì để kín.
-        holdRemaining.value = isHold ? secs : 0
-    }, 1000)
-
     autoReloadTimer = setTimeout(async () => {
-        if (isHold) {
-            // Hết giờ giữ -> trở về trạng thái chờ, sẵn sàng trận tiếp theo.
-            hardReload()
-            return
-        }
-        // Đang đá -> nạp lại nhẹ, giữ nguyên giao diện chiếu.
         try {
             await fetchLiveScore()
         } finally {
             scheduleAutoReload()
         }
-    }, remaining)
+    }, AUTO_RELOAD_MS)
 }
 
 // match_rules may arrive as an object or as an array holding one object; normalize.
