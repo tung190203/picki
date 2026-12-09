@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ResponseHelper;
 use App\Services\Chatbot\GeminiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,24 +48,22 @@ class ChatbotController extends Controller
 
             $result = $this->geminiService->chat($message, $history, $user);
 
-            return response()->json([
-                'success' => true,
-                'data' => $result,
-            ]);
+            return ResponseHelper::success($result);
         } catch (Throwable $e) {
             Log::error('ChatbotController error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Đã xảy ra sự cố khi kết nối tới trợ lý AI. Vui lòng thử lại sau giây lát.',
-                'data' => [
+            return ResponseHelper::success(
+                [
                     'reply' => 'Xin lỗi, hệ thống AI đang bận xử lý hoặc kết nối gián đoạn. Bạn có thể thử lại sau ít phút hoặc tra cứu thông tin trực tiếp trên thanh menu nhé!',
                     'cards' => [],
-                    'suggestions' => ['Tìm giải đấu sắp tới', 'Tìm sân pickleball']
-                ]
-            ], 200); // 200 with fallback reply so UI doesn't crash
+                    'suggestions' => ['Tìm giải đấu sắp tới', 'Tìm sân pickleball'],
+                ],
+                'Đã xảy ra sự cố khi kết nối tới trợ lý AI. Vui lòng thử lại sau giây lát.',
+                200,
+                ['is_fallback' => true]
+            );
         }
     }
 
@@ -96,9 +95,6 @@ class ChatbotController extends Controller
             ]
         ];
 
-        return response()->json([
-            'success' => true,
-            'data' => $prompts,
-        ]);
+        return ResponseHelper::success($prompts);
     }
 }

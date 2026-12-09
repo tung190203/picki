@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Badge;
 use App\Models\BadgeType;
@@ -50,7 +51,7 @@ class BadgeController extends Controller
             ];
         });
 
-        return response()->json(['data' => $result]);
+        return ResponseHelper::success($result);
     }
 
     public function setFeatured(Request $request)
@@ -69,7 +70,7 @@ class BadgeController extends Controller
             ->count();
             
         if ($owned !== count($request->user_badge_ids)) {
-            return response()->json(['message' => 'Invalid badge selection'], 403);
+            return ResponseHelper::error('Invalid badge selection', 403);
         }
 
         // Reset all to not featured
@@ -92,13 +93,13 @@ class BadgeController extends Controller
             if ($avatarId !== null) {
                 $ownedAvatar = UserBadge::where('id', $avatarId)->where('user_id', $userId)->exists();
                 if (!$ownedAvatar) {
-                    return response()->json(['message' => 'Invalid avatar badge selection'], 403);
+                    return ResponseHelper::error('Invalid avatar badge selection', 403);
                 }
             }
             app(BadgeService::class)->setAvatarBadge($userId, $avatarId);
         }
 
-        return response()->json(['message' => 'Featured badges updated successfully']);
+        return ResponseHelper::success([], 'Featured badges updated successfully');
     }
 
     public function setAvatar(Request $request)
@@ -116,16 +117,17 @@ class BadgeController extends Controller
                 ->exists();
 
             if (!$owned) {
-                return response()->json(['message' => 'Invalid badge selection'], 403);
+                return ResponseHelper::error('Invalid badge selection', 403);
             }
         }
 
         app(BadgeService::class)->setAvatarBadge($userId, $userBadgeId);
 
-        return response()->json([
-            'message' => $userBadgeId
+        return ResponseHelper::success(
+            [],
+            $userBadgeId
                 ? 'Avatar badge updated successfully'
-                : 'Avatar badge removed successfully',
-        ]);
+                : 'Avatar badge removed successfully'
+        );
     }
 }

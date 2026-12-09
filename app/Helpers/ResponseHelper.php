@@ -27,10 +27,7 @@ class ResponseHelper
             'meta' => $meta,
         ];
 
-        $response = response()->json($payload, $code, [], self::jsonOptions());
-        $content = $response->getContent();
-
-        return $response;
+        return response()->json($payload, $code, [], self::jsonOptions());
     }
 
     /**

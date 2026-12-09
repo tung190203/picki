@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\DTO\MatchSuggestionRequestDTO;
 use App\DTO\MatchSuggestionResponseDTO;
+use App\Helpers\ResponseHelper;
 use App\Http\Requests\MatchSuggestionRequest;
 use App\Http\Resources\MatchSuggestionResource;
 use App\Models\MiniTournament;
@@ -39,23 +40,17 @@ class MatchSuggestionController extends Controller
      * 
      * @unauthenticated
      */
-    public function generate(MatchSuggestionRequest $request, int $miniTournamentId): MatchSuggestionResource|JsonResponse
+    public function generate(MatchSuggestionRequest $request, int $miniTournamentId): JsonResponse
     {
         $bodyTournamentId = $request->input('mini_tournament_id');
         if ($bodyTournamentId && $bodyTournamentId !== $miniTournamentId) {
-            return response()->json([
-                'success' => false,
-                'message' => 'mini_tournament_id không khớp.',
-            ], 422);
+            return ResponseHelper::error('mini_tournament_id không khớp.', 422);
         }
 
         $miniTournament = MiniTournament::findOrFail($miniTournamentId);
 
         if (!$miniTournament->is_session_started) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Session chưa bắt đầu.',
-            ], 422);
+            return ResponseHelper::error('Session chưa bắt đầu.', 422);
         }
 
         $dto = MatchSuggestionRequestDTO::fromArray([
@@ -67,19 +62,16 @@ class MatchSuggestionController extends Controller
             $suggestion = $this->matchSuggestionService->generate($dto);
 
             if ($suggestion->match === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
-                    'data' => (new MatchSuggestionResource($suggestion))->resolve(),
-                ], 422);
+                return ResponseHelper::error(
+                    $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
+                    422,
+                    (new MatchSuggestionResource($suggestion))->resolve()
+                );
             }
 
-            return new MatchSuggestionResource($suggestion);
+            return ResponseHelper::success(new MatchSuggestionResource($suggestion), 'Tạo gợi ý trận đấu thành công');
         } catch (InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return ResponseHelper::error($e->getMessage(), 422);
         }
     }
 
@@ -91,30 +83,24 @@ class MatchSuggestionController extends Controller
      * 
      * @unauthenticated
      */
-    public function regenerate(MatchSuggestionRequest $request, int $miniTournamentId): MatchSuggestionResource|JsonResponse
+    public function regenerate(MatchSuggestionRequest $request, int $miniTournamentId): JsonResponse
     {
         $bodyTournamentId = $request->input('mini_tournament_id');
         if ($bodyTournamentId && $bodyTournamentId !== $miniTournamentId) {
-            return response()->json([
-                'success' => false,
-                'message' => 'mini_tournament_id không khớp.',
-            ], 422);
+            return ResponseHelper::error('mini_tournament_id không khớp.', 422);
         }
 
         $miniTournament = MiniTournament::findOrFail($miniTournamentId);
 
         if (!$miniTournament->is_session_started) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Session chưa bắt đầu.',
-            ], 422);
+            return ResponseHelper::error('Session chưa bắt đầu.', 422);
         }
 
         $dto = MatchSuggestionRequestDTO::fromArray([
             'mini_tournament_id' => $miniTournamentId,
             ...$request->validated(),
         ]);
-        
+
         $previousSuggestion = null;
         if ($request->has('previous_suggestion') && is_array($request->input('previous_suggestion'))) {
             $previousSuggestion = MatchSuggestionResponseDTO::fromArray($request->input('previous_suggestion'));
@@ -124,19 +110,16 @@ class MatchSuggestionController extends Controller
             $suggestion = $this->matchSuggestionService->regenerate($dto, $previousSuggestion);
 
             if ($suggestion->match === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
-                    'data' => (new MatchSuggestionResource($suggestion))->resolve(),
-                ], 422);
+                return ResponseHelper::error(
+                    $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
+                    422,
+                    (new MatchSuggestionResource($suggestion))->resolve()
+                );
             }
 
-            return new MatchSuggestionResource($suggestion);
+            return ResponseHelper::success(new MatchSuggestionResource($suggestion), 'Tạo lại gợi ý trận đấu thành công');
         } catch (InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return ResponseHelper::error($e->getMessage(), 422);
         }
     }
 }

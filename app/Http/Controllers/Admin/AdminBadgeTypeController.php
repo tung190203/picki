@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\BadgeType;
 use App\Models\Badge;
+use App\Models\BadgeType;
+use Illuminate\Http\Request;
 
 class AdminBadgeTypeController extends Controller
 {
     public function index()
     {
         $types = BadgeType::orderBy('id', 'desc')->get();
-        return response()->json(['data' => $types]);
+        return ResponseHelper::success($types);
     }
 
     public function store(Request $request)
@@ -24,7 +25,7 @@ class AdminBadgeTypeController extends Controller
         ]);
 
         $badgeType = BadgeType::create($validated);
-        return response()->json(['data' => $badgeType], 201);
+        return ResponseHelper::success($badgeType, 'Created successfully', 201);
     }
 
     public function update(Request $request, $id)
@@ -38,7 +39,7 @@ class AdminBadgeTypeController extends Controller
         ]);
 
         $badgeType->update($validated);
-        return response()->json(['data' => $badgeType]);
+        return ResponseHelper::success($badgeType);
     }
 
     public function destroy($id)
@@ -46,10 +47,10 @@ class AdminBadgeTypeController extends Controller
         $badgeType = BadgeType::findOrFail($id);
         
         if (Badge::where('type', $badgeType->code)->exists()) {
-            return response()->json(['message' => 'Không thể xóa vì loại này đang được sử dụng.'], 400);
+            return ResponseHelper::error('Không thể xóa vì loại này đang được sử dụng.', 400);
         }
 
         $badgeType->delete();
-        return response()->json(['message' => 'Xóa thành công']);
+        return ResponseHelper::success([], 'Xóa thành công');
     }
 }

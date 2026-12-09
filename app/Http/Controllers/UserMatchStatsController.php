@@ -264,7 +264,7 @@ class UserMatchStatsController extends Controller
         $allHistories = $allHistories->sortBy('created_at')->values();
 
         if ($allHistories->isEmpty()) {
-            return response()->json(['data' => []]);
+            return ResponseHelper::success([], 'Lấy dữ liệu thành công');
         }
 
         // ========== HELPER: CHECK WIN ==========

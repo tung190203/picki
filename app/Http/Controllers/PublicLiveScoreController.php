@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ResponseHelper;
 use App\Models\Matches;
 use App\Models\MiniMatch;
 use App\Models\MiniTournament;
@@ -29,10 +30,7 @@ class PublicLiveScoreController extends Controller
             return $this->miniMatch($matchId);
         }
 
-        return response()->json([
-            'success' => false,
-            'message' => 'Loại trận đấu không hợp lệ',
-        ], 400);
+        return ResponseHelper::error('Loại trận đấu không hợp lệ', 400);
     }
 
     protected function tournamentMatch(int $matchId): JsonResponse
@@ -40,16 +38,9 @@ class PublicLiveScoreController extends Controller
         try {
             $data = $this->matchScoreService->getCurrentState($matchId);
 
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-                'type' => 'tournament',
-            ]);
+            return ResponseHelper::success($data, 'Success', 200, ['type' => 'tournament']);
         } catch (ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Không tìm thấy trận đấu',
-            ], 404);
+            return ResponseHelper::error('Không tìm thấy trận đấu', 404);
         }
     }
 
@@ -61,10 +52,7 @@ class PublicLiveScoreController extends Controller
 
             // Kèo chưa công bố (draft): chỉ public khi đã published
             if ($miniTournament->status === MiniTournament::STATUS_DRAFT) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Kèo đấu chưa được công bố',
-                ], 404);
+                return ResponseHelper::error('Kèo đấu chưa được công bố', 404);
             }
 
             // Format response giống LiveScorePage.vue expect
@@ -126,56 +114,49 @@ class PublicLiveScoreController extends Controller
                 })->filter()->values()->toArray();
             };
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'id' => $match->id,
-                    'name' => $match->name ?? "{$team1Name} vs {$team2Name}",
-                    'live_status' => $match->status === 'going_on' ? 'playing' : 'waiting',
-                    'started_at' => null,
-                    'scheduled_at' => null,
-                    'current_set' => 1,
-                    'serving_team_id' => null,
-                    'serving_position' => 0,
-                    'team1_timeout_used' => 0,
-                    'team2_timeout_used' => 0,
-                    'version' => 0,
-                    'elapsed_seconds' => null,
-                    'referee_name' => null,
-                    'side_switch_interval' => null,
-                    'team1' => [
-                        'id' => $match->team1?->id,
-                        'name' => $team1Name,
-                        'avatar' => $team1Avatar,
-                        'members' => $formatMiniTeamMembers($match->team1),
-                    ],
-                    'team2' => [
-                        'id' => $match->team2?->id,
-                        'name' => $team2Name,
-                        'avatar' => $team2Avatar,
-                        'members' => $formatMiniTeamMembers($match->team2),
-                    ],
-                    'sets' => $sets,
-                    'status' => $match->status,
-                    'tournament' => $miniTournament ? [
-                        'id' => $miniTournament->id,
-                        'name' => $miniTournament->name ?? null,
-                        'poster_url' => null,
-                        'start_date' => null,
-                        'end_date' => null,
-                        'location_name' => $miniTournament->location_name ?? null,
-                        'location_address' => $miniTournament->location_address ?? null,
-                    ] : null,
-                    'rules' => null,
-                    'match_rules' => null,
+            return ResponseHelper::success([
+                'id' => $match->id,
+                'name' => $match->name ?? "{$team1Name} vs {$team2Name}",
+                'live_status' => $match->status === 'going_on' ? 'playing' : 'waiting',
+                'started_at' => null,
+                'scheduled_at' => null,
+                'current_set' => 1,
+                'serving_team_id' => null,
+                'serving_position' => 0,
+                'team1_timeout_used' => 0,
+                'team2_timeout_used' => 0,
+                'version' => 0,
+                'elapsed_seconds' => null,
+                'referee_name' => null,
+                'side_switch_interval' => null,
+                'team1' => [
+                    'id' => $match->team1?->id,
+                    'name' => $team1Name,
+                    'avatar' => $team1Avatar,
+                    'members' => $formatMiniTeamMembers($match->team1),
                 ],
-                'type' => 'mini',
-            ]);
+                'team2' => [
+                    'id' => $match->team2?->id,
+                    'name' => $team2Name,
+                    'avatar' => $team2Avatar,
+                    'members' => $formatMiniTeamMembers($match->team2),
+                ],
+                'sets' => $sets,
+                'status' => $match->status,
+                'tournament' => $miniTournament ? [
+                    'id' => $miniTournament->id,
+                    'name' => $miniTournament->name ?? null,
+                    'poster_url' => null,
+                    'start_date' => null,
+                    'end_date' => null,
+                    'location_name' => $miniTournament->location_name ?? null,
+                    'location_address' => $miniTournament->location_address ?? null,
+                ] : null,
+                'rules' => null,
+                'match_rules' => null,
+            ], 'Success', 200, ['type' => 'mini']);
         } catch (ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Không tìm thấy trận đấu',
-            ], 404);
+            return ResponseHelper::error('Không tìm thấy trận đấu', 404);
         }
     }
 }
