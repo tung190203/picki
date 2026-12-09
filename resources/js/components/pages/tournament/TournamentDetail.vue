@@ -963,6 +963,7 @@ import ManualPairingModal from '@/components/molecules/ManualPairingModal.vue'
 import TableChartIcon from '@/assets/images/table_chart.svg';
 import ScheduleIcon from '@/assets/images/branch.svg';
 import { getTournamentCourts, getCourtBoard } from '@/service/tournamentCourt.js';
+import { useTournamentRealtime, patchRankingsFromPayload } from '@/composables/useTournamentRealtime.js';
 
 const inviteType = ref('participant')
 const selectedStaffRole = ref(1) // RBAC v2: mặc định mời Admin (organizer)
@@ -1703,6 +1704,7 @@ const handleRemoveMember = async (data, teamId) => {
     await TeamService.removeMember(memberId, teamId);
     toast.success('Đã xóa thành viên khỏi đội');
     await getTeams();
+    await refreshRanksIfNeeded();
   } catch (error) {
     toast.error(error.response?.data?.message || 'Xóa thành viên thất bại');
   }
@@ -1779,14 +1781,52 @@ const loadMoreInviteUsers = async () => {
   await getInviteGroupData({ loadMore: true })
 }
 
-const getRanks = async () => {
+const getRanks = async (silent = false) => {
   try {
     const response = await TournamentTypeService.getRanks(id);
     ranks.value = response || [];
+    if (response?.is_completed && tournament.value) {
+      tournament.value.is_completed = true;
+    }
   } catch (error) {
-    toast.error(error.response?.data?.message || 'Lấy bảng xếp hạng thất bại');
+    if (!silent) {
+      toast.error(error.response?.data?.message || 'Lấy bảng xếp hạng thất bại');
+    }
   }
 }
+
+const debouncedRefreshRanks = debounce(() => {
+  getRanks(true);
+}, 300);
+
+const refreshRanksIfNeeded = async () => {
+  if (tournament.value?.tournament_types?.length > 0) {
+    await getRanks(true);
+  }
+};
+
+useTournamentRealtime(() => tournament.value?.id || id, {
+  onStandingsUpdated: (payload) => {
+    if (payload?.is_completed && tournament.value) {
+      tournament.value.is_completed = true;
+    }
+    const { patched, nextRank, needsRefetch } = patchRankingsFromPayload(ranks.value, payload);
+    if (patched) {
+      ranks.value = nextRank;
+    }
+    if (needsRefetch) {
+      debouncedRefreshRanks();
+    }
+  },
+  onScheduleUpdated: (payload) => {
+    if ((payload?.is_confirmed && payload?.is_final) || payload?.is_tournament_completed) {
+      if (tournament.value) {
+        tournament.value.is_completed = true;
+      }
+      debouncedRefreshRanks();
+    }
+  },
+});
 
 const handleUpdateOwnScore = debounce(async () => {
   isHandleOwnScore.value = !isHandleOwnScore.value
@@ -1969,6 +2009,7 @@ const handleAddUserToTeam = async (participant) => {
     showInviteUserToTeamModal.value = false;
     await getTeams();
     await getNonTeamParticipants();
+    await refreshRanksIfNeeded();
   } catch (error) {
     toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi thêm người dùng vào đội.');
   }
@@ -2325,6 +2366,7 @@ const autoAssign = async () => {
       return
     }
     await getTeams();
+    await refreshRanksIfNeeded();
     toast.success('Đã phân chia đội tự động thành công!')
   } catch (error) {
     toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi phân chia đội tự động.')
@@ -2393,6 +2435,7 @@ const handleUpdateInfo = async (payload) => {
     isOpenUpdateTeamModal.value = false;
     toast.success('Cập nhật đội thành công!');
     await getTeams();
+    await refreshRanksIfNeeded();
   } catch (error) {
     toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi cập nhật đội.');
   } finally {
@@ -2406,6 +2449,7 @@ const handleDeleteTeam = async (teamId) => {
     toast.success('Xoá đội thành công!');
     isOpenUpdateTeamModal.value = false;
     await getTeams();
+    await refreshRanksIfNeeded();
   } catch (error) {
     toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi xoá đội.');
   } finally {
@@ -2425,6 +2469,7 @@ const handleCreateInfo = async (payload) => {
     isOpenCreateTeamModal.value = false;
     toast.success('Tạo đội thành công!');
     await getTeams();
+    await refreshRanksIfNeeded();
   } catch (error) {
     toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi tạo đội.');
   } finally {

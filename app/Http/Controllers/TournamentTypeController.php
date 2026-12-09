@@ -2,24 +2,38 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\ResponseHelper;
-use App\Http\Resources\TournamentTypeResource;
 use App\Exceptions\BusinessException;
+use App\Helpers\ResponseHelper;
+use App\Http\Resources\TeamMemberResource;
+use App\Http\Resources\TournamentTypeResource;
 use App\Models\Group;
+use App\Models\ManualTiebreakerRank;
 use App\Models\Matches;
+use App\Models\MatchStage;
 use App\Models\PoolAdvancementRule;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
+use App\Services\Tournament\CourtBoardService;
+use App\Services\TournamentRealtimeService;
+use App\Services\TournamentScoringTypeInferrer;
+use App\Services\TournamentService;
+use App\Services\TournamentType\BracketService;
 use App\Services\TournamentType\CrossGroupComparisonService;
 use App\Services\TournamentType\CrossGroupRankingService;
 use App\Services\TournamentType\GroupStandingRanker;
+use App\Services\TournamentType\KnockoutRebuildService;
 use App\Services\TournamentType\ManualTiebreakerService;
-use App\Services\TournamentService;
-use App\Services\TournamentScoringTypeInferrer;
+use App\Services\TournamentType\MatchGeneratorService;
+use App\Services\TournamentType\StandingsService;
+use App\Services\TournamentType\TeamPairingService;
+use App\Services\TournamentType\TournamentRankService;
+use App\Support\TournamentTeamMemberHydrator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class TournamentTypeController extends Controller
 {
@@ -29,16 +43,16 @@ class TournamentTypeController extends Controller
      * ============================================================================
      */
     public function __construct(
-        private \App\Services\TournamentType\MatchGeneratorService $matchGenerator,
-        private \App\Services\TournamentType\BracketService $bracketService,
-        private \App\Services\TournamentType\StandingsService $standingsService,
-        private \App\Services\TournamentType\TeamPairingService $teamPairingService,
+        private MatchGeneratorService $matchGenerator,
+        private BracketService $bracketService,
+        private StandingsService $standingsService,
+        private TeamPairingService $teamPairingService,
         private CrossGroupRankingService $crossGroupRankingService,
         private CrossGroupComparisonService $crossGroupComparisonService,
-        private \App\Services\TournamentType\KnockoutRebuildService $knockoutRebuildService,
-        private \App\Services\TournamentType\ManualTiebreakerService $manualTiebreakerService,
-        private \App\Services\TournamentType\TournamentRankService $rankService,
-        private \App\Services\TournamentScoringTypeInferrer $scoringInferrer,
+        private KnockoutRebuildService $knockoutRebuildService,
+        private ManualTiebreakerService $manualTiebreakerService,
+        private TournamentRankService $rankService,
+        private TournamentScoringTypeInferrer $scoringInferrer,
     ) {}
 
     /**
@@ -180,7 +194,7 @@ class TournamentTypeController extends Controller
             // source of truth and clients cannot pick a contradictory type.
             try {
                 $type->match_rules = $this->normalizeMatchRules($tournament, $type->match_rules ?? []);
-            } catch (\Illuminate\Validation\ValidationException $e) {
+            } catch (ValidationException $e) {
                 DB::rollBack();
                 return ResponseHelper::error($e->errors()['match_rules'][0] ?? 'Invalid stage points', 422);
             }
@@ -246,12 +260,13 @@ class TournamentTypeController extends Controller
             $this->syncCrossGroupRanking($tournament, $type, $type->format_specific_config ?? []);
 
             DB::commit();
+            TournamentRealtimeService::bracketChanged($type, 'matches_generated');
             return ResponseHelper::success(new TournamentTypeResource($type), 'Tạo thể thức thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
-            \Log::error('store() failed', [
+            Log::error('store() failed', [
                 'message' => $e->getMessage(),
                 'file' => $e->getFile() . ':' . $e->getLine(),
                 'trace' => $e->getTraceAsString(),
@@ -289,6 +304,7 @@ class TournamentTypeController extends Controller
             $this->generateMatchesForType($tournamentType);
 
             DB::commit();
+            TournamentRealtimeService::bracketChanged($tournamentType, 'matches_generated');
             return ResponseHelper::success(
                 new TournamentTypeResource($tournamentType->fresh()),
                 'Tự động tạo lịch thi đấu thành công'
@@ -297,7 +313,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
-            \Log::error('autoGenerateMatches() failed', [
+            Log::error('autoGenerateMatches() failed', [
                 'tournament_type_id' => $tournamentType->id,
                 'message' => $e->getMessage(),
                 'file' => $e->getFile() . ':' . $e->getLine(),
@@ -370,7 +386,7 @@ class TournamentTypeController extends Controller
         $request->merge($all);
 
         // DEBUG: Log parsed input
-        \Log::info('UPDATE DEBUG - Parsed format_specific_config:', $all['format_specific_config'] ?? []);
+        Log::info('UPDATE DEBUG - Parsed format_specific_config:', $all['format_specific_config'] ?? []);
 
         $validated = $request->validate([
             'match_rules' => 'sometimes|array',
@@ -497,7 +513,7 @@ class TournamentTypeController extends Controller
                         $tournamentType->tournament,
                         $validated['match_rules']
                     );
-                } catch (\Illuminate\Validation\ValidationException $e) {
+                } catch (ValidationException $e) {
                     DB::rollBack();
                     return ResponseHelper::error($e->errors()['match_rules'][0] ?? 'Invalid stage points', 422);
                 }
@@ -512,8 +528,8 @@ class TournamentTypeController extends Controller
                     : $validated['format_specific_config'];
 
                 // DEBUG: Log before merge
-                \Log::info('UPDATE DEBUG - oldMainConfig:', $oldMainConfig);
-                \Log::info('UPDATE DEBUG - newMainConfig:', $newMainConfig);
+                Log::info('UPDATE DEBUG - oldMainConfig:', $oldMainConfig);
+                Log::info('UPDATE DEBUG - newMainConfig:', $newMainConfig);
 
                 // Dùng deepMergeRecursive để merge đệ quy mọi cấp nested, giữ nguyên những key không có trong request
                 $mergedConfig = $this->deepMergeRecursive($oldMainConfig, $newMainConfig);
@@ -544,7 +560,7 @@ class TournamentTypeController extends Controller
                 }
 
                 // DEBUG: Log after merge
-                \Log::info('UPDATE DEBUG - mergedConfig:', $mergedConfig);
+                Log::info('UPDATE DEBUG - mergedConfig:', $mergedConfig);
             }
 
             // Ghi đè rules và file path
@@ -608,7 +624,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
-            \Log::error('Update tournament type error', [
+            Log::error('Update tournament type error', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -673,7 +689,7 @@ class TournamentTypeController extends Controller
                 break;
         }
 
-        app(\App\Services\Tournament\CourtBoardService::class)->applyAssignmentsToNewKnockoutMatches($type);
+        app(CourtBoardService::class)->applyAssignmentsToNewKnockoutMatches($type);
     }
 
     private function generateRoundRobin(TournamentType $type, $teams, $numLegs)
@@ -998,7 +1014,7 @@ class TournamentTypeController extends Controller
     private function generateMixed(TournamentType $type, $teams, $config, $numLegs, bool $preserveKnockout = false)
     {
         // DEBUG LOG
-        \Log::info('generateMixed START', [
+        Log::info('generateMixed START', [
             'typeId' => $type->id,
             'preserveKnockout' => $preserveKnockout,
             'teamsCount' => $teams->count(),
@@ -1012,7 +1028,7 @@ class TournamentTypeController extends Controller
         $hasAssignedTeams = $groups->isNotEmpty() && $groups->some(fn($g) => $g->teams->isNotEmpty());
 
         // DEBUG LOG
-        \Log::info('generateMixed - existing conditions', [
+        Log::info('generateMixed - existing conditions', [
             'existingKnockoutMatches' => $existingKnockoutMatches,
             'hasAssignedTeams' => $hasAssignedTeams,
             'groupCount' => $groups->count(),
@@ -1465,7 +1481,7 @@ class TournamentTypeController extends Controller
         $teamList = is_array($teams) ? collect($teams) : $teams->values();
         
         // DEBUG LOG
-        \Log::info('generateKnockoutStage called', [
+        Log::info('generateKnockoutStage called', [
             'teamCount' => $teamList->count(),
             'hasThirdPlace' => $hasThirdPlace,
             'advancedToNext' => $advancedToNext,
@@ -1903,7 +1919,7 @@ class TournamentTypeController extends Controller
         // Chỉ pick Nhì (rank=2). Nếu có Ba tốt nhất (rank=3) → rule ảo tương ứng
         // sẽ là rank=3, controller generateMixedWithAssignedTeams PHASE 2.5 mở rộng.
         $qualifiedRunners = collect($payload['candidates'] ?? [])
-            ->where('candidate_type', \App\Services\TournamentType\CrossGroupComparisonService::CANDIDATE_TYPE_RUNNER_UP)
+            ->where('candidate_type', CrossGroupComparisonService::CANDIDATE_TYPE_RUNNER_UP)
             ->where('status', 'qualified')
             ->sortBy('rank')
             ->values();
@@ -2495,7 +2511,7 @@ class TournamentTypeController extends Controller
         $knockoutMatches = $knockoutQuery->get();
         
         // DEBUG LOG
-        \Log::info('getMixedBracket - knockout matches query', [
+        Log::info('getMixedBracket - knockout matches query', [
             'typeId' => $type->id,
             'knockoutMatchCount' => $knockoutMatches->count(),
             'roundRange' => $knockoutMatches->count() > 0 
@@ -2686,7 +2702,7 @@ class TournamentTypeController extends Controller
      * @param PoolAdvancementRule $rule
      * @return string
      */
-    private function buildAdvancementPlaceholder(\App\Models\PoolAdvancementRule $rule): string
+    private function buildAdvancementPlaceholder(PoolAdvancementRule $rule): string
     {
         if ($rule->is_virtual) {
             $rankText = $this->getRankText((int) $rule->rank);
@@ -3632,7 +3648,7 @@ class TournamentTypeController extends Controller
             $isRally = $leg->relationLoaded('stages') ? $leg->stages->isNotEmpty() : $leg->stages()->exists();
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
@@ -3830,7 +3846,7 @@ class TournamentTypeController extends Controller
         }
 
         // ✅ Lấy manual ranks đã BTC set cho group (intra-group)
-        $manualTeamIds = \App\Models\ManualTiebreakerRank::where('tournament_type_id', $tournamentTypeId)
+        $manualTeamIds = ManualTiebreakerRank::where('tournament_type_id', $tournamentTypeId)
             ->where('group_id', $groupId)
             ->whereNull('candidate_type')
             ->pluck('team_id')
@@ -4125,6 +4141,7 @@ class TournamentTypeController extends Controller
             $this->generateMatchesForType($tournamentType);
 
             DB::commit();
+            TournamentRealtimeService::bracketChanged($tournamentType, 'matches_regenerated');
             return ResponseHelper::success(
                 new TournamentTypeResource($tournamentType->fresh()),
                 'Chia lại cặp đấu thành công.'
@@ -4134,6 +4151,53 @@ class TournamentTypeController extends Controller
         } catch (\Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi chia lại cặp đấu', 500);
+        }
+    }
+
+    /**
+     * Tự động chia lại sơ đồ thi đấu khi BTC thêm/xóa/chia lại đội bên ngoài
+     * (chỉ chạy khi chưa có trận nào có kết quả).
+     */
+    public function syncMatchesAfterTeamChange(TournamentType $tournamentType): void
+    {
+        if (!$tournamentType->matches()->exists()) {
+            return;
+        }
+
+        DB::beginTransaction();
+        try {
+            $tournamentType->load('tournament.teams.members');
+
+            if ((int) $tournamentType->format === TournamentType::FORMAT_MIXED) {
+                $tournamentType->advancementRules()->delete();
+                $tournamentType->groups()->delete();
+            }
+
+            $tournamentType->matches()->each(function ($match) {
+                $match->results()->delete();
+                $match->delete();
+            });
+
+            // Nếu tạm thời còn ít hơn 2 đội (vd BTC vừa xóa đội cũ để thêm đội mới),
+            // dọn sạch trận cũ mồ côi rồi commit; khi đủ đội sẽ tự sinh lại sơ đồ.
+            if ($tournamentType->tournament && $tournamentType->tournament->teams->count() >= 2) {
+                try {
+                    $this->generateMatchesForType($tournamentType);
+                } catch (BusinessException $e) {
+                    Log::info('[TournamentTypeController] syncMatchesAfterTeamChange skipped regeneration', [
+                        'tournament_type_id' => $tournamentType->id,
+                        'reason' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::warning('[TournamentTypeController] syncMatchesAfterTeamChange failed', [
+                'tournament_type_id' => $tournamentType->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
     /**
@@ -4201,6 +4265,10 @@ class TournamentTypeController extends Controller
             );
             DB::commit();
 
+            if (!$isDraft) {
+                TournamentRealtimeService::bracketChanged($tournamentType, 'matches_generated');
+            }
+
             return ResponseHelper::success(
                 new TournamentTypeResource($tournamentType->fresh()),
                 $isDraft
@@ -4211,7 +4279,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (\Throwable $e) {
             DB::rollBack();
-            \Log::error('assignTeamsAndGenerate() failed', [
+            Log::error('assignTeamsAndGenerate() failed', [
                 'tournament_type_id' => $tournamentType->id,
                 'message' => $e->getMessage(),
                 'file' => $e->getFile() . ':' . $e->getLine(),
@@ -4245,7 +4313,7 @@ class TournamentTypeController extends Controller
                 break;
         }
 
-        app(\App\Services\Tournament\CourtBoardService::class)->applyAssignmentsToNewKnockoutMatches($type);
+        app(CourtBoardService::class)->applyAssignmentsToNewKnockoutMatches($type);
     }
 
     private function generateMixedWithAssignedTeams(TournamentType $type, $config, $numLegs)
@@ -4495,7 +4563,7 @@ class TournamentTypeController extends Controller
 
         // Hydrate tất cả teams (groups + available) trong 1 lần
         $allTeams = $groups->pluck('teams')->flatten()->merge($availableTeams)->unique('id');
-        \App\Support\TournamentTeamMemberHydrator::hydrateCollection($allTeams, $tournamentId);
+        TournamentTeamMemberHydrator::hydrateCollection($allTeams, $tournamentId);
 
         $sportId = $tournamentType->tournament->sport_id ?? null;
 
@@ -4508,7 +4576,7 @@ class TournamentTypeController extends Controller
                     'team_name' => $t->name,
                     'team_avatar' => $t->avatar,
                     'vndupr_avg' => $this->calculateTeamVnduprAvg($t, $sportId),
-                    'members' => \App\Http\Resources\TeamMemberResource::collection($t->members),
+                    'members' => TeamMemberResource::collection($t->members),
                 ]),
             ]),
             'available_teams' => $availableTeams->map(fn($t) => [
@@ -4516,7 +4584,7 @@ class TournamentTypeController extends Controller
                 'team_name' => $t->name,
                 'team_avatar' => $t->avatar,
                 'vndupr_avg' => $this->calculateTeamVnduprAvg($t, $sportId),
-                'members' => \App\Http\Resources\TeamMemberResource::collection($t->members),
+                'members' => TeamMemberResource::collection($t->members),
             ]),
             'config' => [
                 'num_groups' => $groups->count(),
@@ -4590,7 +4658,7 @@ class TournamentTypeController extends Controller
 
         // TH HÒA → Kiểm tra advance thủ công (dùng preloaded map để tránh N+1)
         if ($homeTotal === $awayTotal && $firstMatch->next_match_id) {
-            $nextMatch = $nextMatchesById instanceof \Illuminate\Support\Collection
+            $nextMatch = $nextMatchesById instanceof Collection
                 ? $nextMatchesById->get($firstMatch->next_match_id)
                 : ($nextMatchesById[$firstMatch->next_match_id] ?? null);
 
@@ -4916,6 +4984,8 @@ class TournamentTypeController extends Controller
             $tournamentType->refresh();
             DB::commit();
 
+            TournamentRealtimeService::bracketChanged($tournamentType, 'knockout_rebuilt');
+
             return ResponseHelper::success(
                 [
                     'tournament_type' => new TournamentTypeResource($tournamentType),
@@ -4935,7 +5005,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), 400);
         } catch (\Throwable $e) {
             DB::rollBack();
-            \Log::error('rebuildKnockoutPairing error', [
+            Log::error('rebuildKnockoutPairing error', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);

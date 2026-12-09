@@ -6,6 +6,7 @@ use App\Models\Participant;
 use App\Models\Tournament;
 use App\Services\Club\ClubGuestEventService;
 use App\Services\Club\UserAchievementRecorder;
+use App\Services\TournamentRealtimeService;
 use Illuminate\Support\Facades\Log;
 
 class TournamentObserver
@@ -47,6 +48,9 @@ class TournamentObserver
                 'error' => $e->getMessage(),
             ]);
         }
+
+        // Phát socket BXH chung cuộc ngay khi giải đấu chuyển sang CLOSED
+        TournamentRealtimeService::tournamentCompleted($tournament);
 
         $clubId = $tournament->club_id;
         if (!$clubId) {

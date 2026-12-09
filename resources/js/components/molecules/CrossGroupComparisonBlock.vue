@@ -208,6 +208,8 @@ const props = defineProps({
     tournamentId: { type: [Number, String], default: null },
     /** Optional callback khi user click "Thể lệ" */
     onShowRule: { type: Function, default: null },
+    /** Tăng giá trị khi socket báo BXH thay đổi để refetch im lặng */
+    refreshTrigger: { type: Number, default: 0 },
 });
 
 const comparisonData = ref(null);
@@ -330,6 +332,10 @@ const getStatusBadgeClass = (candidate) => {
 watch(() => props.tournamentTypeId, (newId) => {
     if (newId) fetchComparison();
 }, { immediate: false });
+
+watch(() => props.refreshTrigger, () => {
+    if (props.tournamentTypeId) fetchComparison();
+});
 
 onMounted(() => {
     if (props.tournamentTypeId) fetchComparison();

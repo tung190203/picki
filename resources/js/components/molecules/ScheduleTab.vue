@@ -139,6 +139,7 @@
                 v-if="data.tournament_types?.[0]?.format === 1 && rank.group_rankings?.length >= 2"
                 :tournament-type-id="data.tournament_types?.[0]?.id"
                 :tournament-id="data.id"
+                :refresh-trigger="crossGroupRefreshKey"
             />
 
             <!-- Bảng xếp hạng tổng (chỉ hiển thị khi giải đấu đã hoàn thành) -->
@@ -446,6 +447,8 @@ import { SCHEDULE_TABS } from "@/data/tournament/index.js";
 import { toast } from "vue3-toastify";
 import * as TournamentTypeService from "@/service/tournamentType.js";
 import * as MatchesService from "@/service/match.js";
+import debounce from "lodash.debounce";
+import { useTournamentRealtime, patchBracketMatchInPlace } from "@/composables/useTournamentRealtime.js";
 
 const scheduleTabs = SCHEDULE_TABS;
 const scheduleActiveTab = ref("ranking");
@@ -454,6 +457,7 @@ const currentRound = ref("1");
 const showCreateMatchModal = ref(false);
 const showRankingModal = ref(false);
 const detailData = ref({});
+const crossGroupRefreshKey = ref(0);
 
 const eliminationBracket = ref([]);
 const currentEliminationRoundIndex = ref(0);
@@ -486,14 +490,16 @@ const hasAnyRanking = computed(() => {
     return props.rank?.rankings && props.rank.rankings.length > 0;
 });
 
-const getMatches = async (tournamentId) => {
+const getMatches = async (tournamentId, { silent = false } = {}) => {
     try {
         if (!tournamentId) return;
 
         // Sử dụng API giống BracketMixed.vue - getBracketByTournamentTypeId
         const tournamentTypeId = props.data.tournament_types?.[0]?.id;
         if (!tournamentTypeId) {
-            toast.error("Không tìm thấy tournament type");
+            if (!silent) {
+                toast.error("Không tìm thấy tournament type");
+            }
             return;
         }
 
@@ -629,9 +635,11 @@ const getMatches = async (tournamentId) => {
             }
         }
     } catch (error) {
-        toast.error(
-            error.response?.data?.message || "Lấy trận thi đấu thất bại",
-        );
+        if (!silent) {
+            toast.error(
+                error.response?.data?.message || "Lấy trận thi đấu thất bại",
+            );
+        }
     }
 };
 
@@ -1050,6 +1058,36 @@ watch(
     },
     { deep: true, immediate: true },
 );
+
+// Realtime đồng bộ lịch thi đấu & BXH cross-group giữa các thiết bị
+const debouncedRefreshSchedule = debounce(() => {
+    if (props.data?.id && props.data?.tournament_types?.[0]?.id) {
+        getMatches(props.data.id, { silent: true });
+    }
+}, 300);
+
+useTournamentRealtime(() => props.data?.id, {
+    onScheduleUpdated: (payload) => {
+        if (payload?.scope === 'match' && payload?.match) {
+            const p1 = patchBracketMatchInPlace(mixedBracket.value, payload.match, payload.trigger_match_id);
+            const p2 = patchBracketMatchInPlace(eliminationBracket.value, payload.match, payload.trigger_match_id);
+            const p3 = patchBracketMatchInPlace(matches.value, payload.match, payload.trigger_match_id);
+            if (p1 || p2 || p3) {
+                return;
+            }
+        }
+        debouncedRefreshSchedule();
+    },
+    onAdvanced: () => {
+        debouncedRefreshSchedule();
+    },
+    onScoreUpdated: () => {
+        debouncedRefreshSchedule();
+    },
+    onStandingsUpdated: () => {
+        crossGroupRefreshKey.value += 1;
+    },
+});
 </script>
 
 <style scoped>

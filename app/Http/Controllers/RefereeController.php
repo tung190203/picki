@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHelper;
 use App\Models\Matches;
 use App\Services\Tournament\RefereeMatchService;
+use App\Services\TournamentRealtimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,6 +53,8 @@ class RefereeController extends Controller
             };
         }
 
+        TournamentRealtimeService::refereeUpdated($match);
+
         return ResponseHelper::success([
             'id' => $match->id,
             'live_status' => $match->live_status,
@@ -85,6 +88,8 @@ class RefereeController extends Controller
             };
         }
 
+        TournamentRealtimeService::refereeUpdated($updated);
+
         return ResponseHelper::success([
             'id' => $updated->id,
             'court_id' => $updated->court_id,
@@ -115,6 +120,8 @@ class RefereeController extends Controller
                 default => throw $e,
             };
         }
+
+        TournamentRealtimeService::refereeUpdated($updated);
 
         return ResponseHelper::success([
             'id' => $updated->id,

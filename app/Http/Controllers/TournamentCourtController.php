@@ -7,6 +7,7 @@ use App\Models\Tournament;
 use App\Models\TournamentCourt;
 use App\Services\Tournament\CourtBoardService;
 use App\Services\Tournament\TournamentCourtService;
+use App\Services\TournamentRealtimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -153,6 +154,8 @@ class TournamentCourtController extends Controller
 
         $board = $this->boardService->saveUnit($tournament, $validated, $request->user()->id);
 
+        TournamentRealtimeService::courtBoardUpdated($tournament);
+
         return ResponseHelper::success($board, 'Cập nhật phân sân thành công');
     }
 
@@ -187,6 +190,8 @@ class TournamentCourtController extends Controller
             throw $e;
         }
 
+        TournamentRealtimeService::courtBoardUpdated($tournament);
+
         return ResponseHelper::success($result, 'Lưu bảng sân thành công');
     }
 
@@ -209,6 +214,8 @@ class TournamentCourtController extends Controller
             $request->user()->id,
             $request->has('courts') ? ($validated['courts'] ?? []) : null
         );
+
+        TournamentRealtimeService::courtBoardUpdated($tournament);
 
         return ResponseHelper::success($board, 'Chia sân tự động thành công');
     }

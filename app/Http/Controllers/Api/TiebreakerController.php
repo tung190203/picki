@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\TournamentTypeController;
 use App\Models\Group;
 use App\Models\Matches;
 use App\Models\ManualTiebreakerRank;
 use App\Models\TournamentType;
 use App\Services\Permission\TournamentPermission;
+use App\Services\TournamentRealtimeService;
 use App\Services\TournamentType\GroupStandingRanker;
 use App\Services\TournamentType\ManualTiebreakerService;
 use Illuminate\Http\Request;
@@ -120,6 +122,8 @@ class TiebreakerController extends Controller
             $this->triggerPoolAdvancement($tournamentType);
         });
 
+        TournamentRealtimeService::bracketChanged($tournamentType, 'tiebreaker_updated');
+
         return ResponseHelper::success([
             'message' => 'Đã lưu thứ hạng thủ công',
             'group_id' => $group->id,
@@ -140,6 +144,8 @@ class TiebreakerController extends Controller
             // ✅ Trigger re-fill round 2 sau khi reset manual — knockout sẽ dùng stats thường
             $this->triggerPoolAdvancement($tournamentType);
         });
+
+        TournamentRealtimeService::bracketChanged($tournamentType, 'tiebreaker_updated');
 
         return ResponseHelper::success([
             'message' => 'Đã reset manual ranks',
@@ -175,6 +181,8 @@ class TiebreakerController extends Controller
             $this->triggerPoolAdvancement($tournamentType);
         });
 
+        TournamentRealtimeService::bracketChanged($tournamentType, 'tiebreaker_updated');
+
         return ResponseHelper::success([
             'message' => 'Đã lưu manual ranks cho cross-group',
             'group_id' => $group->id,
@@ -203,6 +211,8 @@ class TiebreakerController extends Controller
             // ✅ Trigger re-fill slot ảo sau khi reset cross-group manual
             $this->triggerPoolAdvancement($tournamentType);
         });
+
+        TournamentRealtimeService::bracketChanged($tournamentType, 'tiebreaker_updated');
 
         return ResponseHelper::success([
             'message' => 'Đã reset cross-group manual ranks',
@@ -317,7 +327,7 @@ class TiebreakerController extends Controller
      */
     private function triggerPoolAdvancement(TournamentType $tournamentType): void
     {
-        $typeController = app(\App\Http\Controllers\TournamentTypeController::class);
+        $typeController = app(TournamentTypeController::class);
 
         // 1. Fill real rules (Nhất/Nhì/Ba từ mỗi bảng) vào round 2
         $typeController->applyPoolAdvancement($tournamentType);
