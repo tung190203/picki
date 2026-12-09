@@ -13,6 +13,7 @@ use App\Http\Resources\Club\ClubExpenseResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubExpense;
 use App\Services\Club\ClubExpenseService;
+use Exception;
 
 class ClubExpenseController extends Controller
 {
@@ -53,7 +54,7 @@ class ClubExpenseController extends Controller
             return ResponseHelper::success(new ClubExpenseResource($expense), 'Tạo chi phí thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo chi phí', 403);
         }
     }
@@ -83,7 +84,7 @@ class ClubExpenseController extends Controller
             return ResponseHelper::success(new ClubExpenseResource($expense), 'Cập nhật chi phí thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật chi phí', 403);
         }
     }
@@ -102,7 +103,7 @@ class ClubExpenseController extends Controller
             return ResponseHelper::success('Xóa chi phí thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa chi phí', 403);
         }
     }

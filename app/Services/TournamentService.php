@@ -11,11 +11,16 @@ use App\Services\TournamentType\StandingsService;
 use App\Events\TournamentCompleted;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Http\Resources\TeamMemberResource;
+use App\Models\MatchStage;
+use App\Services\TournamentType\TournamentRankService;
+use App\Support\TournamentTeamMemberHydrator;
+use Carbon\Carbon;
 
 class TournamentService
 {
     public function __construct(
-        private \App\Services\TournamentType\TournamentRankService $rankService,
+        private TournamentRankService $rankService,
         private ClubGuestService $guestService,
     ) {}
 
@@ -95,7 +100,7 @@ class TournamentService
             $isRally = $match->relationLoaded('stages') ? $match->stages->isNotEmpty() : $match->stages()->exists();
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
@@ -196,9 +201,9 @@ class TournamentService
         // Nếu có tournamentId: hydrate members để TeamMemberResource trả đầy đủ contract
         if ($tournamentId) {
             $team->load(['members.sports.scores', 'members.sports.sport']);
-            \App\Support\TournamentTeamMemberHydrator::hydrateTeam($team, $tournamentId);
+            TournamentTeamMemberHydrator::hydrateTeam($team, $tournamentId);
             $members = $team->members->map(function ($m) {
-                return (new \App\Http\Resources\TeamMemberResource($m))->resolve(request());
+                return (new TeamMemberResource($m))->resolve(request());
             })->values();
         } else {
             // Không có tournamentId: trả đơn giản (backward compat)
@@ -351,9 +356,9 @@ class TournamentService
             return;
         }
 
-        $startDate = $tournament->start_date instanceof \Carbon\Carbon
+        $startDate = $tournament->start_date instanceof Carbon
             ? $tournament->start_date
-            : \Carbon\Carbon::parse($tournament->start_date);
+            : Carbon::parse($tournament->start_date);
 
         $endDate = $startDate->copy()->addMinutes($tournament->duration);
         $tournament->end_date = $endDate;

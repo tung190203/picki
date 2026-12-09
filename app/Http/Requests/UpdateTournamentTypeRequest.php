@@ -6,6 +6,7 @@ use App\Services\TournamentScoringTypeInferrer;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
+use App\Models\TournamentType;
 
 class UpdateTournamentTypeRequest extends FormRequest
 {
@@ -21,7 +22,7 @@ class UpdateTournamentTypeRequest extends FormRequest
             'format_specific_config' => 'array|nullable',
             'rules' => 'string|nullable',
             'rules_file_path' => 'string|nullable',
-            'num_legs' => 'integer|nullable|in:' . implode(',', \App\Models\TournamentType::NUM_LEGS_OPTIONS),
+            'num_legs' => 'integer|nullable|in:' . implode(',', TournamentType::NUM_LEGS_OPTIONS),
         ];
     }
 

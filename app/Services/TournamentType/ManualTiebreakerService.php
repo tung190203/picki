@@ -8,6 +8,7 @@ use App\Models\Matches;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Service quản lý manual tiebreaker (bốc thăm / kéo-thả thủ công).
@@ -254,7 +255,7 @@ class ManualTiebreakerService
         int $userId
     ): void {
         if (! in_array($candidateType, ['runner_up', 'third_place'], true)) {
-            throw new \InvalidArgumentException("candidate_type phải là runner_up hoặc third_place");
+            throw new InvalidArgumentException("candidate_type phải là runner_up hoặc third_place");
         }
 
         DB::transaction(function () use ($type, $group, $candidateType, $rankings, $userId) {

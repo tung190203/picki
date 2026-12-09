@@ -23,12 +23,14 @@ use App\Notifications\ClubJoinRequestReceivedNotification;
 use App\Notifications\ClubJoinRequestRejectedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Exception;
+use Illuminate\Support\Collection;
 
 class ClubJoinRequestService
 {
     public function __construct(
-        private readonly \App\Services\Club\ClubNotificationService $notificationService,
-        private readonly \App\Services\Club\ClubFundContributionService $fundContributionService,
+        private readonly ClubNotificationService $notificationService,
+        private readonly ClubFundContributionService $fundContributionService,
     ) {}
 
     public function getJoinRequests(Club $club, array $filters): LengthAwarePaginator
@@ -238,7 +240,7 @@ class ClubJoinRequestService
         }
     }
 
-    public function getMyInvitations(int $userId): \Illuminate\Support\Collection
+    public function getMyInvitations(int $userId): Collection
     {
         return ClubMember::where('user_id', $userId)
             ->where('membership_status', ClubMembershipStatus::Pending)
@@ -383,7 +385,7 @@ class ClubJoinRequestService
         if ($amountDue > 0) {
             try {
                 $this->fundContributionService->markMemberPaid($collection, $userId, $userId);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 report($e);
             }
         }

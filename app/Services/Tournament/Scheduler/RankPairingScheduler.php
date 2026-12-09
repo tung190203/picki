@@ -4,6 +4,8 @@ namespace App\Services\Tournament\Scheduler;
 
 use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
 use App\Services\Tournament\Scheduler\RoundBuilder;
+use App\Services\Tournament\BipartiteRoundRobinService;
+use InvalidArgumentException;
 
 /**
  * Rank Pairing Scheduler (A/B groups).
@@ -29,11 +31,11 @@ class RankPairingScheduler
         $nb = count($bIds);
 
         if ($na < 1 || $nb < 1) {
-            throw new \InvalidArgumentException('rank_pairing requires at least 1 player in each group');
+            throw new InvalidArgumentException('rank_pairing requires at least 1 player in each group');
         }
 
         // BipartiteRoundRobinService treats first param as group A
-        $bipartite = \App\Services\Tournament\BipartiteRoundRobinService::generate(
+        $bipartite = BipartiteRoundRobinService::generate(
             $aIds,
             $bIds,
             false

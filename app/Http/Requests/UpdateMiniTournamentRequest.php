@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Rules\ValidRecurringSchedule;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateMiniTournamentRequest extends FormRequest
 {
@@ -23,7 +26,7 @@ class UpdateMiniTournamentRequest extends FormRequest
             // File upload HOẶC URL string (app gửi lại poster hiện có khi update multipart)
             'poster' => [
                 'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value === null || $value === '') {
                         return;
                     }
@@ -87,7 +90,7 @@ class UpdateMiniTournamentRequest extends FormRequest
             'fee_description' => 'nullable|string|max:500',
             'qr_code_url' => [
                 'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     // Cho phép null/empty: nghĩa là không thay đổi QR (giữ nguyên ảnh cũ)
                     if ($value === null || $value === '') {
                         return;
@@ -193,7 +196,7 @@ class UpdateMiniTournamentRequest extends FormRequest
                     array_values(MiniTournament::FORMAT)
                 ))]),
                 [
-                    function (string $attribute, mixed $value, \Closure $fail): void {
+                    function (string $attribute, mixed $value, Closure $fail): void {
                         if ($value === 'single') {
                             $fail('Round Robin chỉ hỗ trợ kèo đánh đôi.');
                         }
@@ -205,9 +208,9 @@ class UpdateMiniTournamentRequest extends FormRequest
         return $rules;
     }
 
-    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    public function withValidator(Validator $validator): void
     {
-        $validator->after(function (\Illuminate\Validation\Validator $validator) {
+        $validator->after(function (Validator $validator) {
             $minRating = $this->input('min_rating');
             $maxRating = $this->input('max_rating');
 
@@ -226,7 +229,7 @@ class UpdateMiniTournamentRequest extends FormRequest
                 if (!$hasQrInput && !$this->filled('payment_account_id')) {
                     // Check all possible route parameter names
                     $miniTournamentId = $this->route('id') ?? $this->route('miniTournamentId') ?? $this->route('mini_tournament');
-                    $miniTournament = $miniTournamentId ? \App\Models\MiniTournament::find($miniTournamentId) : null;
+                    $miniTournament = $miniTournamentId ? MiniTournament::find($miniTournamentId) : null;
                     $existingQr = $miniTournament?->qr_code_url;
                     
                     // Chỉ báo lỗi khi tournament chưa có QR sẵn
@@ -278,7 +281,7 @@ class UpdateMiniTournamentRequest extends FormRequest
 
             // start_time mới không được sớm hơn start_time gốc lúc tạo kèo
             if ($miniTournamentId && $this->filled('start_time')) {
-                $miniTournament = \App\Models\MiniTournament::find($miniTournamentId);
+                $miniTournament = MiniTournament::find($miniTournamentId);
                 if ($miniTournament) {
                     $originalStartTime = Carbon::parse($miniTournament->start_time);
                     $newStartTime = Carbon::parse($this->input('start_time'));
@@ -290,7 +293,7 @@ class UpdateMiniTournamentRequest extends FormRequest
 
             // Chặn cập nhật match_format khi đã bắt đầu điểm hoặc có trận đấu
             if ($newMatchFormat !== null && $miniTournamentId) {
-                $tournament = \App\Models\MiniTournament::find($miniTournamentId);
+                $tournament = MiniTournament::find($miniTournamentId);
                 if ($tournament && $tournament->match_format !== $newMatchFormat) {
                     if (!$tournament->canUpdateMatchFormat()) {
                         $validator->errors()->add('match_format', 'Không thể thay đổi thể thức kèo đấu khi đã bắt đầu nhập điểm hoặc đã có trận đấu.');
@@ -305,14 +308,14 @@ class UpdateMiniTournamentRequest extends FormRequest
         // Check all possible route parameter names
         $miniTournamentId = $this->route('id') ?? $this->route('miniTournamentId') ?? $this->route('mini_tournament');
         $miniTournament = $miniTournamentId
-            ? \App\Models\MiniTournament::find($miniTournamentId)
+            ? MiniTournament::find($miniTournamentId)
             : null;
         $clubId = $this->input('club_id') ?? $miniTournament?->club_id;
         if (!$clubId) {
             return false;
         }
 
-        return \App\Models\Club\Club::find($clubId)?->activeQrWallet() !== null;
+        return Club::find($clubId)?->activeQrWallet() !== null;
     }
 
     /**
@@ -435,11 +438,11 @@ class UpdateMiniTournamentRequest extends FormRequest
         $duration = $this->input('duration');
 
         if ($startTime) {
-            $start = \Carbon\Carbon::parse($startTime);
+            $start = Carbon::parse($startTime);
 
             // Case 1: Have start_time AND end_time, calculate duration
             if ($endTime && !$duration) {
-                $end = \Carbon\Carbon::parse($endTime);
+                $end = Carbon::parse($endTime);
                 $calculatedDuration = $start->diffInMinutes($end);
                 $this->merge(['duration' => $calculatedDuration]);
             }
@@ -452,7 +455,7 @@ class UpdateMiniTournamentRequest extends FormRequest
             elseif ($duration && $endTime) {
                 $calculatedEndTime = $start->addMinutes($duration);
                 // Only update if difference is more than 1 minute (to avoid validation issues)
-                $end = \Carbon\Carbon::parse($endTime);
+                $end = Carbon::parse($endTime);
                 if (abs($calculatedEndTime->diffInMinutes($end)) > 1) {
                     $this->merge(['end_time' => $calculatedEndTime->toDateTimeString()]);
                 }

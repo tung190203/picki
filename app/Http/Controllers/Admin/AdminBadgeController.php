@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Badge;
 use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class AdminBadgeController extends Controller
 {
@@ -24,13 +26,10 @@ class AdminBadgeController extends Controller
             ->orderBy('priority', 'desc')
             ->paginate($request->per_page ?? 15);
 
-        return response()->json([
-            'data' => $badges->items(),
-            'meta' => [
-                'current_page' => $badges->currentPage(),
-                'last_page' => $badges->lastPage(),
-                'total' => $badges->total(),
-            ]
+        return ResponseHelper::success($badges->items(), 'Success', 200, [
+            'current_page' => $badges->currentPage(),
+            'last_page' => $badges->lastPage(),
+            'total' => $badges->total(),
         ]);
     }
 
@@ -54,12 +53,12 @@ class AdminBadgeController extends Controller
 
         $badge = Badge::create($validated);
 
-        return response()->json(['data' => $badge], 201);
+        return ResponseHelper::success($badge, 'Created successfully', 201);
     }
 
     public function show(Badge $badge)
     {
-        return response()->json(['data' => $badge]);
+        return ResponseHelper::success($badge);
     }
 
     public function update(Request $request, Badge $badge)
@@ -82,21 +81,22 @@ class AdminBadgeController extends Controller
 
         $badge->update($validated);
 
-        return response()->json(['data' => $badge]);
+        return ResponseHelper::success($badge);
     }
 
     public function destroy(Badge $badge)
     {
-        $usersCount = \DB::table('user_badges')->where('badge_id', $badge->id)->count();
+        $usersCount = DB::table('user_badges')->where('badge_id', $badge->id)->count();
 
         if ($usersCount > 0) {
-            return response()->json([
-                'message' => "Không thể xoá! Đang có {$usersCount} người dùng sở hữu huy hiệu này."
-            ], 400);
+            return ResponseHelper::error(
+                "Không thể xoá! Đang có {$usersCount} người dùng sở hữu huy hiệu này.",
+                400
+            );
         }
 
         $badge->delete();
-        return response()->json(['message' => 'Badge deleted successfully']);
+        return ResponseHelper::success([], 'Badge deleted successfully');
     }
 
     public function assignToUser(Request $request, int $userId)
@@ -105,7 +105,7 @@ class AdminBadgeController extends Controller
         $badgeService = app(BadgeService::class);
         $userBadge = $badgeService->awardBadge($userId, $request->code, auth()->id());
         
-        return response()->json(['message' => 'Assigned successfully', 'data' => $userBadge]);
+        return ResponseHelper::success($userBadge, 'Assigned successfully');
     }
 
     public function revokeFromUser(int $userId, string $code)
@@ -113,6 +113,6 @@ class AdminBadgeController extends Controller
         $badgeService = app(BadgeService::class);
         $badgeService->revokeBadge($userId, $code);
         
-        return response()->json(['message' => 'Revoked successfully']);
+        return ResponseHelper::success([], 'Revoked successfully');
     }
 }

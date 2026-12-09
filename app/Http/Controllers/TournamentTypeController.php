@@ -34,6 +34,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 class TournamentTypeController extends Controller
 {
@@ -264,7 +267,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::success(new TournamentTypeResource($type), 'Tạo thể thức thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('store() failed', [
                 'message' => $e->getMessage(),
@@ -311,7 +314,7 @@ class TournamentTypeController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('autoGenerateMatches() failed', [
                 'tournament_type_id' => $tournamentType->id,
@@ -386,7 +389,6 @@ class TournamentTypeController extends Controller
         $request->merge($all);
 
         // DEBUG: Log parsed input
-        Log::info('UPDATE DEBUG - Parsed format_specific_config:', $all['format_specific_config'] ?? []);
 
         $validated = $request->validate([
             'match_rules' => 'sometimes|array',
@@ -468,7 +470,7 @@ class TournamentTypeController extends Controller
                 $this->handleKnockoutOnlyUpdate($tournamentType, $knockoutConfig);
                 DB::commit();
                 return ResponseHelper::success(new TournamentTypeResource($tournamentType->fresh()), 'Cập nhật ghép cặp nhánh đấu thành công');
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 DB::rollBack();
                 return ResponseHelper::error('Có lỗi xảy ra: ' . $e->getMessage(), 500);
             }
@@ -527,10 +529,6 @@ class TournamentTypeController extends Controller
                     ? $validated['format_specific_config'][0]
                     : $validated['format_specific_config'];
 
-                // DEBUG: Log before merge
-                Log::info('UPDATE DEBUG - oldMainConfig:', $oldMainConfig);
-                Log::info('UPDATE DEBUG - newMainConfig:', $newMainConfig);
-
                 // Dùng deepMergeRecursive để merge đệ quy mọi cấp nested, giữ nguyên những key không có trong request
                 $mergedConfig = $this->deepMergeRecursive($oldMainConfig, $newMainConfig);
                 $tournamentType->format_specific_config = [$mergedConfig];
@@ -559,8 +557,6 @@ class TournamentTypeController extends Controller
                     );
                 }
 
-                // DEBUG: Log after merge
-                Log::info('UPDATE DEBUG - mergedConfig:', $mergedConfig);
             }
 
             // Ghi đè rules và file path
@@ -622,7 +618,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::success(new TournamentTypeResource($tournamentType->fresh()), 'Cập nhật thể thức thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('Update tournament type error', [
                 'message' => $e->getMessage(),
@@ -2017,7 +2013,7 @@ class TournamentTypeController extends Controller
             }
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy bracket giải đấu', 500);
         }
     }
@@ -2734,7 +2730,7 @@ class TournamentTypeController extends Controller
             return $this->getMixedBracketNew($tournamentType);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy bracket giải đấu', 500);
         }
     }
@@ -4069,7 +4065,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::success($payload, 'Lấy cross-group comparison thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy cross-group comparison', 500);
         }
     }
@@ -4109,7 +4105,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::success($payload, 'Lấy chi tiết trận cross-group thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy chi tiết trận', 500);
         }
     }
@@ -4148,7 +4144,7 @@ class TournamentTypeController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi chia lại cặp đấu', 500);
         }
@@ -4192,7 +4188,7 @@ class TournamentTypeController extends Controller
             }
 
             DB::commit();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::warning('[TournamentTypeController] syncMatchesAfterTeamChange failed', [
                 'tournament_type_id' => $tournamentType->id,
@@ -4277,7 +4273,7 @@ class TournamentTypeController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('assignTeamsAndGenerate() failed', [
                 'tournament_type_id' => $tournamentType->id,
@@ -4915,7 +4911,7 @@ class TournamentTypeController extends Controller
         try {
             $payload = $this->knockoutRebuildService->buildCandidatesList($tournamentType);
             return ResponseHelper::success($payload, 'Lấy danh sách ứng viên vào vòng sau thành công');
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error(
                 'Có lỗi xảy ra khi lấy danh sách ứng viên: ' . $e->getMessage(),
                 500
@@ -4997,13 +4993,13 @@ class TournamentTypeController extends Controller
                     $result['virtual_resolved']
                 )
             );
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             DB::rollBack();
             return ResponseHelper::error($e->getMessage(), 422);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             DB::rollBack();
             return ResponseHelper::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('rebuildKnockoutPairing error', [
                 'message' => $e->getMessage(),

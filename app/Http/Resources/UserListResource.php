@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MiniParticipant;
+use App\Models\Participant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -48,7 +50,7 @@ class UserListResource extends JsonResource
             return;
         }
 
-        $participants = \App\Models\Participant::where('tournament_id', $tournamentId)
+        $participants = Participant::where('tournament_id', $tournamentId)
             ->whereIn('user_id', $userIds)
             ->where('is_guest', true)
             ->get()
@@ -74,7 +76,7 @@ class UserListResource extends JsonResource
             return;
         }
 
-        $participants = \App\Models\MiniParticipant::where('mini_tournament_id', $miniTournamentId)
+        $participants = MiniParticipant::where('mini_tournament_id', $miniTournamentId)
             ->whereIn('user_id', $userIds)
             ->where('is_guest', true)
             ->get()
@@ -117,7 +119,7 @@ class UserListResource extends JsonResource
             }
         } elseif ($this->tournamentId) {
             // Fallback to individual query only if batch not preloaded
-            $participant = \App\Models\Participant::where('tournament_id', $this->tournamentId)
+            $participant = Participant::where('tournament_id', $this->tournamentId)
                 ->where('user_id', $this->id)
                 ->first();
             if ($participant?->is_guest) {
@@ -125,7 +127,7 @@ class UserListResource extends JsonResource
                 $guestAvatar = $participant->guest_avatar;
             }
         } elseif ($this->miniTournamentId) {
-            $participant = \App\Models\MiniParticipant::where('mini_tournament_id', $this->miniTournamentId)
+            $participant = MiniParticipant::where('mini_tournament_id', $this->miniTournamentId)
                 ->where('user_id', $this->id)
                 ->first();
             if ($participant?->is_guest) {

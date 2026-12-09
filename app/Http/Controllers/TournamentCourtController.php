@@ -10,6 +10,7 @@ use App\Services\Tournament\TournamentCourtService;
 use App\Services\TournamentRealtimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class TournamentCourtController extends Controller
 {
@@ -84,7 +85,7 @@ class TournamentCourtController extends Controller
 
         try {
             $this->courtService->deleteCourt($court, $request->user()->id);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             if ($e->getCode() === 409) {
                 return ResponseHelper::error('Không thể xoá sân đang có trận Đang đấu.', 409, [
                     'error_code' => 'COURT_HAS_LIVE_MATCH',
@@ -114,7 +115,7 @@ class TournamentCourtController extends Controller
 
         try {
             $result = $this->courtService->copyFromTournament($target, $source, $request->user()->id);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             if ($e->getCode() === 409) {
                 return ResponseHelper::error('Không thể sao chép khi giải hiện tại đang có trận Đang đấu.', 409, [
                     'error_code' => 'COURT_HAS_LIVE_MATCH',
@@ -181,7 +182,7 @@ class TournamentCourtController extends Controller
 
         try {
             $result = $this->boardService->saveBoard($tournament, $validated['courts'], $request->user()->id);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             if ($e->getCode() === 409) {
                 return ResponseHelper::error('Không thể xoá sân đang có trận Đang đấu.', 409, [
                     'error_code' => 'COURT_HAS_LIVE_MATCH',

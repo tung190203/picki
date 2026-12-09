@@ -7,6 +7,8 @@ use App\Models\Matches;
 use App\Models\Tournament;
 use App\Models\TournamentCourt;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TournamentCourtNotificationService
 {
@@ -146,8 +148,8 @@ class TournamentCourtNotificationService
     {
         try {
             SendPushJob::dispatch($userId, $title, $body, $data);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('TournamentCourtNotificationService push failed', [
+        } catch (Throwable $e) {
+            Log::warning('TournamentCourtNotificationService push failed', [
                 'user_id' => $userId,
                 'error' => $e->getMessage(),
             ]);

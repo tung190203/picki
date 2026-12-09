@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\CompetitionLocation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Exception;
 
 class ImportLocationIntoCompetitionLocation extends Command
 {
@@ -58,7 +59,7 @@ class ImportLocationIntoCompetitionLocation extends Command
             $this->info("Đã nhập mới toàn bộ competition_location_sport với sport_id = {$sportId}");
             return 0;
     
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->error("Exception occurred: " . $e->getMessage());
             return 1;
         }

@@ -661,7 +661,7 @@ const fetchLiveScore = async () => {
         const { type, matchId } = route.params
         if (!matchId) return
         const res = await getPublicLiveScore(type, matchId)
-        if (res.success) {
+        if (res.status || res.success) {
             matchData.value = res.data
             lastUpdated.value = new Date()
             isError.value = false

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Club;
 
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,7 +20,7 @@ class ClubGuestResource extends JsonResource
             'is_followed' => (bool) ($this->is_followed ?? false),
             'last_played_at' => $lastAt ? $lastAt->toISOString() : null,
             'user' => $this->whenLoaded('user', function () {
-                return new \App\Http\Resources\UserResource($this->user);
+                return new UserResource($this->user);
             }),
         ];
     }

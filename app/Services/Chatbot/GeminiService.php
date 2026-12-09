@@ -6,6 +6,7 @@ use App\Models\CompetitionLocation;
 use App\Models\Tournament;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class GeminiService
 {
@@ -113,7 +114,7 @@ class GeminiService
                 if (!empty($reply)) {
                     return $reply;
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning("Gemini model [{$model}] error: " . $e->getMessage());
             }
         }
@@ -265,7 +266,7 @@ class GeminiService
             }
 
             return ['context' => $context, 'cards' => $cards];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('Query tournaments error: ' . $e->getMessage());
             return ['context' => '', 'cards' => []];
         }
@@ -327,7 +328,7 @@ class GeminiService
             }
 
             return ['context' => $context, 'cards' => $cards];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('Query courts error: ' . $e->getMessage());
             return ['context' => '', 'cards' => []];
         }

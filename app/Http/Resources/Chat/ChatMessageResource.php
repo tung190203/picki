@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Chat;
 
+use App\Services\Chat\ChatCardResolverService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -47,7 +48,7 @@ class ChatMessageResource extends JsonResource
             'content' => $this->content,
             'metadata' => $this->metadata,
             'card_data' => $this->isCard()
-                ? app(\App\Services\Chat\ChatCardResolverService::class)->resolveCard($this->type, $this->metadata)
+                ? app(ChatCardResolverService::class)->resolveCard($this->type, $this->metadata)
                 : null,
             'is_own' => $isOwn,
             'status' => $status,

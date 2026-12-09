@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Club\Club;
 use App\Services\ImageOptimizationService;
 use Illuminate\Console\Command;
+use Exception;
 
 class CleanupTrashedClubs extends Command
 {
@@ -84,7 +85,7 @@ class CleanupTrashedClubs extends Command
                 $deletedCount++;
 
                 $progressBar->advance();
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $errors[] = [
                     'club_id' => $club->id,
                     'club_name' => $club->name,

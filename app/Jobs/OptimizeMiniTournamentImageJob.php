@@ -11,6 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class OptimizeMiniTournamentImageJob implements ShouldQueue
 {
@@ -98,7 +99,7 @@ class OptimizeMiniTournamentImageJob implements ShouldQueue
             }
 
             Log::info("OptimizeMiniTournamentImageJob: MiniTournament #{$this->miniTournamentId} images optimized.", $updates);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error("OptimizeMiniTournamentImageJob: Failed for miniTournament #{$this->miniTournamentId}.", [
                 'error' => $e->getMessage(),
             ]);
@@ -106,7 +107,7 @@ class OptimizeMiniTournamentImageJob implements ShouldQueue
         }
     }
 
-    public function failed(\Throwable $exception): void
+    public function failed(Throwable $exception): void
     {
         Log::error("OptimizeMiniTournamentImageJob: Job failed for miniTournament #{$this->miniTournamentId}.", [
             'error' => $exception->getMessage(),

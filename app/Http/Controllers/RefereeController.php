@@ -8,6 +8,7 @@ use App\Services\Tournament\RefereeMatchService;
 use App\Services\TournamentRealtimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class RefereeController extends Controller
 {
@@ -43,7 +44,7 @@ class RefereeController extends Controller
     {
         try {
             $match = $this->refereeService->claimMatch($id, $request->user());
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return match ($e->getMessage()) {
                 'MATCH_NOT_FOUND' => ResponseHelper::error('Không tìm thấy trận đấu.', 404),
                 'ALREADY_CLAIMED' => ResponseHelper::error('Trận đã có người bắt.', 409, ['error_code' => 'ALREADY_CLAIMED']),
@@ -79,7 +80,7 @@ class RefereeController extends Controller
                 $validated['court_id'] ?? null,
                 (bool) ($validated['to_top'] ?? false),
             );
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return match ($e->getMessage()) {
                 'MATCH_NOT_WAITING' => ResponseHelper::error('Chỉ chuyển được trận đang ở trạng thái chờ.', 409),
                 'FORBIDDEN' => ResponseHelper::error('Bạn không có quyền chuyển trận này.', 403),
@@ -112,7 +113,7 @@ class RefereeController extends Controller
                 $request->user(),
                 (int) $validated['referee_user_id'],
             );
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return match ($e->getMessage()) {
                 'MATCH_NOT_LIVE' => ResponseHelper::error('Chỉ đổi trọng tài cho trận đang diễn ra.', 409),
                 'FORBIDDEN' => ResponseHelper::error('Bạn không có quyền đổi trọng tài.', 403),

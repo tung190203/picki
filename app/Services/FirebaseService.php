@@ -7,6 +7,8 @@ use Google\Auth\Credentials\ServiceAccountCredentials;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Contracts\Cache\Repository;
+use Throwable;
 
 class FirebaseService
 {
@@ -45,7 +47,7 @@ class FirebaseService
      * Dùng cache store persistent (file/redis) thay vì default driver,
      * tránh token bị mất khi CACHE_DRIVER=array (mỗi request/process tạo instance mới).
      */
-    protected function getPersistentCache(): \Illuminate\Contracts\Cache\Repository
+    protected function getPersistentCache(): Repository
     {
         $driver = config('cache.default');
         if ($driver === 'array' || $driver === 'null') {
@@ -204,7 +206,7 @@ class FirebaseService
             ]);
 
             return true;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('FCM topic push failed', [
                 'topic' => $topic,
                 'error' => $e->getMessage(),
@@ -312,7 +314,7 @@ class FirebaseService
                     'error_status' => $errorStatus,
                     'error' => $body,
                 ]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $result['failed'] += count($chunk);
                 Log::error('FCM multicast unexpected error', [
                     'chunk_size' => count($chunk),

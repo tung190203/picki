@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Jobs\SendPushJob;
 use App\Models\User;
 use Illuminate\Notifications\Events\NotificationSent;
+use Throwable;
 
 class SendPushNotificationListener
 {
@@ -80,7 +81,7 @@ class SendPushNotificationListener
                     'body' => $body,
                     'data' => array_merge($db, ['type' => class_basename($notification)]),
                 ];
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 return null;
             }
         }

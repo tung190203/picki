@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Club;
 use App\Enums\ClubFundCollectionStatus;
 use App\Enums\ClubFundContributionStatus;
 use App\Enums\ClubMemberRole;
-use App\Exceptions\BusinessException;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatusEnum;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMiniTournamentRequest;
@@ -17,12 +17,14 @@ use App\Http\Resources\MiniTournamentResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubExpense;
 use App\Models\Club\ClubFundCollection;
-use App\Models\CompetitionLocation;
 use App\Models\Club\ClubFundContribution;
+use App\Models\CompetitionLocation;
+use App\Models\MiniMatch;
+use App\Models\MiniTeam;
+use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
-use App\Support\MiniTeamNameBuilder;
 use App\Notifications\MiniTournamentInvitationNotification;
 use App\Services\Club\ClubExpenseService;
 use App\Services\Club\ClubFundContributionService;
@@ -31,6 +33,8 @@ use App\Services\ImageOptimizationService;
 use App\Services\MiniTournamentService;
 use App\Services\RoundRobinSchedulerService;
 use App\Services\UserSportMatchCounter;
+use App\Support\MiniTeamNameBuilder;
+use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -202,7 +206,7 @@ class ClubMiniTournamentController extends Controller
                             $userId,
                             (float) $miniTournament->fee_amount
                         );
-                    } catch (\Exception $e) {
+                    } catch (Exception $e) {
                         Log::warning('ClubMiniTournamentController: Failed to create organizer exempt contribution', [
                             'tournament_id' => $miniTournament->id,
                             'user_id' => $participant->user_id,
@@ -225,9 +229,9 @@ class ClubMiniTournamentController extends Controller
         if ($request->has('invite_user')) {
             $inviteUsers = $request->input('invite_user', []);
 
-            $paymentStatus = \App\Enums\PaymentStatusEnum::CONFIRMED;
+            $paymentStatus = PaymentStatusEnum::CONFIRMED;
             if ($miniTournament->has_fee && !$miniTournament->auto_split_fee && !$miniTournament->use_club_fund) {
-                $paymentStatus = \App\Enums\PaymentStatusEnum::PENDING;
+                $paymentStatus = PaymentStatusEnum::PENDING;
             }
 
             foreach ($inviteUsers as $invitedUserId) {
@@ -298,7 +302,7 @@ class ClubMiniTournamentController extends Controller
             return ResponseHelper::error('CLB tạm thời bị cấm truy cập', 422);
         }
 
-        $miniTournament = \App\Models\MiniTournament::findOrFail($miniTournamentId);
+        $miniTournament = MiniTournament::findOrFail($miniTournamentId);
         $userId = Auth::id();
 
         if (!$userId) {
@@ -340,7 +344,7 @@ class ClubMiniTournamentController extends Controller
             }
         }
 
-        if (isset($data['match_format']) && $data['match_format'] === \App\Models\MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
+        if (isset($data['match_format']) && $data['match_format'] === MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
             $confirmedCount = $miniTournament->participants()
                 ->where('is_confirmed', true)
                 ->where('is_absent', false)
@@ -374,7 +378,7 @@ class ClubMiniTournamentController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật chuỗi kèo đấu', 400);
         }
         }
@@ -384,7 +388,7 @@ class ClubMiniTournamentController extends Controller
         $oldClubId = $miniTournament->club_id;
         $oldHasFee = (bool) $miniTournament->has_fee;
 
-        $wasPartnerRotation = $miniTournament->match_format === \App\Models\MiniTournament::MATCH_FORMAT_PARTNER_ROTATION;
+        $wasPartnerRotation = $miniTournament->match_format === MiniTournament::MATCH_FORMAT_PARTNER_ROTATION;
         $miniTournament->update($data);
 
         // free→paid / paid→free (kèo CLB) → sync payment cho member đã tham gia từ trước
@@ -403,27 +407,27 @@ class ClubMiniTournamentController extends Controller
         // Sync session fields when match_format changes (same logic as createTournament)
         if (isset($data['match_format'])) {
             $newFormat = $data['match_format'];
-            if ($newFormat === \App\Models\MiniTournament::MATCH_FORMAT_STANDARD || $newFormat === null) {
+            if ($newFormat === MiniTournament::MATCH_FORMAT_STANDARD || $newFormat === null) {
                 $miniTournament->update([
-                    'session_status' => \App\Models\MiniTournament::SESSION_STATUS_ONGOING,
+                    'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
                     'is_session_started' => true,
                 ]);
                 // Switching away from partner_rotation: clear old matches
                 if ($wasPartnerRotation) {
                     $this->clearRoundRobinMatches($miniTournament);
                 }
-            } elseif ($newFormat === \App\Models\MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
+            } elseif ($newFormat === MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
                 // Switching to partner_rotation: clear old matches first, then gen new ones
                 if ($wasPartnerRotation) {
                     $this->clearRoundRobinMatches($miniTournament);
                 }
                 $this->generatePartnerRotationMatches($miniTournament);
             } elseif (in_array($newFormat, [
-                \App\Models\MiniTournament::MATCH_FORMAT_MIXED_GENDER,
-                \App\Models\MiniTournament::MATCH_FORMAT_RANK_PAIRING,
+                MiniTournament::MATCH_FORMAT_MIXED_GENDER,
+                MiniTournament::MATCH_FORMAT_RANK_PAIRING,
             ], true)) {
                 $miniTournament->update([
-                    'session_status' => \App\Models\MiniTournament::SESSION_STATUS_PENDING_GROUP,
+                    'session_status' => MiniTournament::SESSION_STATUS_PENDING_GROUP,
                     'is_session_started' => false,
                 ]);
                 if ($wasPartnerRotation) {
@@ -600,7 +604,7 @@ class ClubMiniTournamentController extends Controller
         $this->expenseService->createExpense($club, [
             'title' => $miniTournament->name,
             'amount' => $totalExpense,
-            'payment_method' => \App\Enums\PaymentMethod::Other,
+            'payment_method' => PaymentMethod::Other,
             'spent_at' => now(),
             'note' => "Quỹ chi kèo CLB. Kèo ID: {$miniTournament->id}.",
             'mini_tournament_id' => $miniTournament->id,
@@ -640,7 +644,7 @@ class ClubMiniTournamentController extends Controller
 
         try {
             $count = $this->tournamentService->cancelRecurrenceSeriesForClub($club, (string) $miniTournamentId, $userId);
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($club->id);
+            ClubActivityController::forgetClubContentCache($club->id);
             return ResponseHelper::success(
                 ['deleted_count' => $count],
                 'Đã xóa các kèo hợp lệ trong chuỗi lặp lại',
@@ -648,7 +652,7 @@ class ClubMiniTournamentController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy chuỗi kèo đấu', 403);
         }
     }
@@ -660,17 +664,17 @@ class ClubMiniTournamentController extends Controller
     {
         DB::transaction(function () use ($miniTournament) {
             // Delete MiniMatch records with round_number (RR matches)
-            \App\Models\MiniMatch::where('mini_tournament_id', $miniTournament->id)
+            MiniMatch::where('mini_tournament_id', $miniTournament->id)
                 ->whereNotNull('round_number')
                 ->delete();
 
             // Delete MiniTeam records (created by RR scheduler)
-            $teamIds = \App\Models\MiniTeam::where('mini_tournament_id', $miniTournament->id)
+            $teamIds = MiniTeam::where('mini_tournament_id', $miniTournament->id)
                 ->pluck('id')
                 ->toArray();
             if (!empty($teamIds)) {
-                \App\Models\MiniTeamMember::whereIn('mini_team_id', $teamIds)->delete();
-                \App\Models\MiniTeam::where('mini_tournament_id', $miniTournament->id)->delete();
+                MiniTeamMember::whereIn('mini_team_id', $teamIds)->delete();
+                MiniTeam::where('mini_tournament_id', $miniTournament->id)->delete();
             }
         });
     }
@@ -682,6 +686,6 @@ class ClubMiniTournamentController extends Controller
      */
     private function generatePartnerRotationMatches(MiniTournament $miniTournament): void
     {
-        app(\App\Services\MiniTournamentService::class)->generatePartnerRotationMatches($miniTournament);
+        app(MiniTournamentService::class)->generatePartnerRotationMatches($miniTournament);
     }
 }

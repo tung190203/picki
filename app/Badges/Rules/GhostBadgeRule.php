@@ -9,6 +9,7 @@ use App\Models\QuickMatch;
 use App\Models\UserBadge;
 use App\Services\BadgeService;
 use Illuminate\Support\Facades\DB;
+use App\Models\Badge;
 
 class GhostBadgeRule implements BadgeRuleInterface
 {
@@ -94,7 +95,7 @@ class GhostBadgeRule implements BadgeRuleInterface
 
         $badgeService = app(BadgeService::class);
         $badgeCode = $this->badgeCode();
-        $badge = \App\Models\Badge::where('code', $badgeCode)->first();
+        $badge = Badge::where('code', $badgeCode)->first();
         if (!$badge) return;
 
         foreach ($winnerUserIds as $userId) {

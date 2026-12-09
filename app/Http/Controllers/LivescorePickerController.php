@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Events\TournamentScoreUpdated;
 use App\Helpers\ResponseHelper;
 use App\Models\Matches;
+use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
 use App\Services\TournamentType\RoundNameResolver;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LivescorePickerController extends Controller
 {
@@ -49,8 +53,8 @@ class LivescorePickerController extends Controller
                 'poster_url' => $this->posterUrl($t->poster),
                 'description' => $t->description,
                 'location_name' => $t->competitionLocation?->name ?? null,
-                'start_date' => $t->start_date ? \Carbon\Carbon::parse($t->start_date)->toIso8601String() : null,
-                'end_date' => $t->end_date ? \Carbon\Carbon::parse($t->end_date)->toIso8601String() : null,
+                'start_date' => $t->start_date ? Carbon::parse($t->start_date)->toIso8601String() : null,
+                'end_date' => $t->end_date ? Carbon::parse($t->end_date)->toIso8601String() : null,
             ];
         })->values()->all();
 
@@ -150,7 +154,7 @@ class LivescorePickerController extends Controller
      * Một giải có thể có nhiều thể thức (`Tournament::tournamentTypes()`) và mỗi
      * thể thức đánh số `round` lại từ 1, nên bắt buộc phải khoá theo cả hai.
      *
-     * @param  \Illuminate\Support\Collection<int, Matches>  $matches
+     * @param  Collection<int, Matches>  $matches
      * @return array<string, string>
      */
     private function roundNames($matches): array
@@ -231,7 +235,7 @@ class LivescorePickerController extends Controller
      * Thành viên gồm cả user thật (`team.members`) và guest (`team.guestMembers`
      * — user thật không có bản ghi User riêng).
      *
-     * @param  \App\Models\Team|null  $team
+     * @param  Team|null  $team
      * @return array{id: int|null, name: string, members: array<int, array>}
      */
     public static function formatPickerTeam(?int $teamId, $team): array
@@ -290,7 +294,7 @@ class LivescorePickerController extends Controller
             return null;
         }
 
-        return \Illuminate\Support\Str::startsWith($poster, 'http')
+        return Str::startsWith($poster, 'http')
             ? $poster
             : url('/storage/' . ltrim($poster, '/'));
     }

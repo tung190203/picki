@@ -14,6 +14,7 @@ use App\Models\Club\ClubWallet;
 use App\Services\Club\ClubWalletService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Exception;
 
 class ClubWalletController extends Controller
 {
@@ -43,7 +44,7 @@ class ClubWalletController extends Controller
             return ResponseHelper::success(new ClubWalletResource($wallet), 'Tạo ví thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo ví', 409);
         }
     }
@@ -101,7 +102,7 @@ class ClubWalletController extends Controller
             return ResponseHelper::success('Xóa ví thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa ví', 422);
         }
     }

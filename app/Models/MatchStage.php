@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -69,7 +70,7 @@ class MatchStage extends Model
      * Get members belonging to a specific team in this stage.
      *
      * @param int $teamId
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getMembersForTeam(int $teamId)
     {

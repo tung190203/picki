@@ -425,7 +425,7 @@ class QuickMatchController extends Controller
         $teamBUserIds = $quickMatch->team_b ?? [];
 
         foreach ($teamBUserIds as $userId) {
-            $user = \App\Models\User::find($userId);
+            $user = User::find($userId);
             if ($user) {
                 $user->notify(new QuickMatchInvitationNotification($quickMatch, $invitedBy));
             }

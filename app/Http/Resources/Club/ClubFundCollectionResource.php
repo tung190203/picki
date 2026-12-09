@@ -2,9 +2,10 @@
 
 namespace App\Http\Resources\Club;
 
+use App\Enums\ClubFundContributionStatus;
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\UserResource;
 
 class ClubFundCollectionResource extends JsonResource
 {
@@ -32,11 +33,11 @@ class ClubFundCollectionResource extends JsonResource
             ),
             'confirmed_count' => (int) (
                 $this->confirmed_count
-                ?? ($this->relationLoaded('contributions') ? $this->contributions->where('status', \App\Enums\ClubFundContributionStatus::Confirmed)->count() : 0)
+                ?? ($this->relationLoaded('contributions') ? $this->contributions->where('status', ClubFundContributionStatus::Confirmed)->count() : 0)
             ),
             'pending_count' => (int) (
                 $this->pending_count
-                ?? ($this->relationLoaded('contributions') ? $this->contributions->where('status', \App\Enums\ClubFundContributionStatus::Pending)->count() : 0)
+                ?? ($this->relationLoaded('contributions') ? $this->contributions->where('status', ClubFundContributionStatus::Pending)->count() : 0)
             ),
             'assigned_members_count' => (int) (
                 $this->assigned_members_count
@@ -46,7 +47,7 @@ class ClubFundCollectionResource extends JsonResource
             'contributions' => ClubFundContributionResource::collection($this->whenLoaded('contributions') ?? []),
             'pending_contributions' => $this->relationLoaded('contributions')
                 ? ClubFundContributionResource::collection(
-                    $this->contributions->filter(fn ($c) => $c->status === \App\Enums\ClubFundContributionStatus::Pending)->values()
+                    $this->contributions->filter(fn ($c) => $c->status === ClubFundContributionStatus::Pending)->values()
                 )
                 : [],
             'assigned_members' => UserResource::collection($this->whenLoaded('assignedMembers') ?? []),

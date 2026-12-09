@@ -4,6 +4,7 @@ namespace App\Helpers;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
 class ActivityLog
 {
@@ -22,11 +23,7 @@ class ActivityLog
                 DB::table('activity_logs')->insert($data);
                 return;
             }
-        } catch (\Exception $e) {
-            // Table doesn't exist, fall back to Laravel log
+        } catch (Exception $e) {
         }
-
-        // Fallback to Laravel log
-        Log::info("ActivityLog [{$action}]", array_merge(['user_id' => $userId], $metadata));
     }
 }

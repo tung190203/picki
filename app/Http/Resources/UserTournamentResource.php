@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
-use App\Models\User;
 use App\Models\Matches;
+use App\Models\Participant;
+use App\Models\Team;
+use App\Models\User;
 use App\Services\TournamentType\RoundNameResolver;
 use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Http\Request;
@@ -37,13 +39,13 @@ class UserTournamentResource extends JsonResource
             self::$preloadedRatings = [];
             return;
         }
-        $rows = \DB::table('user_sport_scores')
+        $rows = DB::table('user_sport_scores')
             ->join('user_sport', 'user_sport.id', '=', 'user_sport_scores.user_sport_id')
             ->where('user_sport.sport_id', $sportId)
             ->where('user_sport_scores.score_type', 'vndupr_score')
             ->whereIn('user_sport.user_id', $userIds)
             ->groupBy('user_sport.user_id')
-            ->select('user_sport.user_id', \DB::raw('MAX(user_sport_scores.score_value) as score_value'))
+            ->select('user_sport.user_id', DB::raw('MAX(user_sport_scores.score_value) as score_value'))
             ->get();
         $map = [];
         foreach ($rows as $row) {
@@ -125,7 +127,7 @@ class UserTournamentResource extends JsonResource
     /**
      * Lấy participant của target user trong tournament này.
      */
-    protected function getTargetParticipant(): ?\App\Models\Participant
+    protected function getTargetParticipant(): ?Participant
     {
         if (!$this->targetUserId) {
             return null;
@@ -149,7 +151,7 @@ class UserTournamentResource extends JsonResource
      * Lấy team của target user trong tournament này.
      * User có thể thuộc nhiều team, lấy team đầu tiên.
      */
-    protected function getTargetTeam(): ?\App\Models\Team
+    protected function getTargetTeam(): ?Team
     {
         if (!$this->targetUserId) {
             return null;
@@ -206,7 +208,7 @@ class UserTournamentResource extends JsonResource
     /**
      * Xây dựng stats theo trạng thái giải đấu.
      */
-    protected function buildStats(bool $isCompleted, ?\App\Models\Participant $participant, ?\App\Models\Team $team, bool $isParticipant): array
+    protected function buildStats(bool $isCompleted, ?Participant $participant, ?Team $team, bool $isParticipant): array
     {
         $sportId = $this->sport_id;
         $role = $this->getTargetRole();
@@ -236,7 +238,7 @@ class UserTournamentResource extends JsonResource
     /**
      * Stats cho giải đang diễn ra.
      */
-    protected function buildOngoingStats(?\App\Models\Participant $participant, ?\App\Models\Team $team, ?int $sportId): array
+    protected function buildOngoingStats(?Participant $participant, ?Team $team, ?int $sportId): array
     {
         $teamId = $team?->id;
 
@@ -255,7 +257,7 @@ class UserTournamentResource extends JsonResource
     /**
      * Stats cho giải đã kết thúc.
      */
-    protected function buildFinishedStats(?\App\Models\Participant $participant, ?\App\Models\Team $team, ?int $sportId): array
+    protected function buildFinishedStats(?Participant $participant, ?Team $team, ?int $sportId): array
     {
         $teamId = $team?->id;
 

@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\ClubMembershipStatus;
 use App\Models\Club\Club;
-use App\Models\MiniMatch;
+use App\Models\Club\ClubFundCollection;
+use App\Models\Club\ClubMember;
 use Carbon\CarbonInterface;
+use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Notifications\Notifiable;
 
 class MiniTournament extends Model
 {
@@ -386,7 +389,7 @@ class MiniTournament extends Model
             return false;
         }
 
-        return \App\Models\Club\ClubMember::where('club_id', $this->club_id)
+        return ClubMember::where('club_id', $this->club_id)
             ->where('user_id', $userId)
             ->where('membership_status', 'joined')
             ->exists();
@@ -572,7 +575,7 @@ class MiniTournament extends Model
 
     public function fundCollection()
     {
-        return $this->belongsTo(\App\Models\Club\ClubFundCollection::class, 'club_fund_collection_id');
+        return $this->belongsTo(ClubFundCollection::class, 'club_fund_collection_id');
     }
 
     public function getIncludedInClubFundAttribute(): bool
@@ -997,7 +1000,7 @@ class MiniTournament extends Model
                                 ->whereHas('club', function ($clubQuery) use ($userId) {
                                     $clubQuery->whereHas('members', function ($memberQuery) use ($userId) {
                                         $memberQuery->where('user_id', $userId)
-                                            ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined);
+                                            ->where('membership_status', ClubMembershipStatus::Joined);
                                     });
                                 });
                         });
@@ -1120,7 +1123,7 @@ class MiniTournament extends Model
                         'year' => $date->year,
                     ];
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 continue;
             }
         }

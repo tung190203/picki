@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 use App\Models\MiniMatch;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
+use App\Models\MiniParticipant;
+use Throwable;
 
 class MigrateMiniMatchToTeam extends Command
 {
@@ -86,7 +88,7 @@ class MigrateMiniMatchToTeam extends Command
                 $this->info("\n✅ Migration completed successfully");
             }
 
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             $this->error("\n💥 Error: " . $e->getMessage());
         }
@@ -115,7 +117,7 @@ class MigrateMiniMatchToTeam extends Command
         MiniTeamMember::create([
             'mini_team_id' => $team->id,
             'user_id' => $userId,
-            'is_guest' => \App\Models\MiniParticipant::where('mini_tournament_id', $tournamentId)
+            'is_guest' => MiniParticipant::where('mini_tournament_id', $tournamentId)
                 ->where('user_id', $userId)
                 ->value('is_guest') ?? false,
         ]);

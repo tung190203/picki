@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Club\Club;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -38,12 +39,12 @@ class TournamentFundCollection extends Model
 
     public function club()
     {
-        return $this->belongsTo(\App\Models\Club\Club::class);
+        return $this->belongsTo(Club::class);
     }
 
     public function contributions()
     {
-        return $this->hasMany(\App\Models\TournamentFundContribution::class);
+        return $this->hasMany(TournamentFundContribution::class);
     }
 
     public function members()
@@ -55,13 +56,13 @@ class TournamentFundCollection extends Model
 
     public function confirmedContributions()
     {
-        return $this->hasMany(\App\Models\TournamentFundContribution::class)
+        return $this->hasMany(TournamentFundContribution::class)
             ->where('status', 'confirmed');
     }
 
     public function pendingContributions()
     {
-        return $this->hasMany(\App\Models\TournamentFundContribution::class)
+        return $this->hasMany(TournamentFundContribution::class)
             ->where('status', 'pending');
     }
 

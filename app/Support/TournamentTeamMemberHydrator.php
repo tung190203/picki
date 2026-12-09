@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Participant;
 use App\Models\Team;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,9 +22,9 @@ class TournamentTeamMemberHydrator
 {
     public static function hydrateCollection(Collection $teams, int $tournamentId): void
     {
-        $teams = $teams instanceof \Illuminate\Database\Eloquent\Collection
+        $teams = $teams instanceof EloquentCollection
             ? $teams
-            : \Illuminate\Database\Eloquent\Collection::make($teams->all());
+            : EloquentCollection::make($teams->all());
 
         if ($teams->isEmpty()) {
             return;

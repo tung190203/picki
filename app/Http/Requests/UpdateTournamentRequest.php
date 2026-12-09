@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Tournament;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 class UpdateTournamentRequest extends FormRequest
@@ -58,12 +61,12 @@ class UpdateTournamentRequest extends FormRequest
             'fee_description' => 'nullable|string|max:500',
             'qr_code_url' => [
                 'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value === null || $value === '') {
                         return;
                     }
-                    $file = $value instanceof \Illuminate\Http\UploadedFile ? $value : $this->file('qr_code_url');
-                    if ($file instanceof \Illuminate\Http\UploadedFile) {
+                    $file = $value instanceof UploadedFile ? $value : $this->file('qr_code_url');
+                    if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Mã QR phải là một file ảnh hợp lệ.');
                             return;
@@ -105,7 +108,7 @@ class UpdateTournamentRequest extends FormRequest
                     if (!$hasQrFile && !$hasQrString && !$this->boolean('use_cached_qr')) {
                         $tournamentId = $this->route('id');
                         if ($tournamentId) {
-                            $tournament = \App\Models\Tournament::find($tournamentId);
+                            $tournament = Tournament::find($tournamentId);
                             $existingQr = $tournament && $tournament->qr_code_url;
                             if (!$existingQr) {
                                 $validator->errors()->add(
@@ -129,7 +132,7 @@ class UpdateTournamentRequest extends FormRequest
             if ($this->has('player_per_team') && $this->input('player_per_team') !== null) {
                 $tournamentId = $this->route('id');
                 if ($tournamentId) {
-                    $tournament = \App\Models\Tournament::find($tournamentId);
+                    $tournament = Tournament::find($tournamentId);
                     if ($tournament && $tournament->player_per_team !== null
                         && (int) $tournament->player_per_team !== (int) $this->input('player_per_team')
                         && $tournament->hasMatchesWithResults()

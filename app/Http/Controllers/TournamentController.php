@@ -3,26 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\DashboardStatUpdated;
 use App\Events\SuperAdmin\TournamentCreated;
 use App\Events\SuperAdmin\TournamentDeleted;
 use App\Events\SuperAdmin\TournamentUpdated;
 use App\Helpers\ResponseHelper;
-use App\Http\Controllers\TournamentTypeController;
+use App\Http\Controllers\Club\ClubActivityController;
 use App\Http\Requests\StoreTournamentRequest;
 use App\Http\Requests\UpdateTournamentRequest;
-use App\Jobs\SendPushJob;
-use App\Notifications\ClubTournamentCreatedNotification;
-use App\Notifications\TournamentRemovedNotification;
 use App\Http\Resources\ParticipantResource;
 use App\Http\Resources\TournamentResource;
 use App\Http\Resources\TournamentStaffResource;
 use App\Http\Resources\UserListResource;
-use App\Services\BadgeService;
-use App\Models\User;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\CompetitionLocation;
@@ -30,16 +26,24 @@ use App\Models\Follow;
 use App\Models\Matches;
 use App\Models\Participant;
 use App\Models\Tournament;
-use App\Models\TournamentStaff;
 use App\Models\TournamentParticipantPayment;
+use App\Models\TournamentStaff;
 use App\Models\TournamentType;
-use App\Services\ImageOptimizationService;
+use App\Models\User;
+use App\Notifications\ClubTournamentCreatedNotification;
+use App\Notifications\TournamentRemovedNotification;
+use App\Services\Admin\AuditLogService;
+use App\Services\BadgeService;
 use App\Services\EventEditGuardService;
+use App\Services\ImageOptimizationService;
 use App\Services\TournamentFundService;
 use App\Services\TournamentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class TournamentController extends Controller
 {
@@ -50,7 +54,7 @@ class TournamentController extends Controller
     /**
      * Quyền đánh dấu check-in / vắng: host và staff BTC
      */
-    protected function authorizeMarkParticipantAttendance(Request $request, Tournament $tournament, int $userId): ?\Illuminate\Http\JsonResponse
+    protected function authorizeMarkParticipantAttendance(Request $request, Tournament $tournament, int $userId): ?JsonResponse
     {
         if ($tournament->club_id) {
             $clubId = $tournament->club_id;
@@ -172,7 +176,7 @@ class TournamentController extends Controller
         $this->fundService = $fundService;
     }
 
-    protected function authorizeAdmin(Tournament $tournament): ?\Illuminate\Http\JsonResponse
+    protected function authorizeAdmin(Tournament $tournament): ?JsonResponse
     {
         $userId = Auth::id();
         if (!$userId) {
@@ -287,7 +291,7 @@ class TournamentController extends Controller
 
             // Invalidate club content cache if this tournament belongs to a club
             if ($tournament->club_id) {
-                \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($tournament->club_id);
+                ClubActivityController::forgetClubContentCache($tournament->club_id);
             }
         } else {
             return ResponseHelper::error('Tạo giải đấu thất bại', 500);
@@ -489,7 +493,7 @@ class TournamentController extends Controller
         TournamentUpdated::dispatch($tournament, $oldStatus !== $tournament->status ? ['status' => $oldStatus] : []);
 
         if ($isSuperAdmin && $oldStatus !== (int) $tournament->status) {
-            app(\App\Services\Admin\AuditLogService::class)->log(
+            app(AuditLogService::class)->log(
                 Auth::user(),
                 'superadmin_update_tournament',
                 Tournament::class,
@@ -508,10 +512,10 @@ class TournamentController extends Controller
         }
 
         if ($oldClubId) {
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($oldClubId);
+            ClubActivityController::forgetClubContentCache($oldClubId);
         }
         if ($newClubId && $newClubId !== $oldClubId) {
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($newClubId);
+            ClubActivityController::forgetClubContentCache($newClubId);
         }
 
         return ResponseHelper::success(new TournamentResource($tournament), 'Cập nhật giải đấu thành công');
@@ -552,7 +556,7 @@ class TournamentController extends Controller
         });
 
         if ($isSuperAdmin) {
-            app(\App\Services\Admin\AuditLogService::class)->log(
+            app(AuditLogService::class)->log(
                 Auth::user(),
                 'superadmin_delete_tournament',
                 Tournament::class,
@@ -644,7 +648,7 @@ class TournamentController extends Controller
             }
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy bracket giải đấu', 500);
         }
     }
@@ -1307,9 +1311,9 @@ class TournamentController extends Controller
                 'bracket_background_url' => $tournament->fresh()->bracket_background_url,
                 'message' => 'Cập nhật ảnh background thành công',
             ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return ResponseHelper::error($e->getMessage(), 422, $e->errors());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error(
                 'Có lỗi xảy ra khi cập nhật ảnh background: ' . $e->getMessage(),
                 500
@@ -1333,7 +1337,7 @@ class TournamentController extends Controller
                 'tournament_id' => $tournament->id,
                 'bracket_background_url' => $tournament->bracket_background_url,
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ResponseHelper::error(
                 'Có lỗi xảy ra khi lấy ảnh background: ' . $e->getMessage(),
                 500

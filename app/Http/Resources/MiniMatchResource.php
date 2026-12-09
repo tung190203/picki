@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
-use Illuminate\Http\Resources\MissingValue;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Http\Resources\MissingValue;
 
 class MiniMatchResource extends JsonResource
 {
@@ -71,7 +71,7 @@ class MiniMatchResource extends JsonResource
             'round_number' => $this->round_number,
             'club_id' => $this->miniTournament?->club_id,
             'club' => ($this->relationLoaded('miniTournament') && $this->miniTournament?->relationLoaded('club') && $this->miniTournament?->club && $this->miniTournament?->club->is_public !== false)
-                ? new \App\Http\Resources\ClubResource($this->miniTournament->club)
+                ? new ClubResource($this->miniTournament->club)
                 : null,
             'team1' => $team1Data,
             'team2' => $this->is_bye ? null : $team2Data,

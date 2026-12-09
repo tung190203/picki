@@ -14,6 +14,9 @@ use App\Models\VnduprHistory;
 use App\Services\VnduprRatingEngine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Http\Controllers\MatchesController;
+use App\Models\Participant;
+use Illuminate\Support\Collection;
 
 class MatchStageService
 {
@@ -31,7 +34,7 @@ class MatchStageService
      *
      * @throws ValidationException Khi validate thất bại.
      */
-    public function upsertStages(Matches $match, array $stagesPayload, int $actorUserId): \Illuminate\Support\Collection
+    public function upsertStages(Matches $match, array $stagesPayload, int $actorUserId): Collection
     {
         $this->loadMatchContext($match);
 
@@ -209,7 +212,7 @@ class MatchStageService
             // Re-fetch match từ DB để lấy attributes mới (winner_id, status, ...).
             // Dùng fresh() thay vì refresh() để tránh eager-load relations cũ (đã load từ controller)
             // mà có thể trả null khi DB state đã đổi.
-            $fresh = \App\Models\Matches::with(['stages.members.user'])->find($match->id);
+            $fresh = Matches::with(['stages.members.user'])->find($match->id);
             if ($fresh) {
                 $match->setRawAttributes($fresh->getAttributes(), true);
                 $match->setRelations($fresh->getRelations());
@@ -426,13 +429,13 @@ class MatchStageService
     {
         $tournament = $match->tournamentType?->tournament;
         $key = '__stage_team_' . $teamId . '_' . $stageNo;
-        $existing = \App\Models\Participant::where('tournament_id', $tournament->id)
+        $existing = Participant::where('tournament_id', $tournament->id)
             ->where('guest_name', $key)
             ->first();
         if ($existing) {
             return $existing->id;
         }
-        $created = \App\Models\Participant::create([
+        $created = Participant::create([
             'tournament_id' => $tournament->id,
             'is_guest' => true,
             'guest_name' => $key,
@@ -476,7 +479,7 @@ class MatchStageService
         }
 
         // Skip nếu có guest trong members (giữ rule cũ)
-        $hasGuest = \App\Models\TeamMember::whereIn('team_id', [$match->home_team_id, $match->away_team_id])
+        $hasGuest = TeamMember::whereIn('team_id', [$match->home_team_id, $match->away_team_id])
             ->whereIn('user_id', array_merge($homeUserIds, $awayUserIds))
             ->whereNotNull('participant_id')
             ->whereNull('user_id')
@@ -638,7 +641,7 @@ class MatchStageService
         $this->syncToMatchResult($match);
 
         // Cập nhật BXH + tự động đẩy đội vào vòng kế tiếp (vòng bảng -> knockout, bán kết -> chung kết / tranh hạng 3)
-        app(\App\Http\Controllers\MatchesController::class)->handleCompletedMatchAdvancement($match);
+        app(MatchesController::class)->handleCompletedMatchAdvancement($match);
 
         TournamentMatchUpdated::dispatch($match);
     }

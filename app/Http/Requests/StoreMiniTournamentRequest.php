@@ -2,9 +2,14 @@
 
 namespace App\Http\Requests;
 
+use App\Exceptions\BusinessException;
+use App\Models\Club\Club;
 use App\Models\MiniTournament;
+use App\Models\Sport;
 use App\Rules\ValidRecurringSchedule;
 use Carbon\Carbon;
+use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -31,7 +36,7 @@ class StoreMiniTournamentRequest extends FormRequest
 
     protected function failedAuthorization()
     {
-        throw new \App\Exceptions\BusinessException(
+        throw new BusinessException(
             'Bạn chưa đủ điều kiện tạo mini-tournament. Cần tổ chức thành công ít nhất 3 mini-tournament.',
             403
         );
@@ -40,7 +45,7 @@ class StoreMiniTournamentRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -77,7 +82,7 @@ class StoreMiniTournamentRequest extends FormRequest
             'fee_description' => 'nullable|string|max:500',
             'qr_code_url' => [
                 'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value === null || $value === '') {
                         return;
                     }
@@ -182,7 +187,7 @@ class StoreMiniTournamentRequest extends FormRequest
                     array_values(MiniTournament::FORMAT)
                 ))]),
                 [
-                    function (string $attribute, mixed $value, \Closure $fail): void {
+                    function (string $attribute, mixed $value, Closure $fail): void {
                         if ($value === 'single') {
                             $fail('Round Robin chỉ hỗ trợ kèo đánh đôi.');
                         }
@@ -254,7 +259,7 @@ class StoreMiniTournamentRequest extends FormRequest
     {
         // Nếu không gửi sport_id → mặc định là Pickleball
         if (!$this->has('sport_id') || $this->input('sport_id') === null || $this->input('sport_id') === '') {
-            $this->merge(['sport_id' => \App\Models\Sport::PICKLEBALL_ID]);
+            $this->merge(['sport_id' => Sport::PICKLEBALL_ID]);
         }
 
         // Normalize empty strings to null for nullable fields
@@ -377,11 +382,11 @@ class StoreMiniTournamentRequest extends FormRequest
         $duration = $this->input('duration');
 
         if ($startTime) {
-            $start = \Carbon\Carbon::parse($startTime);
+            $start = Carbon::parse($startTime);
 
             // Case 1: Have start_time AND end_time, calculate duration
             if ($endTime && !$duration) {
-                $end = \Carbon\Carbon::parse($endTime);
+                $end = Carbon::parse($endTime);
                 $calculatedDuration = $start->diffInMinutes($end);
                 $this->merge(['duration' => $calculatedDuration]);
             }
@@ -394,7 +399,7 @@ class StoreMiniTournamentRequest extends FormRequest
             elseif ($duration && $endTime) {
                 $calculatedEndTime = $start->addMinutes($duration);
                 // Only update if difference is more than 1 minute (to avoid validation issues)
-                $end = \Carbon\Carbon::parse($endTime);
+                $end = Carbon::parse($endTime);
                 if (abs($calculatedEndTime->diffInMinutes($end)) > 1) {
                     $this->merge(['end_time' => $calculatedEndTime->toDateTimeString()]);
                 }
@@ -409,7 +414,7 @@ class StoreMiniTournamentRequest extends FormRequest
             return false;
         }
 
-        return \App\Models\Club\Club::find($clubId)?->activeQrWallet() !== null;
+        return Club::find($clubId)?->activeQrWallet() !== null;
     }
 
     public function messages(): array

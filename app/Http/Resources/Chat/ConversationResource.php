@@ -3,6 +3,10 @@
 namespace App\Http\Resources\Chat;
 
 use App\Models\Chat\Conversation;
+use App\Models\Chat\UserBlock;
+use App\Models\Club\Club;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 use App\Services\Chat\UserRelationshipService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -39,21 +43,21 @@ class ConversationResource extends JsonResource
         } elseif ($this->type === Conversation::TYPE_MINI_TOURNAMENT) {
             $contextTag = 'Kèo đấu';
             if ((!$title || !$avatarUrl) && $this->target_id) {
-                $mini = \App\Models\MiniTournament::find($this->target_id);
+                $mini = MiniTournament::find($this->target_id);
                 $title = $title ?: ($mini?->name ?? 'Kèo đấu');
                 $avatarUrl = $avatarUrl ?: $mini?->poster;
             }
         } elseif ($this->type === Conversation::TYPE_TOURNAMENT) {
             $contextTag = 'Giải đấu';
             if ((!$title || !$avatarUrl) && $this->target_id) {
-                $tour = \App\Models\Tournament::find($this->target_id);
+                $tour = Tournament::find($this->target_id);
                 $title = $title ?: ($tour?->name ?? 'Giải đấu');
                 $avatarUrl = $avatarUrl ?: $tour?->poster;
             }
         } elseif ($this->type === Conversation::TYPE_CLUB) {
             $contextTag = 'CLB';
             if ((!$title || !$avatarUrl) && $this->target_id) {
-                $club = \App\Models\Club\Club::find($this->target_id);
+                $club = Club::find($this->target_id);
                 $title = $title ?: ($club ? 'CLB ' . $club->name : 'CLB');
                 $avatarUrl = $avatarUrl ?: $club?->avatar_url;
             }
@@ -68,8 +72,8 @@ class ConversationResource extends JsonResource
 
         if ($this->type === Conversation::TYPE_DM && $otherUser) {
             $otherUserId = (int) $otherUser['id'];
-            $isBlockedByMe = \App\Models\Chat\UserBlock::isBlockedBy((int) $currentUserId, $otherUserId);
-            $isBlockedByOther = \App\Models\Chat\UserBlock::isBlockedBy($otherUserId, (int) $currentUserId);
+            $isBlockedByMe = UserBlock::isBlockedBy((int) $currentUserId, $otherUserId);
+            $isBlockedByOther = UserBlock::isBlockedBy($otherUserId, (int) $currentUserId);
         }
 
         return [

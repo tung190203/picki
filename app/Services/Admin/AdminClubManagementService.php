@@ -9,6 +9,7 @@ use App\Models\MiniTournament;
 use App\Models\Tournament;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use InvalidArgumentException;
 
 class AdminClubManagementService
 {
@@ -71,7 +72,7 @@ class AdminClubManagementService
         $mappedStatus = match ($status) {
             'banned' => ClubStatus::Suspended,
             'active' => ClubStatus::Active,
-            default => throw new \InvalidArgumentException("Invalid status value: {$status}. Allowed: active, banned."),
+            default => throw new InvalidArgumentException("Invalid status value: {$status}. Allowed: active, banned."),
         };
 
         $club->status = $mappedStatus;

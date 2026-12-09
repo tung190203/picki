@@ -24,6 +24,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use App\Services\Club\ClubDetailAssembler;
+use App\Services\EventEditGuardService;
+use App\Services\Geocoding\GeocodingManager;
+use App\Services\Geocoding\GoongKeyResolver;
+use App\Services\UserSportMatchCounter;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,13 +37,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(\App\Services\UserSportMatchCounter::class);
-        $this->app->singleton(\App\Services\Club\ClubDetailAssembler::class);
-        $this->app->singleton(\App\Services\Geocoding\GeocodingManager::class);
-        $this->app->singleton(\App\Services\Geocoding\GoongKeyResolver::class);
+        $this->app->singleton(UserSportMatchCounter::class);
+        $this->app->singleton(ClubDetailAssembler::class);
+        $this->app->singleton(GeocodingManager::class);
+        $this->app->singleton(GoongKeyResolver::class);
         // Singleton để cache kết quả check dùng chung cho resource + controller
         // trong cùng 1 request (tránh query lặp).
-        $this->app->singleton(\App\Services\EventEditGuardService::class);
+        $this->app->singleton(EventEditGuardService::class);
     }
 
     /**

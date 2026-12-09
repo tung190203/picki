@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserAchievement;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use App\Services\BadgeService;
 
 /**
  * BXH + lịch sử thành tích của CLB, đọc thẳng từ bảng user_achievements.
@@ -75,7 +76,7 @@ class ClubAchievementLeaderboardService
             ? User::whereIn('id', $userIds)->get()->keyBy('id')
             : collect();
         $primaryBadges = $userIds
-            ? app(\App\Services\BadgeService::class)->getBatchPrimaryBadges($userIds)
+            ? app(BadgeService::class)->getBatchPrimaryBadges($userIds)
             : [];
 
         $scored = $rows->map(function ($row) use ($users, $primaryBadges) {
@@ -168,7 +169,7 @@ class ClubAchievementLeaderboardService
             'id' => $userId,
             'full_name' => $user?->full_name,
             'avatar_url' => $user?->avatar_url,
-            'primary_badge' => $user ? app(\App\Services\BadgeService::class)->getPrimaryBadge($user->id) : null,
+            'primary_badge' => $user ? app(BadgeService::class)->getPrimaryBadge($user->id) : null,
         ];
     }
 

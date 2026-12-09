@@ -3,10 +3,12 @@
 namespace App\Services\TournamentType;
 
 use App\Models\Matches;
+use App\Models\MatchStage;
 use App\Models\PoolAdvancementRule;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use App\Models\Tournament;
 
 /**
  * Service tính rank tổng (overall_rank + rank_label) cho teams trong tournament.
@@ -38,9 +40,9 @@ class TournamentRankService
     private const CACHE_TTL_MINUTES = 10;
 
     public function __construct(
-        private \App\Services\TournamentType\BracketService $bracketService,
-        private \App\Services\TournamentType\StandingsService $standingsService,
-        private \App\Services\TournamentType\ManualTiebreakerService $manualTiebreakerService,
+        private BracketService $bracketService,
+        private StandingsService $standingsService,
+        private ManualTiebreakerService $manualTiebreakerService,
     ) {}
 
     /**
@@ -239,7 +241,7 @@ class TournamentRankService
 
             $rankIndex = 0;
             $hasAnyPlayed = $rankings->contains(fn($item) => ($item['played'] ?? 0) > 0);
-            $isTournamentCompleted = $type->tournament && $type->tournament->status === \App\Models\Tournament::CLOSED;
+            $isTournamentCompleted = $type->tournament && $type->tournament->status === Tournament::CLOSED;
 
             $rankings = $rankings->map(function ($item) use (&$rankIndex, $hasAnyPlayed, $isTournamentCompleted) {
                 $rankIndex++;
@@ -570,7 +572,7 @@ class TournamentRankService
 
             $rankIndex = 0;
             $hasAnyPlayed = $overallRankings->contains(fn($item) => ($item['played'] ?? 0) > 0);
-            $isTournamentCompleted = $type->tournament && $type->tournament->status === \App\Models\Tournament::CLOSED;
+            $isTournamentCompleted = $type->tournament && $type->tournament->status === Tournament::CLOSED;
 
             $overallRankings = $overallRankings->map(function ($item) use (&$rankIndex, $hasAnyPlayed, $isTournamentCompleted) {
                 $rankIndex++;
@@ -973,7 +975,7 @@ class TournamentRankService
             $isRally = $leg->relationLoaded('stages') ? $leg->stages->isNotEmpty() : $leg->stages()->exists();
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
@@ -1191,7 +1193,7 @@ class TournamentRankService
         foreach ($h2hMatches as $m) {
             $isRally = $m->relationLoaded('stages') ? $m->stages->isNotEmpty() : false;
             if ($isRally) {
-                $activeStage = $m->stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $m->stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $m->stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $m->stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);

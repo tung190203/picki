@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Models\Tournament;
 
 class ListTournamentResource extends JsonResource
 {
@@ -46,7 +47,7 @@ class ListTournamentResource extends JsonResource
             'max_players' => $this->max_player ?? $this->max_team ?? null,
             'max_participants' => $this->max_player ?? $this->max_team ?? null,
             'participants_count' => ($participants && is_countable($participants)) ? $participants->count() : ($this->participants_count ?? 0),
-            'is_completed' => in_array((int) $this->status, [\App\Models\Tournament::CLOSED, \App\Models\Tournament::CANCELLED], true),
+            'is_completed' => in_array((int) $this->status, [Tournament::CLOSED, Tournament::CANCELLED], true),
         ];
     }
 }

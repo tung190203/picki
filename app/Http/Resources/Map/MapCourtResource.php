@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources\Map;
 
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,12 +36,12 @@ class MapCourtResource extends JsonResource
             'marker_type'  => 'court',
             'active_matches_count' => $this->when(
                 $this->relationLoaded('miniTournaments'),
-                fn() => $this->miniTournaments->where('status', \App\Models\MiniTournament::STATUS_OPEN)->count(),
+                fn() => $this->miniTournaments->where('status', MiniTournament::STATUS_OPEN)->count(),
                 $this->active_matches_count ?? 0
             ),
             'active_tournaments_count' => $this->when(
                 $this->relationLoaded('tournaments'),
-                fn() => $this->tournaments->where('status', \App\Models\Tournament::OPEN)->count(),
+                fn() => $this->tournaments->where('status', Tournament::OPEN)->count(),
                 $this->active_tournaments_count ?? 0
             ),
         ];

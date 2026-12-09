@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Sport;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 class StoreTournamentRequest extends FormRequest
@@ -54,12 +57,12 @@ class StoreTournamentRequest extends FormRequest
             'fee_description' => 'nullable|string|max:500',
             'qr_code_url' => [
                 'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value === null || $value === '') {
                         return;
                     }
-                    $file = $value instanceof \Illuminate\Http\UploadedFile ? $value : $this->file('qr_code_url');
-                    if ($file instanceof \Illuminate\Http\UploadedFile) {
+                    $file = $value instanceof UploadedFile ? $value : $this->file('qr_code_url');
+                    if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Mã QR phải là một file ảnh hợp lệ.');
                             return;
@@ -188,7 +191,7 @@ class StoreTournamentRequest extends FormRequest
     {
         // Nếu không gửi sport_id → mặc định là Pickleball
         if (!$this->has('sport_id') || $this->input('sport_id') === null || $this->input('sport_id') === '') {
-            $this->merge(['sport_id' => \App\Models\Sport::PICKLEBALL_ID]);
+            $this->merge(['sport_id' => Sport::PICKLEBALL_ID]);
         }
 
         // Normalize empty strings to null (mobile app sends "" instead of null)

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Http\JsonResponse;
 
 class UnescapeSlashes
 {
@@ -12,7 +13,7 @@ class UnescapeSlashes
     {
         $response = $next($request);
 
-        if ($response instanceof \Illuminate\Http\JsonResponse) {
+        if ($response instanceof JsonResponse) {
             $response->setEncodingOptions($response->getEncodingOptions() | JSON_UNESCAPED_SLASHES);
         }
 

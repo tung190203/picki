@@ -5,6 +5,7 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Carbon\Carbon;
+use Exception;
 
 class ValidRecurringSchedule implements ValidationRule
 {
@@ -107,7 +108,7 @@ class ValidRecurringSchedule implements ValidationRule
                 if ($date && $date->format($format) === $dateString) {
                     return true;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 continue;
             }
         }

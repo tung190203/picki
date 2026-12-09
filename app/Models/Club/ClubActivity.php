@@ -8,12 +8,13 @@ use App\Enums\ClubActivityStatus;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
-use App\Models\User;
 use App\Models\MiniTournament;
-use App\Models\Club\ClubWalletTransaction;
+use App\Models\User;
+use Carbon\Carbon;
+use Exception;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
+use Illuminate\Support\Str;
 
 class ClubActivity extends Model
 {
@@ -267,7 +268,7 @@ class ClubActivity extends Model
                         'year' => $date->year,
                     ];
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 continue;
             }
         }
@@ -481,7 +482,7 @@ class ClubActivity extends Model
             ]);
         }
 
-        $checkInToken = \Illuminate\Support\Str::random(48);
+        $checkInToken = Str::random(48);
         $newActivity->update(['check_in_token' => $checkInToken]);
 
         return $newActivity;

@@ -215,7 +215,7 @@ class ParticipantController extends Controller
             ->exists();
 
         if ($exists) {
-            return response()->json(['message' => 'Bạn đã tham gia giải này.'], 422);
+            return ResponseHelper::error('Bạn đã tham gia giải này.', 422);
         }
 
         if (!$user) {

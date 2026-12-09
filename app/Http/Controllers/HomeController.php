@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Services\BadgeService;
 
 class HomeController extends Controller
 {
@@ -62,7 +63,7 @@ class HomeController extends Controller
             'performance' => 0,
         ];
 
-        $badgeService = app(\App\Services\BadgeService::class);
+        $badgeService = app(BadgeService::class);
 
         $userSettings = $user->settings;
         if (empty($userSettings) || (is_array($userSettings) && empty($userSettings))) {

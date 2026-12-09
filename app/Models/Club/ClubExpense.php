@@ -2,6 +2,7 @@
 
 namespace App\Models\Club;
 
+use App\Models\MiniTournament;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,7 +41,7 @@ class ClubExpense extends Model
 
     public function miniTournament()
     {
-        return $this->belongsTo(\App\Models\MiniTournament::class, 'mini_tournament_id');
+        return $this->belongsTo(MiniTournament::class, 'mini_tournament_id');
     }
 
     public function spender()

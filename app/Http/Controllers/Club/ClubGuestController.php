@@ -8,7 +8,8 @@ use App\Http\Resources\Club\ClubGuestResource;
 use App\Models\Club\Club;
 use App\Services\Club\ClubGuestService;
 use Illuminate\Http\Request;
-
+use App\Exceptions\BusinessException;
+use Exception;
 class ClubGuestController extends Controller
 {
     public function __construct(protected ClubGuestService $guestService) {}
@@ -81,9 +82,9 @@ class ClubGuestController extends Controller
         try {
             $this->guestService->inviteGuestToClub($club, (int) $data['user_id'], $userId);
             return ResponseHelper::success(['is_invited' => true], 'Đã gửi lời mời tham gia CLB');
-        } catch (\App\Exceptions\BusinessException $e) {
+        } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), 400);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi mời khách: ' . $e->getMessage(), 400);
         }
     }

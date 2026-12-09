@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MiniParticipant;
+use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -24,13 +26,13 @@ class UserMiniTournamentResource extends JsonResource
             self::$preloadedRatings = [];
             return;
         }
-        $rows = \DB::table('user_sport_scores')
+        $rows = DB::table('user_sport_scores')
             ->join('user_sport', 'user_sport.id', '=', 'user_sport_scores.user_sport_id')
             ->where('user_sport.sport_id', $sportId)
             ->where('user_sport_scores.score_type', 'vndupr_score')
             ->whereIn('user_sport.user_id', $userIds)
             ->groupBy('user_sport.user_id')
-            ->select('user_sport.user_id', \DB::raw('MAX(user_sport_scores.score_value) as score_value'))
+            ->select('user_sport.user_id', DB::raw('MAX(user_sport_scores.score_value) as score_value'))
             ->get();
         $map = [];
         foreach ($rows as $row) {
@@ -129,7 +131,7 @@ class UserMiniTournamentResource extends JsonResource
         return $matches->contains(fn($m) => $m->relationLoaded('results') && $m->results->isNotEmpty());
     }
 
-    protected function getTargetParticipant(): ?\App\Models\MiniParticipant
+    protected function getTargetParticipant(): ?MiniParticipant
     {
         if (!$this->targetUserId) {
             return null;
@@ -148,7 +150,7 @@ class UserMiniTournamentResource extends JsonResource
         return $participant;
     }
 
-    protected function buildStats(bool $isCompleted, ?\App\Models\MiniParticipant $participant, bool $isParticipant): array
+    protected function buildStats(bool $isCompleted, ?MiniParticipant $participant, bool $isParticipant): array
     {
         $sportId = $this->sport_id;
 
@@ -175,7 +177,7 @@ class UserMiniTournamentResource extends JsonResource
         return $this->buildOngoingStats($participant, $sportId);
     }
 
-    protected function buildOngoingStats(?\App\Models\MiniParticipant $participant, ?int $sportId): array
+    protected function buildOngoingStats(?MiniParticipant $participant, ?int $sportId): array
     {
         $userId = $this->targetUserId;
         [$totalMatches, $totalWin, $totalLose] = $this->getMatchStats($userId);
@@ -190,7 +192,7 @@ class UserMiniTournamentResource extends JsonResource
         ];
     }
 
-    protected function buildFinishedStats(?\App\Models\MiniParticipant $participant, ?int $sportId): array
+    protected function buildFinishedStats(?MiniParticipant $participant, ?int $sportId): array
     {
         $userId = $this->targetUserId;
         [$totalMatches, $totalWin, $totalLose] = $this->getMatchStats($userId);
@@ -298,9 +300,9 @@ class UserMiniTournamentResource extends JsonResource
 
             if ($staff) {
                 return match ((int) $staff->role) {
-                    \App\Models\MiniTournamentStaff::ROLE_ADMIN => 'admin',
-                    \App\Models\MiniTournamentStaff::ROLE_STAFF => 'staff',
-                    \App\Models\MiniTournamentStaff::ROLE_REFEREE => 'referee',
+                    MiniTournamentStaff::ROLE_ADMIN => 'admin',
+                    MiniTournamentStaff::ROLE_STAFF => 'staff',
+                    MiniTournamentStaff::ROLE_REFEREE => 'referee',
                     default => null,
                 };
             }

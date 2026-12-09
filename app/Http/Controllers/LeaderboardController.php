@@ -20,9 +20,11 @@ use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
 use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
+use Throwable;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class LeaderboardController extends Controller
 {
@@ -555,8 +557,8 @@ class LeaderboardController extends Controller
             $token = $request->bearerToken();
             if ($token) {
                 try {
-                    $user = \Tymon\JWTAuth\Facades\JWTAuth::parseToken()->authenticate();
-                } catch (\Throwable $e) {
+                    $user = JWTAuth::parseToken()->authenticate();
+                } catch (Throwable $e) {
                     $user = null;
                 }
             }

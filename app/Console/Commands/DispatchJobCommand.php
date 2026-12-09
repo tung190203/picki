@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Throwable;
 
 /**
  * Dispatch một Job class qua console để có thể chạy từ scheduler
@@ -28,7 +29,7 @@ class DispatchJobCommand extends Command
 
         try {
             $instance = app($jobClass);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->error("Không thể khởi tạo {$jobClass}: " . $e->getMessage());
             return self::FAILURE;
         }
@@ -42,7 +43,7 @@ class DispatchJobCommand extends Command
             $instance->handle();
             $this->info("Job {$jobClass} đã chạy xong.");
             return self::SUCCESS;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->error("Job {$jobClass} thất bại: " . $e->getMessage());
             report($e);
             return self::FAILURE;

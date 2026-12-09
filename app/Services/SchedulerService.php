@@ -12,6 +12,7 @@ use App\DTO\TeamMatchMemberDTO;
 use App\Enums\PaymentStatusEnum;
 use App\Enums\PlayerTier;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
 class SchedulerService
 {
@@ -79,7 +80,7 @@ class SchedulerService
                 'max_starvation' => $c['fairness_metrics']['max_starvation'] ?? 0,
             ];
         }
-        \Log::info('[Scheduler/generate] Selected candidate and top 5:', $topLog);
+        Log::info('[Scheduler/generate] Selected candidate and top 5:', $topLog);
         
         $teamA = $best['team_a'];
         $teamB = $best['team_b'];
@@ -291,7 +292,7 @@ class SchedulerService
 
         // STEP 1: Generate same-gender candidates from main pool
         $sameGenderCandidates = $this->generateSameGenderCandidates($mainPool, $request, $userDataMap, $fixedPairs);
-        \Log::info('[Scheduler/generateCandidates] Same gender candidates: ' . count($sameGenderCandidates));
+        Log::info('[Scheduler/generateCandidates] Same gender candidates: ' . count($sameGenderCandidates));
         $candidates = array_merge($candidates, $sameGenderCandidates);
 
         // STEP 2: Generate mixed-gender candidates from main pool
@@ -389,7 +390,7 @@ class SchedulerService
         array $userDataMap,
         array $fixedPairs = [],
     ): array {
-        \Log::info('[Scheduler/generateSameGenderCandidates] Pool size: ' . count($pool) . ', Fixed pairs: ' . count($fixedPairs));
+        Log::info('[Scheduler/generateSameGenderCandidates] Pool size: ' . count($pool) . ', Fixed pairs: ' . count($fixedPairs));
         $candidates = [];
 
         // Separate by gender - handle null gender as unknown group
@@ -981,23 +982,23 @@ class SchedulerService
             $miniPid1 = $this->resolvePairMemberId((int) $pair->player1_id, $miniParticipantIds, $userIdToMiniParticipantIds);
             $miniPid2 = $this->resolvePairMemberId((int) $pair->player2_id, $miniParticipantIds, $userIdToMiniParticipantIds);
 
-            \Log::info('[Scheduler/normalizeFixedPairs] pair raw=(' . $pair->player1_id . ',' . $pair->player2_id . ') resolved=(' . ($miniPid1 ?? 'null') . ',' . ($miniPid2 ?? 'null') . ')');
+            Log::info('[Scheduler/normalizeFixedPairs] pair raw=(' . $pair->player1_id . ',' . $pair->player2_id . ') resolved=(' . ($miniPid1 ?? 'null') . ',' . ($miniPid2 ?? 'null') . ')');
 
             // Skip pairs where either member cannot be resolved.
             // Creating a pair with player_id=0 would cause hasPlayer() to silently fail
             // because (0 === $userId) is always false, breaking the constraint.
             if ($miniPid1 === null || $miniPid2 === null) {
-                \Log::warning('[Scheduler/normalizeFixedPairs] Skipping pair with orphan ID: raw p1=' . $pair->player1_id . ' (resolved=' . ($miniPid1 ?? 'null') . '), raw p2=' . $pair->player2_id . ' (resolved=' . ($miniPid2 ?? 'null') . ')');
+                Log::warning('[Scheduler/normalizeFixedPairs] Skipping pair with orphan ID: raw p1=' . $pair->player1_id . ' (resolved=' . ($miniPid1 ?? 'null') . '), raw p2=' . $pair->player2_id . ' (resolved=' . ($miniPid2 ?? 'null') . ')');
                 continue;
             }
 
-            $normalized[] = new \App\DTO\FixedPairDTO(
+            $normalized[] = new FixedPairDTO(
                 player1_id: $miniPid1,
                 player2_id: $miniPid2,
             );
         }
 
-        \Log::info('[Scheduler/normalizeFixedPairs] participants=' . count($miniParticipantIds) . ' pairs_in=' . count($fixedPairs) . ' pairs_out=' . count($normalized));
+        Log::info('[Scheduler/normalizeFixedPairs] participants=' . count($miniParticipantIds) . ' pairs_in=' . count($fixedPairs) . ' pairs_out=' . count($normalized));
 
         return $normalized;
     }
@@ -1330,7 +1331,7 @@ class SchedulerService
             }
             
             if (!empty($reasons)) {
-                \Log::info("[SchedulerService] Player {$player->full_name} (ID: {$player->mini_participant_id}) excluded: " . implode(', ', $reasons));
+                Log::info("[SchedulerService] Player {$player->full_name} (ID: {$player->mini_participant_id}) excluded: " . implode(', ', $reasons));
                 continue;
             }
 
@@ -1357,11 +1358,11 @@ class SchedulerService
             $pool = array_values(array_filter($pool, fn($p) => !$p->is_backup));
             $afterCount = count($pool);
             if ($beforeCount !== $afterCount) {
-                \Log::info("[SchedulerService] Excluded " . ($beforeCount - $afterCount) . " backup players (organizer_as_backup=false)");
+                Log::info("[SchedulerService] Excluded " . ($beforeCount - $afterCount) . " backup players (organizer_as_backup=false)");
             }
         }
 
-        \Log::info("[SchedulerService] Pool size: " . count($pool) . " (from " . count($players) . " total players)");
+        Log::info("[SchedulerService] Pool size: " . count($pool) . " (from " . count($players) . " total players)");
 
         return $pool;
     }

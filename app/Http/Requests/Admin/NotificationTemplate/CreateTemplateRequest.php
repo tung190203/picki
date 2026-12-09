@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\NotificationTemplate;
 use App\Enums\AdminPushNotification\ActionType;
 use App\Enums\AdminPushNotification\RecipientType;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 
 class CreateTemplateRequest extends FormRequest
 {
@@ -64,7 +65,7 @@ class CreateTemplateRequest extends FormRequest
                     default => null,
                 };
 
-                if ($table && !\DB::table($table)->where('id', $data['action_id'])->exists()) {
+                if ($table && !DB::table($table)->where('id', $data['action_id'])->exists()) {
                     $validator->errors()->add('action_id', "Đối tượng không tồn tại trong {$table}");
                 }
             }
@@ -91,7 +92,7 @@ class CreateTemplateRequest extends FormRequest
                     $validator->errors()->add('recipient_config.club_id', 'Vui lòng chọn câu lạc bộ');
                     return;
                 }
-                if (!\DB::table('clubs')->where('id', $config['club_id'])->exists()) {
+                if (!DB::table('clubs')->where('id', $config['club_id'])->exists()) {
                     $validator->errors()->add('recipient_config.club_id', 'Câu lạc bộ không tồn tại');
                 }
                 break;

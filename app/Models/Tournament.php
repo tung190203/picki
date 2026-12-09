@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ClubMembershipStatus;
 use App\Models\Club\Club;
+use App\Models\Club\ClubFundCollection;
+use App\Models\Club\ClubMember;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -207,7 +210,7 @@ class Tournament extends Model
 
     public function clubFundCollection()
     {
-        return $this->belongsTo(\App\Models\Club\ClubFundCollection::class, 'club_fund_collection_id');
+        return $this->belongsTo(ClubFundCollection::class, 'club_fund_collection_id');
     }
 
     public function payments()
@@ -411,12 +414,12 @@ class Tournament extends Model
 
     public function getIsCompletedAttribute(): bool
     {
-        $counts = \App\Models\Matches::query()
+        $counts = Matches::query()
             ->join('tournament_types', 'tournament_types.id', '=', 'matches.tournament_type_id')
             ->where('tournament_types.tournament_id', $this->id)
             ->where('matches.is_bye', false)
             ->selectRaw('count(*) as total_count')
-            ->selectRaw('sum(case when matches.status != ? then 1 else 0 end) as pending_count', [\App\Models\Matches::STATUS_COMPLETED])
+            ->selectRaw('sum(case when matches.status != ? then 1 else 0 end) as pending_count', [Matches::STATUS_COMPLETED])
             ->first();
 
         return (int) ($counts->total_count ?? 0) > 0
@@ -612,7 +615,7 @@ class Tournament extends Model
             return false;
         }
 
-        return \App\Models\Club\ClubMember::where('club_id', $this->club_id)
+        return ClubMember::where('club_id', $this->club_id)
             ->where('user_id', $userId)
             ->where('membership_status', 'joined')
             ->exists();
@@ -815,7 +818,7 @@ class Tournament extends Model
                                 ->whereHas('club', function ($clubQuery) use ($userId) {
                                     $clubQuery->whereHas('members', function ($memberQuery) use ($userId) {
                                         $memberQuery->where('user_id', $userId)
-                                            ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined);
+                                            ->where('membership_status', ClubMembershipStatus::Joined);
                                     });
                                 });
                         });
@@ -918,7 +921,7 @@ class Tournament extends Model
             ];
         }
 
-        $matches = \App\Models\Matches::query()
+        $matches = Matches::query()
             ->join('tournament_types', 'tournament_types.id', '=', 'matches.tournament_type_id')
             ->where('tournament_types.tournament_id', $this->id)
             ->where('matches.is_bye', false)

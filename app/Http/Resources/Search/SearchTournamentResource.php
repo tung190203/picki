@@ -2,7 +2,8 @@
 
 namespace App\Http\Resources\Search;
 
-use App\Http\Resources\Search\OrganizerResource;
+use App\Models\TournamentStaff;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,7 +34,7 @@ class SearchTournamentResource extends JsonResource
             ]),
             'start_date'     => $this->start_date,
             'starts_at'      => $this->start_date,
-            'start_time'     => $this->start_date ? \Carbon\Carbon::parse($this->start_date)->format('H:i') : null,
+            'start_time'     => $this->start_date ? Carbon::parse($this->start_date)->format('H:i') : null,
             'end_date'       => $this->end_date,
             'status'         => $this->status,
             'is_completed'   => $this->is_completed,
@@ -71,7 +72,7 @@ class SearchTournamentResource extends JsonResource
                     'avatar'=> $team->avatar,
                 ])->values()->toArray() : [],
             'tournamentStaff' => $tournamentStaffs ? $tournamentStaffs
-                ->filter(fn($s) => (int) ($s->pivot->role ?? null) === \App\Models\TournamentStaff::ROLE_ORGANIZER)
+                ->filter(fn($s) => (int) ($s->pivot->role ?? null) === TournamentStaff::ROLE_ORGANIZER)
                 ->map(fn($s) => [
                     'user_id'    => $s->id,
                     'full_name'  => $s->full_name,

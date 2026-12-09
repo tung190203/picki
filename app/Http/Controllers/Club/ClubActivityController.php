@@ -14,14 +14,23 @@ use App\Http\Requests\Club\UpdateActivityRequest;
 use App\Http\Resources\Club\ClubActivityListResource;
 use App\Http\Resources\Club\ClubActivityParticipantResource;
 use App\Http\Resources\Club\ClubActivityResource;
+use App\Http\Resources\ListMiniTournamentResource;
+use App\Http\Resources\ListTournamentResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubMember;
+use App\Models\DeviceToken;
+use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentStaff;
 use App\Models\Tournament;
+use App\Models\User;
 use App\Services\BadgeService;
 use App\Services\Club\ClubActivityService;
 use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +60,7 @@ class ClubActivityController extends Controller
     {
         $club = Club::findOrFail($clubId);
 
-        if ($club->is_banned && !\App\Models\User::isSuperAdmin(auth()->id())) {
+        if ($club->is_banned && !User::isSuperAdmin(auth()->id())) {
             return ResponseHelper::error('CLB này tạm thời bị cấm truy cập', 403);
         }
 
@@ -112,7 +121,7 @@ class ClubActivityController extends Controller
         return ResponseHelper::success($data, 'Lấy danh sách nội dung thành công', 200, $meta);
     }
 
-    private function fetchContents(Club $club, string $category, array $filters, ?int $userId, string $group, bool $isClubStaff = false): \Illuminate\Support\Collection
+    private function fetchContents(Club $club, string $category, array $filters, ?int $userId, string $group, bool $isClubStaff = false): Collection
     {
         $statuses = $group === 'active'
             ? ['scheduled', 'ongoing']
@@ -141,7 +150,7 @@ class ClubActivityController extends Controller
                 $items->push([
                     'id' => $tournament->id,
                     'type' => 'mini_tournament',
-                    'data' => new \App\Http\Resources\ListMiniTournamentResource($tournament),
+                    'data' => new ListMiniTournamentResource($tournament),
                 ]);
             }
         }
@@ -152,7 +161,7 @@ class ClubActivityController extends Controller
                 $items->push([
                     'id' => $tournament->id,
                     'type' => 'tournament',
-                    'data' => new \App\Http\Resources\ListTournamentResource($tournament),
+                    'data' => new ListTournamentResource($tournament),
                 ]);
             }
         }
@@ -163,7 +172,7 @@ class ClubActivityController extends Controller
     /**
      * Batch preload user-card data cho mọi user xuất hiện trong items của group
      */
-    private function preloadUserCardData(\Illuminate\Support\Collection $items): void
+    private function preloadUserCardData(Collection $items): void
     {
         $users = collect();
         foreach ($items as $item) {
@@ -203,7 +212,7 @@ class ClubActivityController extends Controller
 
         // ponytail: 1 query — trước đó UserResource::$this->platform query per user.
         // $users là Support collection nên không loadMissing được → batch 1 query rồi setRelation.
-        $tokensByUser = \App\Models\DeviceToken::whereIn('user_id', $userIds)
+        $tokensByUser = DeviceToken::whereIn('user_id', $userIds)
             ->orderByDesc('last_seen_at')
             ->get()
             ->groupBy('user_id');
@@ -220,7 +229,7 @@ class ClubActivityController extends Controller
             ->join('mini_tournaments as mnt', 'mnt.id', '=', 'mts.mini_tournament_id')
             ->join('mini_participants as mp', 'mp.mini_tournament_id', '=', 'mnt.id')
             ->whereIn('mts.user_id', $userIds)
-            ->where('mts.role', \App\Models\MiniTournamentStaff::ROLE_ADMIN)
+            ->where('mts.role', MiniTournamentStaff::ROLE_ADMIN)
             ->where('mnt.status', '!=', MiniTournament::STATUS_DRAFT)
             ->where('mnt.status', '!=', MiniTournament::STATUS_CANCELLED)
             ->where('mp.is_confirmed', 1)
@@ -243,7 +252,7 @@ class ClubActivityController extends Controller
      */
     private function preloadMiniListRelations($tournaments): void
     {
-        $tournaments = $tournaments instanceof \Illuminate\Support\Collection
+        $tournaments = $tournaments instanceof Collection
             ? $tournaments
             : collect($tournaments);
         if ($tournaments->isEmpty()) {
@@ -270,7 +279,7 @@ class ClubActivityController extends Controller
         // ponytail: 1 query cho mọi giải — trước đó MiniTournament::find() + pluck per giải.
         $allGuarantorIds = $guestRows->pluck('guarantor_user_id')->unique()->values()->all();
         // query 1 lần rồi group trong PHP (pluck composite key không hỗ trợ trực tiếp).
-        $rows = \App\Models\MiniParticipant::whereIn('mini_tournament_id', $byTournament->keys()->all())
+        $rows = MiniParticipant::whereIn('mini_tournament_id', $byTournament->keys()->all())
             ->whereIn('user_id', $allGuarantorIds)
             ->get(['id', 'mini_tournament_id', 'user_id'])
             ->groupBy('mini_tournament_id');
@@ -592,7 +601,7 @@ class ClubActivityController extends Controller
     {
         $club = Club::findOrFail($clubId);
 
-        if ($club->is_banned && !\App\Models\User::isSuperAdmin(auth()->id())) {
+        if ($club->is_banned && !User::isSuperAdmin(auth()->id())) {
             return ResponseHelper::error('CLB này tạm thời bị cấm truy cập', 403);
         }
 
@@ -620,7 +629,7 @@ class ClubActivityController extends Controller
             return ResponseHelper::success(new ClubActivityResource($activity), 'Tạo hoạt động thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo hoạt động', 403);
         }
     }
@@ -689,7 +698,7 @@ class ClubActivityController extends Controller
             return ResponseHelper::success(new ClubActivityResource($activity), 'Cập nhật hoạt động thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật hoạt động', 403);
         }
     }
@@ -709,7 +718,7 @@ class ClubActivityController extends Controller
             return ResponseHelper::success('Xóa hoạt động thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa hoạt động', 403);
         }
     }
@@ -741,7 +750,7 @@ class ClubActivityController extends Controller
             return ResponseHelper::success(new ClubActivityResource($activity), 'Hoạt động đã được đánh dấu hoàn thành');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi đánh dấu hoàn thành', 403);
         }
     }
@@ -778,12 +787,12 @@ class ClubActivityController extends Controller
             return ResponseHelper::success(new ClubActivityResource($activity), 'Sự kiện đã được hủy');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy hoạt động', 403);
         }
     }
 
-    public function cancelRecurrenceSeries(\Illuminate\Http\Request $request, $clubId, $activityId)
+    public function cancelRecurrenceSeries(Request $request, $clubId, $activityId)
     {
         $club = Club::findOrFail($clubId);
         $userId = auth()->id();
@@ -802,7 +811,7 @@ class ClubActivityController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy chuỗi hoạt động', 403);
         }
     }

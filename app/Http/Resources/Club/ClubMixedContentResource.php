@@ -4,6 +4,9 @@ namespace App\Http\Resources\Club;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Models\Club\ClubActivity;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 
 class ClubMixedContentResource extends JsonResource
 {
@@ -40,15 +43,15 @@ class ClubMixedContentResource extends JsonResource
         }
 
         // Model format
-        if ($this->resource instanceof \App\Models\Club\ClubActivity) {
+        if ($this->resource instanceof ClubActivity) {
             return 'activity';
         }
 
-        if ($this->resource instanceof \App\Models\MiniTournament) {
+        if ($this->resource instanceof MiniTournament) {
             return 'mini_tournament';
         }
 
-        if ($this->resource instanceof \App\Models\Tournament) {
+        if ($this->resource instanceof Tournament) {
             return 'tournament';
         }
 

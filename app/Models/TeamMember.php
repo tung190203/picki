@@ -24,6 +24,6 @@ class TeamMember extends Model
     }
     public function participant()
     {
-        return $this->belongsTo(\App\Models\Participant::class, 'participant_id');
+        return $this->belongsTo(Participant::class, 'participant_id');
     }
 }

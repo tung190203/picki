@@ -5,9 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\ClubFundCollectionStatus;
 use App\Enums\ClubFundContributionStatus;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
-use App\Exceptions\BusinessException;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
@@ -17,49 +16,56 @@ use App\Events\SuperAdmin\DashboardStatUpdated;
 use App\Events\SuperAdmin\MiniTournamentCreated;
 use App\Events\SuperAdmin\MiniTournamentDeleted;
 use App\Events\SuperAdmin\MiniTournamentUpdated;
-use App\Notifications\ClubTournamentCreatedNotification;
-use App\Jobs\SendPushJob;
-use App\Notifications\MiniTournamentCancelledNotification;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
+use App\Http\Controllers\Club\ClubActivityController;
 use App\Http\Requests\StoreMiniTournamentRequest;
 use App\Http\Requests\UpdateMiniTournamentRequest;
 use App\Http\Resources\ListMiniTournamentResource;
 use App\Http\Resources\MiniParticipantPaymentResource;
 use App\Http\Resources\MiniParticipantResource;
 use App\Http\Resources\MiniTournamentResource;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubExpense;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
 use App\Models\Club\ClubMember;
+use App\Models\Club\ClubWallet;
+use App\Models\CompetitionLocation;
 use App\Models\Follow;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
-use App\Models\CompetitionLocation;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
-use App\Support\MiniTeamNameBuilder;
+use App\Notifications\ClubTournamentCreatedNotification;
+use App\Notifications\MiniTournamentCancelledNotification;
 use App\Notifications\MiniTournamentInvitationNotification;
 use App\Notifications\PaymentConfirmedNotification;
 use App\Notifications\PaymentRejectedNotification;
 use App\Notifications\PaymentReminderNotification;
+use App\Services\Admin\AuditLogService;
 use App\Services\Club\ClubFundContributionService;
 use App\Services\EventEditGuardService;
 use App\Services\ImageOptimizationService;
 use App\Services\MiniTournamentService;
-use App\Services\UserSportMatchCounter;
 use App\Services\RoundRobinSchedulerService;
+use App\Services\UserSportMatchCounter;
+use App\Support\MiniTeamNameBuilder;
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 
 class MiniTournamentController extends Controller
 {
@@ -135,7 +141,7 @@ class MiniTournamentController extends Controller
             // - has_fee + auto_split_fee off: phí cố định → PENDING
             $paymentStatus = PaymentStatusEnum::CONFIRMED;
             if ($miniTournament->has_fee && !$miniTournament->auto_split_fee && !$miniTournament->use_club_fund) {
-                $paymentStatus = \App\Enums\PaymentStatusEnum::PENDING;
+                $paymentStatus = PaymentStatusEnum::PENDING;
             }
 
             foreach ($inviteUsers as $userId) {
@@ -179,7 +185,7 @@ class MiniTournamentController extends Controller
 
                         $mainWallet = $club->mainWallet;
                         if (!$mainWallet) {
-                            $mainWallet = \App\Models\Club\ClubWallet::create([
+                            $mainWallet = ClubWallet::create([
                                 'club_id' => $club->id,
                                 'currency' => 'VND',
                             ]);
@@ -190,7 +196,7 @@ class MiniTournamentController extends Controller
                             'amount' => $feeAmount,
                             'source_type' => ClubWalletTransactionSourceType::TournamentFee,
                             'source_id' => $clubExpense->id,
-                            'payment_method' => \App\Enums\PaymentMethod::Other,
+                            'payment_method' => PaymentMethod::Other,
                             'status' => ClubWalletTransactionStatus::Confirmed,
                             'description' => "Quỹ chi kèo: {$miniTournament->name}",
                             'created_by' => Auth::id(),
@@ -300,7 +306,7 @@ class MiniTournamentController extends Controller
 
         // Invalidate club content cache if this tournament belongs to a club
         if ($miniTournament->club_id) {
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($miniTournament->club_id);
+            ClubActivityController::forgetClubContentCache($miniTournament->club_id);
         }
 
         return ResponseHelper::success(new MiniTournamentResource($miniTournament), 'Tạo kèo đấu thành công', 201);
@@ -342,7 +348,7 @@ class MiniTournamentController extends Controller
 
         $query->whereDate('start_time', '>=', $nowVN);
         $userId = auth()->id();
-        if (!\App\Models\User::isAppAdmin($userId)) {
+        if (!User::isAppAdmin($userId)) {
             $query->where(function ($q) use ($userId) {
                 // Kèo công khai, không private, không ở trạng thái draft/cancelled/closed
                 $q->where(function ($publicSub) {
@@ -374,9 +380,9 @@ class MiniTournamentController extends Controller
                             ->orWhereHas('activeMembers', function ($memberQuery) use ($userId) {
                                 $memberQuery->where('user_id', $userId)
                                     ->whereIn('role', [
-                                        \App\Enums\ClubMemberRole::Admin,
-                                        \App\Enums\ClubMemberRole::Manager,
-                                        \App\Enums\ClubMemberRole::Secretary,
+                                        ClubMemberRole::Admin,
+                                        ClubMemberRole::Manager,
+                                        ClubMemberRole::Secretary,
                                     ]);
                             });
                     });
@@ -494,7 +500,7 @@ class MiniTournamentController extends Controller
                 );
             } catch (BusinessException $e) {
                 return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 return ResponseHelper::error('Có lỗi xảy ra khi cập nhật kèo đấu', 400);
             }
         }
@@ -544,10 +550,10 @@ class MiniTournamentController extends Controller
 
         // Invalidate club content cache for both old and new club (in case club was changed)
         if ($oldClubId) {
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($oldClubId);
+            ClubActivityController::forgetClubContentCache($oldClubId);
         }
         if ($newClubId && $newClubId !== $oldClubId) {
-            \App\Http\Controllers\Club\ClubActivityController::forgetClubContentCache($newClubId);
+            ClubActivityController::forgetClubContentCache($newClubId);
         }
 
         // Reset participant groups and session state when match_format changes
@@ -635,7 +641,7 @@ class MiniTournamentController extends Controller
         MiniTournamentUpdated::dispatch($miniTournament);
 
         if ($isSuperAdmin && $oldStatus !== (int) ($miniTournament->status ?? $oldStatus)) {
-            app(\App\Services\Admin\AuditLogService::class)->log(
+            app(AuditLogService::class)->log(
                 Auth::user(),
                 'superadmin_update_mini_tournament',
                 MiniTournament::class,
@@ -695,7 +701,7 @@ class MiniTournamentController extends Controller
         });
 
         if ($isSuperAdmin) {
-            app(\App\Services\Admin\AuditLogService::class)->log(
+            app(AuditLogService::class)->log(
                 Auth::user(),
                 'superadmin_delete_mini_tournament',
                 MiniTournament::class,
@@ -775,7 +781,7 @@ class MiniTournamentController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy chuỗi kèo đấu', 403);
         }
     }
@@ -784,7 +790,7 @@ class MiniTournamentController extends Controller
      * Format schedule rounds với thông tin user cho partner_rotation matches.
      *
      * @param array $rounds
-     * @param \Illuminate\Support\Collection $participants
+     * @param Collection $participants
      * @return array
      */
     /**
@@ -1417,7 +1423,7 @@ class MiniTournamentController extends Controller
                 }
                 $schedule = $scheduler->generateRankPairingSchedule($aIds, $bIds, $matchType);
             }
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return ResponseHelper::error($e->getMessage(), 422);
         }
 

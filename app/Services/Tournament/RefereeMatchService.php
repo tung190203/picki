@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class RefereeMatchService
 {
@@ -226,16 +227,16 @@ class RefereeMatchService
             /** @var Matches|null $match */
             $match = Matches::where('id', $matchId)->lockForUpdate()->first();
             if (!$match) {
-                throw new \RuntimeException('MATCH_NOT_FOUND', 404);
+                throw new RuntimeException('MATCH_NOT_FOUND', 404);
             }
 
             if ($this->displayStatus($match) !== 'waiting') {
-                throw new \RuntimeException('ALREADY_CLAIMED', 409);
+                throw new RuntimeException('ALREADY_CLAIMED', 409);
             }
 
             $court = $match->court_id ? TournamentCourt::find($match->court_id) : null;
             if (!$court || (int) $court->referee_user_id !== (int) $user->id) {
-                throw new \RuntimeException('NOT_YOUR_COURT', 403);
+                throw new RuntimeException('NOT_YOUR_COURT', 403);
             }
 
             $match->load([
@@ -248,7 +249,7 @@ class RefereeMatchService
             $busyLookup = $this->buildGlobalBusyLookup();
             $busy = $this->findBusyConflict($match, $busyLookup);
             if ($busy !== null) {
-                throw new \RuntimeException('PLAYER_BUSY', 409);
+                throw new RuntimeException('PLAYER_BUSY', 409);
             }
 
             $match->update([
@@ -264,12 +265,12 @@ class RefereeMatchService
     public function moveMatch(Matches $match, User $user, ?int $destCourtId, bool $toTop): Matches
     {
         if ($this->displayStatus($match) !== 'waiting') {
-            throw new \RuntimeException('MATCH_NOT_WAITING', 409);
+            throw new RuntimeException('MATCH_NOT_WAITING', 409);
         }
 
         $tournament = $match->tournamentType?->tournament;
         if (!$tournament) {
-            throw new \RuntimeException('TOURNAMENT_NOT_FOUND', 404);
+            throw new RuntimeException('TOURNAMENT_NOT_FOUND', 404);
         }
 
         $tournament->loadMissing('staff');
@@ -287,7 +288,7 @@ class RefereeMatchService
 
         $isDestReferee = $destCourt && (int) $destCourt->referee_user_id === (int) $user->id;
         if (!$isAdminOrBtc && !$isDestReferee) {
-            throw new \RuntimeException('FORBIDDEN', 403);
+            throw new RuntimeException('FORBIDDEN', 403);
         }
 
         $oldCourtId = $match->court_id;
@@ -316,17 +317,17 @@ class RefereeMatchService
     public function reassignMatch(Matches $match, User $user, int $newRefereeId): Matches
     {
         if ($this->displayStatus($match) !== 'live') {
-            throw new \RuntimeException('MATCH_NOT_LIVE', 409);
+            throw new RuntimeException('MATCH_NOT_LIVE', 409);
         }
 
         $tournament = $match->tournamentType?->tournament;
         if (!$tournament) {
-            throw new \RuntimeException('TOURNAMENT_NOT_FOUND', 404);
+            throw new RuntimeException('TOURNAMENT_NOT_FOUND', 404);
         }
 
         $tournament->loadMissing('staff');
         if (!$tournament->hasOrganizerOrStaff($user->id)) {
-            throw new \RuntimeException('FORBIDDEN', 403);
+            throw new RuntimeException('FORBIDDEN', 403);
         }
 
         $isReferee = TournamentStaff::where('tournament_id', $tournament->id)

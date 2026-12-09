@@ -10,6 +10,7 @@ use App\Http\Resources\ParticipantResource;
 use App\Http\Resources\UserListResource;
 use App\Models\Club;
 use App\Models\Club\Club as ModelsClub;
+use App\Models\Club\ClubGuestProfile;
 use App\Models\Participant;
 use App\Models\Tournament;
 use App\Models\TournamentParticipantPayment;
@@ -124,7 +125,7 @@ class TournamentGuestController extends Controller
             // Tạo/cập nhật ClubGuestProfile (UNIQUE club_id+user_id sẽ chặn duplicate).
             // Dùng updateOrCreate để luôn sync estimated_level mỗi lần mời
             // (firstOrCreate sẽ bỏ qua update nếu profile đã tồn tại).
-            $profile = \App\Models\Club\ClubGuestProfile::updateOrCreate(
+            $profile = ClubGuestProfile::updateOrCreate(
                 ['club_id' => $club->id, 'user_id' => $guestUser->id],
                 [
                     'created_by' => auth()->id(),

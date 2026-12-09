@@ -6,6 +6,7 @@ use App\Models\Matches;
 use App\Models\TournamentType;
 use App\Services\TournamentService;
 use Illuminate\Support\Collection;
+use App\Models\MatchStage;
 
 /**
  * Service chuyên xử lý logic bracket và score calculation
@@ -272,7 +273,7 @@ class BracketService
                 return ['home' => 0, 'away' => 1];
             }
             $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
-            $last = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+            $last = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                 ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                 ?? $stages->first();
             $h = (int) ($last->cumulative_score_a ?? 0);

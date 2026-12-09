@@ -27,6 +27,7 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class ClubActivityService
@@ -407,7 +408,7 @@ class ClubActivityService
             $this->createBatchOccurrencesForNewSeries($activity, $userId);
         }
 
-        app(\App\Services\Club\ClubNotificationService::class)->createNotification(
+        app(ClubNotificationService::class)->createNotification(
             $club,
             [
                 'club_notification_type_id' => ClubNotificationType::Event->value,
@@ -612,7 +613,7 @@ class ClubActivityService
             });
 
             if ($detachFromSeries) {
-                \Log::info('ClubActivity detached from recurrence series on edit', [
+                Log::info('ClubActivity detached from recurrence series on edit', [
                     'activity_id' => $activity->id,
                     'club_id' => $activity->club_id,
                     'old_series_id' => $oldSeriesId,
@@ -1023,7 +1024,7 @@ class ClubActivityService
         }
 
         if ($query->exists()) {
-            \Log::warning('Near-duplicate occurrence detected', [
+            Log::warning('Near-duplicate occurrence detected', [
                 'club_id' => $clubId,
                 'series_id' => $seriesId,
                 'title' => $title,
