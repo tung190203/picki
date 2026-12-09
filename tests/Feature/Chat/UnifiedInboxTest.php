@@ -2,9 +2,7 @@
 
 namespace Tests\Feature\Chat;
 
-use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
-use App\Models\Chat\ConversationParticipant;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\User;
@@ -18,9 +16,13 @@ class UnifiedInboxTest extends TestCase
     use DatabaseTransactions;
 
     protected User $userA;
+
     protected User $userB;
+
     protected User $strangerC;
+
     protected Conversation $convAcquaintance;
+
     protected Conversation $convStranger;
 
     protected function setUp(): void

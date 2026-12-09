@@ -43,7 +43,7 @@ class SendMiniTournamentDraftRemindersJob implements ShouldQueue
             ->where('created_at', '<=', $cutoffTime)
             ->select(['id', 'status', 'created_at'])
             ->orderBy('id')
-            ->chunkById(self::CHUNK_SIZE, function ($tournaments) use ($now, $cutoffTime) {
+            ->chunkById(self::CHUNK_SIZE, function ($tournaments) use ($cutoffTime) {
                 foreach ($tournaments as $tournament) {
                     $this->processTournament($tournament, $cutoffTime);
                 }
@@ -110,6 +110,7 @@ class SendMiniTournamentDraftRemindersJob implements ShouldQueue
                     'user_id' => $user->id,
                     'error' => $e->getMessage(),
                 ]);
+
                 continue;
             }
 

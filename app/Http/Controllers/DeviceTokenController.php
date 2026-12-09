@@ -25,7 +25,7 @@ class DeviceTokenController extends Controller
             ]
         );
 
-        return ResponseHelper::success($device,'Thao tác thành công', 200);
+        return ResponseHelper::success($device, 'Thao tác thành công', 200);
     }
 
     public function update(Request $request)
@@ -39,7 +39,7 @@ class DeviceTokenController extends Controller
             ->where('user_id', auth()->id())
             ->update(['is_enabled' => $data['enabled']]);
 
-        return ResponseHelper::success($device,'Thao tác thành công', 200);
+        return ResponseHelper::success($device, 'Thao tác thành công', 200);
     }
 
     public function destroy(Request $request)
@@ -51,6 +51,6 @@ class DeviceTokenController extends Controller
         $device = DeviceToken::where('token', $data['token'])
             ->where('user_id', auth()->id())->delete();
 
-        return ResponseHelper::success($device,'Xoá token thành công', 200);
+        return ResponseHelper::success($device, 'Xoá token thành công', 200);
     }
 }

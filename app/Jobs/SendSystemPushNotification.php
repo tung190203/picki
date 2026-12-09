@@ -30,10 +30,11 @@ class SendSystemPushNotification implements ShouldQueue
 
         // ✅ Gửi cho tất cả devices đang enabled
         $devices = DeviceToken::where('is_enabled', true)->get();
-        
+
         if ($devices->isEmpty()) {
             Log::warning('No active devices found for system notification');
             $this->notification->update(['sent_at' => now()]);
+
             return;
         }
 
@@ -83,5 +84,5 @@ class SendSystemPushNotification implements ShouldQueue
         $this->notification->update([
             'sent_at' => now(),
         ]);
-    }    
+    }
 }

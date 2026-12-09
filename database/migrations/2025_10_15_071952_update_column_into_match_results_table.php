@@ -19,14 +19,15 @@ return new class extends Migration
         // Drop the composite unique index that includes participant_id.
         try {
             DB::statement('ALTER TABLE `match_results` DROP INDEX `match_results_match_id_participant_id_unique`');
-        } catch (\Exception $e) { /* already gone */ }
+        } catch (Exception $e) { /* already gone */
+        }
 
         // Drop FK constraint (MariaDB requires FK removed before dropping the column it references).
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS=0');
             DB::statement('ALTER TABLE `match_results` DROP FOREIGN KEY `match_results_participant_id_foreign`');
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
             /* already gone */
         }
@@ -34,20 +35,24 @@ return new class extends Migration
         // Drop the participant_id column.
         try {
             DB::statement('ALTER TABLE `match_results` DROP COLUMN `participant_id`');
-        } catch (\Exception $e) { /* already gone */ }
+        } catch (Exception $e) { /* already gone */
+        }
 
         // Add new columns if they don't exist yet.
         try {
             DB::statement('ALTER TABLE `match_results` ADD COLUMN `team_id` BIGINT UNSIGNED NULL AFTER `match_id`');
-        } catch (\Exception $e) { /* already exists */ }
+        } catch (Exception $e) { /* already exists */
+        }
 
         try {
             DB::statement('ALTER TABLE `match_results` ADD COLUMN `score` BIGINT UNSIGNED NULL AFTER `team_id`');
-        } catch (\Exception $e) { /* already exists */ }
+        } catch (Exception $e) { /* already exists */
+        }
 
         try {
             DB::statement('ALTER TABLE `match_results` ADD COLUMN `set_number` BIGINT UNSIGNED NULL AFTER `score`');
-        } catch (\Exception $e) { /* already exists */ }
+        } catch (Exception $e) { /* already exists */
+        }
     }
 
     /**

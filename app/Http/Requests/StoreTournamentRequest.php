@@ -23,7 +23,7 @@ class StoreTournamentRequest extends FormRequest
             'name' => 'required|string|max:255',
             'competition_location_id' => [
                 'nullable',
-                Rule::exists('competition_locations', 'id')->where(fn($q) => $q->where('is_banned', false)),
+                Rule::exists('competition_locations', 'id')->where(fn ($q) => $q->where('is_banned', false)),
             ],
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'nullable|date',
@@ -65,16 +65,19 @@ class StoreTournamentRequest extends FormRequest
                     if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Mã QR phải là một file ảnh hợp lệ.');
+
                             return;
                         }
                         $allowedMimes = ['png', 'jpg', 'jpeg', 'gif'];
                         if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedMimes, true)) {
                             $fail('Mã QR phải là định dạng png, jpg, jpeg hoặc gif.');
+
                             return;
                         }
                         if ($file->getSize() > 5 * 1024 * 1024) {
                             $fail('Mã QR không được vượt quá 5MB.');
                         }
+
                         return;
                     }
                     if (!is_string($value)) {

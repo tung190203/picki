@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\Participant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class TournamentJoinRequestNotification extends Notification implements ShouldQueue
@@ -16,10 +15,12 @@ class TournamentJoinRequestNotification extends Notification implements ShouldQu
      * Create a new notification instance.
      */
     protected $participant;
+
     public function __construct(Participant $participant)
     {
         $this->participant = $participant;
     }
+
     /**
      * Get the notification's delivery channels.
      *
@@ -39,14 +40,14 @@ class TournamentJoinRequestNotification extends Notification implements ShouldQu
             'tournament_id' => $this->participant->tournament_id,
             'participant_id' => $this->participant->id,
             'title' => 'Có yêu cầu tham gia giải đấu',
-            'message' => $this->participant->user->full_name . " muốn tham gia giải đấu " . $this->participant->tournament->name,
+            'message' => $this->participant->user->full_name . ' muốn tham gia giải đấu ' . $this->participant->tournament->name,
         ];
     }
 
     public function toBroadcast($notifiable)
     {
         return [
-            'data' => $this->toDatabase($notifiable)
+            'data' => $this->toDatabase($notifiable),
         ];
     }
 
@@ -60,7 +61,7 @@ class TournamentJoinRequestNotification extends Notification implements ShouldQu
         return [
             'tournament_id' => $this->participant->tournament_id,
             'participant_id' => $this->participant->id,
-            'message' => $this->participant->user->full_name . " muốn tham gia giải đấu " . $this->participant->tournament->name,
+            'message' => $this->participant->user->full_name . ' muốn tham gia giải đấu ' . $this->participant->tournament->name,
         ];
     }
 }

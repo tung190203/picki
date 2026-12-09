@@ -18,8 +18,7 @@ class ConversationUpdated implements ShouldBroadcastNow
         public Conversation $conversation,
         public int $userId,
         public int $unreadCount = 0
-    ) {
-    }
+    ) {}
 
     public function broadcastOn(): array
     {

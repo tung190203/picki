@@ -3,31 +3,29 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHelper;
-use App\Http\Controllers\Controller;
 use App\Http\Resources\MiniTeamResource;
 use App\Http\Resources\TeamResource;
+use App\Models\Matches;
+use App\Models\MatchHistory;
+use App\Models\MatchResult;
+use App\Models\MiniMatch;
+use App\Models\MiniMatchResult;
 use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
 use App\Models\MiniTournament;
+use App\Models\QuickMatch;
 use App\Models\Team;
+use App\Models\User;
+use App\Models\VnduprHistory;
 use App\Support\MiniTournamentTeamMemberHydrator;
 use App\Support\TournamentTeamMemberHydrator;
-use Illuminate\Http\Request;
-use App\Models\VnduprHistory;
-use App\Models\Matches;
-use App\Models\MiniMatch;
-use App\Models\MatchResult;
-use App\Models\MiniMatchResult;
-use App\Models\MatchHistory;
-use App\Models\QuickMatch;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class UserMatchStatsController extends Controller
 {
-
     public static function getSportStats(int $userId, int $sportId): array
     {
         $matchCount = (int) DB::table('vndupr_history')
@@ -144,10 +142,10 @@ class UserMatchStatsController extends Controller
         $matches = collect();
         if ($tournamentMatchIds->isNotEmpty()) {
             $matches = Matches::with([
-                    'homeTeam.members:id',
-                    'awayTeam.members:id',
-                    'tournamentType.tournament',
-                ])
+                'homeTeam.members:id',
+                'awayTeam.members:id',
+                'tournamentType.tournament',
+            ])
                 ->whereIn('id', $tournamentMatchIds)
                 ->get()
                 ->keyBy('id');
@@ -174,12 +172,12 @@ class UserMatchStatsController extends Controller
         $minis = collect();
         if ($miniMatchIds->isNotEmpty()) {
             $minis = MiniMatch::with([
-                    'team1.members:id',
-                    'team2.members:id',
-                    'miniTournament',
-                ])
+                'team1.members:id',
+                'team2.members:id',
+                'miniTournament',
+            ])
                 ->whereIn('id', $miniMatchIds)
-                ->whereHas('miniTournament', fn($q) => $q->where('sport_id', $sportId))
+                ->whereHas('miniTournament', fn ($q) => $q->where('sport_id', $sportId))
                 ->get()
                 ->keyBy('id');
         }
@@ -200,7 +198,7 @@ class UserMatchStatsController extends Controller
                 )
                 ->get()
                 ->groupBy('mini_team_id')
-                ->map(fn($rows) => $rows->pluck('user_id')->all());
+                ->map(fn ($rows) => $rows->pluck('user_id')->all());
         }
 
         // ========== 3. QUICK MATCHES ==========
@@ -218,7 +216,7 @@ class UserMatchStatsController extends Controller
                 ->whereIn('id', $quickMatchIds)
                 ->where('status', QuickMatch::STATUS_COMPLETED)
                 ->get()
-                ->filter(fn($qm) => $qm->competitionLocation
+                ->filter(fn ($qm) => $qm->competitionLocation
                     ? $qm->competitionLocation->sports->contains('id', $sportId)
                     : true)
                 ->keyBy('id');
@@ -229,35 +227,37 @@ class UserMatchStatsController extends Controller
 
         foreach ($matches as $match) {
             $allHistories->push((object) [
-                'type'         => 'match',
-                'id'           => $match->id,
-                'created_at'    => $match->updated_at,
-                'match_id'     => $match->id,
-                'mini_match_id'  => null,
+                'type' => 'match',
+                'id' => $match->id,
+                'created_at' => $match->updated_at,
+                'match_id' => $match->id,
+                'mini_match_id' => null,
                 'quick_match_id' => null,
             ]);
         }
 
         foreach ($minis as $mini) {
             $allHistories->push((object) [
-                'type'          => 'mini_match',
-                'id'            => $mini->id,
-                'created_at'    => $mini->updated_at,
-                'match_id'      => null,
+                'type' => 'mini_match',
+                'id' => $mini->id,
+                'created_at' => $mini->updated_at,
+                'match_id' => null,
                 'mini_match_id' => $mini->id,
-                'quick_match_id'=> null,
+                'quick_match_id' => null,
             ]);
         }
 
         foreach ($matchHistories as $history) {
-            if (!$quickMatches->has($history->quick_match_id)) continue;
+            if (!$quickMatches->has($history->quick_match_id)) {
+                continue;
+            }
             $allHistories->push((object) [
-                'type'          => 'quick_match',
-                'id'            => $history->quick_match_id,
-                'created_at'    => $history->played_at,
-                'match_id'      => null,
+                'type' => 'quick_match',
+                'id' => $history->quick_match_id,
+                'created_at' => $history->played_at,
+                'match_id' => null,
                 'mini_match_id' => null,
-                'quick_match_id'=> $history->quick_match_id,
+                'quick_match_id' => $history->quick_match_id,
             ]);
         }
 
@@ -273,26 +273,34 @@ class UserMatchStatsController extends Controller
                 $match = $matches[$item->match_id];
                 $homeUserIds = $match->homeTeam->members->pluck('id')->all();
                 $awayUserIds = $match->awayTeam->members->pluck('id')->all();
-                return (
+
+                return
                     ($match->winner_id == $match->home_team_id && in_array($userId, $homeUserIds)) ||
-                    ($match->winner_id == $match->away_team_id && in_array($userId, $awayUserIds))
-                );
+                    ($match->winner_id == $match->away_team_id && in_array($userId, $awayUserIds));
             }
 
             if ($item->type === 'mini_match' && $minis->has($item->mini_match_id)) {
                 $mini = $minis[$item->mini_match_id];
                 $isTeam1 = in_array($userId, $miniTeamMembersByTeam[$mini->team1_id] ?? []);
                 $isTeam2 = in_array($userId, $miniTeamMembersByTeam[$mini->team2_id] ?? []);
-                if ($isTeam1 && $mini->team_win_id == $mini->team1_id) return true;
-                if ($isTeam2 && $mini->team_win_id == $mini->team2_id) return true;
+                if ($isTeam1 && $mini->team_win_id == $mini->team1_id) {
+                    return true;
+                }
+                if ($isTeam2 && $mini->team_win_id == $mini->team2_id) {
+                    return true;
+                }
+
                 return false;
             }
 
             if ($item->type === 'quick_match' && $quickMatches->has($item->quick_match_id)) {
                 $qm = $quickMatches[$item->quick_match_id];
-                if (!$qm->winner) return false;
+                if (!$qm->winner) {
+                    return false;
+                }
                 $userInTeamA = in_array($userId, $qm->team_a ?? []);
                 $userInTeamB = in_array($userId, $qm->team_b ?? []);
+
                 return ($qm->winner === QuickMatch::WINNER_TEAM_A && $userInTeamA)
                     || ($qm->winner === QuickMatch::WINNER_TEAM_B && $userInTeamB);
             }
@@ -311,6 +319,7 @@ class UserMatchStatsController extends Controller
                     $unique->push($item);
                 }
             }
+
             return $unique;
         };
 
@@ -336,8 +345,11 @@ class UserMatchStatsController extends Controller
                             $myScore = 0;
                             $oppScore = 0;
                             foreach ($setResults as $r) {
-                                if ($r->team_id == $myTeamId)        $myScore += $r->score;
-                                elseif ($r->team_id == $opponentTeamId) $oppScore += $r->score;
+                                if ($r->team_id == $myTeamId) {
+                                    $myScore += $r->score;
+                                } elseif ($r->team_id == $opponentTeamId) {
+                                    $oppScore += $r->score;
+                                }
                             }
                             $scores[] = ['my_score' => (int) $myScore, 'opponent_score' => (int) $oppScore];
                         }
@@ -358,8 +370,11 @@ class UserMatchStatsController extends Controller
                             $oppScore = 0;
                             foreach ($setResults as $r) {
                                 if ($r->team_id !== null && $r->team_id > 0) {
-                                    if ($r->team_id == $myTeamId)        $myScore += $r->score;
-                                    elseif ($r->team_id == $opponentTeamId) $oppScore += $r->score;
+                                    if ($r->team_id == $myTeamId) {
+                                        $myScore += $r->score;
+                                    } elseif ($r->team_id == $opponentTeamId) {
+                                        $oppScore += $r->score;
+                                    }
                                 }
                             }
                             $scores[] = ['my_score' => (int) $myScore, 'opponent_score' => (int) $oppScore];
@@ -399,53 +414,60 @@ class UserMatchStatsController extends Controller
             foreach ($collection as $item) {
                 $groupKey = Carbon::parse($item->created_at)->format($groupByFormat);
                 $matchKey = $item->type . '_' . $item->id;
-                if (!isset($groups[$groupKey])) $groups[$groupKey] = [];
-                if (!isset($groups[$groupKey][$matchKey])) $groups[$groupKey][$matchKey] = $item;
+                if (!isset($groups[$groupKey])) {
+                    $groups[$groupKey] = [];
+                }
+                if (!isset($groups[$groupKey][$matchKey])) {
+                    $groups[$groupKey][$matchKey] = $item;
+                }
             }
 
             $result = [];
             foreach ($groups as $groupKey => $items) {
                 $winCount = 0;
                 foreach ($items as $item) {
-                    if ($checkWin($item)) $winCount++;
+                    if ($checkWin($item)) {
+                        $winCount++;
+                    }
                 }
                 $total = count($items);
                 $result[$groupKey] = $total > 0 ? round(($winCount / $total) * 100, 2) : 0;
             }
+
             return $result;
         };
 
         $chart = [];
 
         // ========== 1. WEEK ==========
-        $weekHistories = $allHistories->filter(fn($h) => Carbon::parse($h->created_at)->gte(now()->subDays(7)));
+        $weekHistories = $allHistories->filter(fn ($h) => Carbon::parse($h->created_at)->gte(now()->subDays(7)));
         $uniqueWeek = $removeDuplicates($weekHistories);
         $chart['week'] = [
-            'labels'      => $processWeekData($uniqueWeek)['labels'],
-            'datasets'    => $processWeekData($uniqueWeek)['data'],
-            'win_rate'    => $this->calculateStats($uniqueWeek, $checkWin)['win_rate'],
+            'labels' => $processWeekData($uniqueWeek)['labels'],
+            'datasets' => $processWeekData($uniqueWeek)['data'],
+            'win_rate' => $this->calculateStats($uniqueWeek, $checkWin)['win_rate'],
             'performance' => $this->calculateStats($uniqueWeek, $checkWin)['performance'],
         ];
 
         // ========== 2. 30 DAYS ==========
-        $monthHistories = $allHistories->filter(fn($h) => Carbon::parse($h->created_at)->gte(now()->subDays(30)));
+        $monthHistories = $allHistories->filter(fn ($h) => Carbon::parse($h->created_at)->gte(now()->subDays(30)));
         $uniqueMonth = $removeDuplicates($monthHistories);
         $monthData = $calculateWinRateByGroup($monthHistories, 'Y-m-d');
         $chart['30days'] = [
-            'labels'      => array_map(fn($d) => Carbon::parse($d)->format('d/m'), array_keys($monthData)),
-            'datasets'    => array_values($monthData),
-            'win_rate'    => $this->calculateStats($uniqueMonth, $checkWin)['win_rate'],
+            'labels' => array_map(fn ($d) => Carbon::parse($d)->format('d/m'), array_keys($monthData)),
+            'datasets' => array_values($monthData),
+            'win_rate' => $this->calculateStats($uniqueMonth, $checkWin)['win_rate'],
             'performance' => $this->calculateStats($uniqueMonth, $checkWin)['performance'],
         ];
 
         // ========== 3. 90 DAYS ==========
-        $quarterHistories = $allHistories->filter(fn($h) => Carbon::parse($h->created_at)->gte(now()->subDays(90)));
+        $quarterHistories = $allHistories->filter(fn ($h) => Carbon::parse($h->created_at)->gte(now()->subDays(90)));
         $uniqueQuarter = $removeDuplicates($quarterHistories);
         $quarterData = $calculateWinRateByGroup($quarterHistories, 'Y-W');
         $chart['90days'] = [
-            'labels'      => array_map(fn($w) => ltrim(explode('-', $w)[1], '0') . '/' . explode('-', $w)[0], array_keys($quarterData)),
-            'datasets'    => array_values($quarterData),
-            'win_rate'    => $this->calculateStats($uniqueQuarter, $checkWin)['win_rate'],
+            'labels' => array_map(fn ($w) => ltrim(explode('-', $w)[1], '0') . '/' . explode('-', $w)[0], array_keys($quarterData)),
+            'datasets' => array_values($quarterData),
+            'win_rate' => $this->calculateStats($uniqueQuarter, $checkWin)['win_rate'],
             'performance' => $this->calculateStats($uniqueQuarter, $checkWin)['performance'],
         ];
 
@@ -453,9 +475,9 @@ class UserMatchStatsController extends Controller
         $uniqueYear = $removeDuplicates($allHistories);
         $yearData = $calculateWinRateByGroup($allHistories, 'Y-m');
         $chart['365days'] = [
-            'labels'      => array_map(fn($m) => explode('-', $m)[1] . '/' . explode('-', $m)[0], array_keys($yearData)),
-            'datasets'    => array_values($yearData),
-            'win_rate'    => $this->calculateStats($uniqueYear, $checkWin)['win_rate'],
+            'labels' => array_map(fn ($m) => explode('-', $m)[1] . '/' . explode('-', $m)[0], array_keys($yearData)),
+            'datasets' => array_values($yearData),
+            'win_rate' => $this->calculateStats($uniqueYear, $checkWin)['win_rate'],
             'performance' => $this->calculateStats($uniqueYear, $checkWin)['performance'],
         ];
 
@@ -464,16 +486,18 @@ class UserMatchStatsController extends Controller
 
     private function calculateStats($uniqueCollection, $checkWin): array
     {
-        $sorted = $uniqueCollection->sortBy(fn($h) => $h->played_at ?? $h->created_at, SORT_REGULAR, true)->values();
+        $sorted = $uniqueCollection->sortBy(fn ($h) => $h->played_at ?? $h->created_at, SORT_REGULAR, true)->values();
         $total = $sorted->count();
-        if ($total == 0) return ['win_rate' => 0, 'performance' => 0];
+        if ($total == 0) {
+            return ['win_rate' => 0, 'performance' => 0];
+        }
 
-        $winCount = $sorted->filter(fn($h) => $checkWin($h))->count();
+        $winCount = $sorted->filter(fn ($h) => $checkWin($h))->count();
         $winRate = round(($winCount / $total) * 100, 2);
 
         $performance = $sorted
             ->take(10)
-            ->filter(fn($h) => $checkWin($h))
+            ->filter(fn ($h) => $checkWin($h))
             ->count();
 
         return ['win_rate' => $winRate, 'performance' => $performance];
@@ -572,14 +596,14 @@ class UserMatchStatsController extends Controller
         $matches = Matches::withFullRelations()
             ->whereIn('id', $tournamentMatchIds)
             ->get()
-            ->filter(fn($m) => $m->tournamentType &&
+            ->filter(fn ($m) => $m->tournamentType &&
                 $m->tournamentType->tournament &&
                 $m->tournamentType->tournament->sport_id == $sportId);
 
         $minis = MiniMatch::withFullRelations()
             ->whereIn('id', $miniIds)
             ->get()
-            ->filter(fn($m) => $m->miniTournament &&
+            ->filter(fn ($m) => $m->miniTournament &&
                 $m->miniTournament->sport_id == $sportId);
 
         // Lấy kết quả
@@ -596,13 +620,13 @@ class UserMatchStatsController extends Controller
             ->whereIn('match_id', $matches->pluck('id')->filter())
             ->get()
             ->groupBy('match_id')
-            ->map(fn($col) => $col->first());
+            ->map(fn ($col) => $col->first());
 
         $vnduprByMini = VnduprHistory::where('user_id', $userId)
             ->whereIn('mini_match_id', $minis->pluck('id')->filter())
             ->get()
             ->groupBy('mini_match_id')
-            ->map(fn($col) => $col->first());
+            ->map(fn ($col) => $col->first());
 
         // Quick match IDs (vndupr không được ghi cho quick match nên bỏ qua)
 
@@ -617,8 +641,8 @@ class UserMatchStatsController extends Controller
             )
             ->get()
             ->groupBy('mini_team_id')
-            ->map(fn($rows) => $rows->keyBy('user_id')->map(fn($row) => [
-                'user_id'  => $row->user_id,
+            ->map(fn ($rows) => $rows->keyBy('user_id')->map(fn ($row) => [
+                'user_id' => $row->user_id,
                 'is_guest' => (bool) $row->is_guest,
             ])->values()->all());
 
@@ -636,8 +660,8 @@ class UserMatchStatsController extends Controller
                 ->select('team_members.team_id', 'team_members.user_id', 'users.is_guest')
                 ->get();
             $teamMembersByTeam = $members->groupBy('team_id')
-                ->map(fn($rows) => $rows->keyBy('user_id')->map(fn($row) => [
-                    'user_id'  => $row->user_id,
+                ->map(fn ($rows) => $rows->keyBy('user_id')->map(fn ($row) => [
+                    'user_id' => $row->user_id,
                     'is_guest' => (bool) $row->is_guest,
                 ])->values()->all());
         }
@@ -702,7 +726,7 @@ class UserMatchStatsController extends Controller
                     $scores[] = [
                         'my_score' => (int) $myScore,
                         'opponent_score' => (int) $opponentScore,
-                        'set_number' => $setNumber
+                        'set_number' => $setNumber,
                     ];
                 }
 
@@ -756,11 +780,11 @@ class UserMatchStatsController extends Controller
         // ========== XỬ LÝ MINI MATCHES - GROUP THEO MINI_TOURNAMENT ĐỂ HYDRATE ĐÚNG ==========
         if ($minis->isNotEmpty()) {
             // Group matches theo mini_tournament_id để hydrate đúng participant
-            $byTournament = $minis->groupBy(fn($m) => $m->mini_tournament_id);
+            $byTournament = $minis->groupBy(fn ($m) => $m->mini_tournament_id);
             foreach ($byTournament as $miniTournamentId => $tournamentMatches) {
                 $teamsToHydrate = $tournamentMatches
-                    ->map(fn($m) => $m->team1)->filter()
-                    ->merge($tournamentMatches->map(fn($m) => $m->team2)->filter())
+                    ->map(fn ($m) => $m->team1)->filter()
+                    ->merge($tournamentMatches->map(fn ($m) => $m->team2)->filter())
                     ->unique('id');
                 foreach ($teamsToHydrate as $team) {
                     MiniTournamentTeamMemberHydrator::hydrateTeam($team, (int) $miniTournamentId);
@@ -811,7 +835,7 @@ class UserMatchStatsController extends Controller
                         $scores[] = [
                             'my_score' => (int) $myScore,
                             'opponent_score' => (int) $oppScore,
-                            'set_number' => $setNumber
+                            'set_number' => $setNumber,
                         ];
                     }
 
@@ -848,6 +872,7 @@ class UserMatchStatsController extends Controller
                     'match_type' => $this->getMatchTypeFromMiniTournament($mini),
                     'vndupr_score_change' => $vnduprChange,
                 ]);
+
                 continue;
             }
 
@@ -904,7 +929,7 @@ class UserMatchStatsController extends Controller
                     $scores[] = [
                         'my_score' => (int) $myScore,
                         'opponent_score' => (int) $opponentScore,
-                        'set_number' => $setNumber
+                        'set_number' => $setNumber,
                     ];
                 }
 
@@ -957,13 +982,13 @@ class UserMatchStatsController extends Controller
             ->where('status', QuickMatch::STATUS_COMPLETED)
             ->whereIn('id', $quickMatchIds)
             ->get()
-            ->filter(fn($qm) => $qm->competitionLocation
+            ->filter(fn ($qm) => $qm->competitionLocation
                 ? $qm->competitionLocation->sports->contains('id', $sportId)
                 : true);
 
         if ($quickMatches->isNotEmpty()) {
             $qmUserIds = $quickMatches
-                ->flatMap(fn($qm) => array_merge($qm->team_a ?? [], $qm->team_b ?? []))
+                ->flatMap(fn ($qm) => array_merge($qm->team_a ?? [], $qm->team_b ?? []))
                 ->unique()
                 ->values();
 
@@ -976,8 +1001,8 @@ class UserMatchStatsController extends Controller
                 $teamAUserIds = $qm->team_a ?? [];
                 $teamBUserIds = $qm->team_b ?? [];
 
-                $teamAUsers = collect($teamAUserIds)->map(fn($id) => $qmUsers[$id] ?? null)->filter()->values();
-                $teamBUsers = collect($teamBUserIds)->map(fn($id) => $qmUsers[$id] ?? null)->filter()->values();
+                $teamAUsers = collect($teamAUserIds)->map(fn ($id) => $qmUsers[$id] ?? null)->filter()->values();
+                $teamBUsers = collect($teamBUserIds)->map(fn ($id) => $qmUsers[$id] ?? null)->filter()->values();
 
                 if ($isMyTeamA) {
                     $myTeamUsers = $teamAUsers;
@@ -1023,7 +1048,7 @@ class UserMatchStatsController extends Controller
                     'my_team' => [
                         'id' => null,
                         'name' => $myTeamName,
-                        'members' => $myTeamUsers->map(fn($u) => [
+                        'members' => $myTeamUsers->map(fn ($u) => [
                             'id' => $u->id,
                             'team_id' => null,
                             'full_name' => $u->full_name,
@@ -1042,7 +1067,7 @@ class UserMatchStatsController extends Controller
                     'opponent_team' => [
                         'id' => null,
                         'name' => $oppTeamName,
-                        'members' => $oppTeamUsers->map(fn($u) => [
+                        'members' => $oppTeamUsers->map(fn ($u) => [
                             'id' => $u->id,
                             'team_id' => null,
                             'full_name' => $u->full_name,
@@ -1078,8 +1103,8 @@ class UserMatchStatsController extends Controller
 
         // Calculate overview
         // total_matches chỉ tính những trận có kết quả (is_win không phải null)
-        $totalWin = $allMatches->filter(fn($m) => $m['is_win'] === true)->count();
-        $totalLose = $allMatches->filter(fn($m) => $m['is_win'] === false)->count();
+        $totalWin = $allMatches->filter(fn ($m) => $m['is_win'] === true)->count();
+        $totalLose = $allMatches->filter(fn ($m) => $m['is_win'] === false)->count();
         $total = $totalWin + $totalLose;
         $winRate = $total > 0 ? round(($totalWin / $total) * 100, 2) : 0;
 
@@ -1098,17 +1123,17 @@ class UserMatchStatsController extends Controller
 
         $matches = [
             'overview' => $overview,
-            'matches' => $paginatedData
+            'matches' => $paginatedData,
         ];
 
         $meta = [
             'current_page' => $currentPage,
             'last_page' => $lastPage,
             'per_page' => $perPage,
-            'total' => $total
+            'total' => $total,
         ];
 
-        return ResponseHelper::success($matches, 'Lấy danh sách trận đấu thành công', 200,  $meta);
+        return ResponseHelper::success($matches, 'Lấy danh sách trận đấu thành công', 200, $meta);
     }
 
     /**
@@ -1223,18 +1248,21 @@ class UserMatchStatsController extends Controller
     private function getMatchTypeFromTournament(?Matches $match): string
     {
         $playerPerTeam = $match?->tournamentType?->tournament?->player_per_team;
+
         return $playerPerTeam == 1 ? 'single' : 'double';
     }
 
     private function getMatchTypeFromMiniTournament(?MiniMatch $mini): string
     {
         $format = $mini?->miniTournament?->format;
+
         return $format == MiniTournament::FORMAT_SINGLE ? 'single' : 'double';
     }
 
     private function getMatchTypeFromQuickMatch(QuickMatch $qm): string
     {
         $count = count($qm->team_a ?? []);
+
         return $count == 1 ? 'single' : 'double';
     }
 
@@ -1251,6 +1279,7 @@ class UserMatchStatsController extends Controller
             5 => 'Chung kết',
             6 => 'Tranh hạng 3',
         ];
+
         return $map[$round] ?? "Vòng {$round}";
     }
 

@@ -29,7 +29,7 @@ return new class extends Migration
             Schema::table('users', function (Blueprint $table) {
                 $table->index(['is_guest', 'last_active_at'], 'idx_users_guest_inactive');
             });
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             // Index có thể đã tồn tại
         }
     }

@@ -33,6 +33,7 @@ class AdminCompetitionLocationResource extends JsonResource
                 if ($t->end_time !== null) {
                     return $t->end_time->gte($now);
                 }
+
                 return $t->start_time === null || $t->start_time->gte($now->copy()->startOfDay());
             })->values()
             : collect();
@@ -50,8 +51,10 @@ class AdminCompetitionLocationResource extends JsonResource
                     if ($end->format('H:i:s') === '00:00:00') {
                         return $end->endOfDay()->gte($now);
                     }
+
                     return $end->gte($now);
                 }
+
                 return $t->start_date === null || Carbon::parse($t->start_date)->endOfDay()->gte($now);
             })->values()
             : collect();
@@ -114,7 +117,7 @@ class AdminCompetitionLocationResource extends JsonResource
             'active_matches_count' => $activeMatchesCount,
             'active_tournaments_count' => $activeTournamentsCount,
 
-            'active_tournaments' => $activeTournaments->map(fn($t) => [
+            'active_tournaments' => $activeTournaments->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'type' => 'tournament',
@@ -125,7 +128,7 @@ class AdminCompetitionLocationResource extends JsonResource
                 'created_by' => new UserResource($t->creator),
             ])->values(),
 
-            'active_mini_tournaments' => $activeMiniTournaments->map(fn($t) => [
+            'active_mini_tournaments' => $activeMiniTournaments->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'status' => $t->status,
@@ -135,7 +138,7 @@ class AdminCompetitionLocationResource extends JsonResource
 
             'summary' => $summary,
 
-            'created_by' => $this->whenLoaded('creator', fn() => $this->creator ? [
+            'created_by' => $this->whenLoaded('creator', fn () => $this->creator ? [
                 'id' => $this->creator->id,
                 'full_name' => $this->creator->full_name,
                 'avatar_url' => $this->creator->avatar_url,

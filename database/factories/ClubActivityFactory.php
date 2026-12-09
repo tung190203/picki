@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Club\ClubActivity>
+ * @extends Factory<ClubActivity>
  */
 class ClubActivityFactory extends Factory
 {

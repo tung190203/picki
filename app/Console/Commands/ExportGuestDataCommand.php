@@ -8,7 +8,6 @@ use App\Models\TeamMember;
 use App\Models\TournamentParticipantPayment;
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 class ExportGuestDataCommand extends Command
 {
@@ -24,7 +23,7 @@ class ExportGuestDataCommand extends Command
             ? explode(',', $this->option('tournament_ids'))
             : [1270, 1272, 1273, 1276, 1277];
 
-        $outputPath = $this->option('output') 
+        $outputPath = $this->option('output')
             ? base_path($this->option('output'))
             : base_path('guests_backup.json');
 
@@ -38,7 +37,7 @@ class ExportGuestDataCommand extends Command
 
         // 2. Get all participants that are guests OR belong to guest users
         $participantsQuery = Participant::with(['guarantor'])
-            ->where(function ($query) use ($tournamentIds, $guestUserIds) {
+            ->where(function ($query) use ($tournamentIds) {
                 $query->whereIn('tournament_id', $tournamentIds)
                     ->where('is_guest', true);
             });
@@ -136,7 +135,7 @@ class ExportGuestDataCommand extends Command
 
         $this->table(
             ['Table', 'Count'],
-            collect($summary)->map(fn($count, $table) => [$table, $count])->values()->toArray()
+            collect($summary)->map(fn ($count, $table) => [$table, $count])->values()->toArray()
         );
 
         return Command::SUCCESS;

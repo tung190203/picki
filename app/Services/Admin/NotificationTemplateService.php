@@ -3,12 +3,9 @@
 namespace App\Services\Admin;
 
 use App\Enums\AdminPushNotification\ActionType;
-use App\Enums\AdminPushNotification\RecipientType;
-use App\Enums\AdminPushNotification\SendType;
 use App\Http\Requests\Admin\NotificationTemplate\CreateTemplateRequest;
 use App\Http\Requests\Admin\NotificationTemplate\UpdateTemplateRequest;
 use App\Models\NotificationTemplate;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Collection;
 
 class NotificationTemplateService

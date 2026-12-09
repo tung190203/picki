@@ -34,7 +34,7 @@ return new class extends Migration
                 // Drop unique constraint if it exists
                 try {
                     $table->dropUnique(['recurrence_series_id']);
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     // Ignore if constraint doesn't exist
                 }
                 $table->dropIndex(['recurrence_series_id']);

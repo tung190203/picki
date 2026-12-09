@@ -15,7 +15,7 @@ enum ActionType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::NONE => 'Không có',
             self::MATCH => 'Trận đấu',
             self::TOURNAMENT => 'Giải đấu',
@@ -25,7 +25,7 @@ enum ActionType: string
 
     public function modelClass(): ?string
     {
-        return match($this) {
+        return match ($this) {
             self::NONE => null,
             self::MATCH => QuickMatch::class,
             self::TOURNAMENT => Tournament::class,
@@ -35,7 +35,7 @@ enum ActionType: string
 
     public function table(): ?string
     {
-        return match($this) {
+        return match ($this) {
             self::NONE => null,
             self::MATCH => 'quick_matches',
             self::TOURNAMENT => 'tournaments',

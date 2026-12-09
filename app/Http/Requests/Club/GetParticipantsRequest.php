@@ -8,7 +8,6 @@ use Illuminate\Validation\Rule;
 
 class GetParticipantsRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;

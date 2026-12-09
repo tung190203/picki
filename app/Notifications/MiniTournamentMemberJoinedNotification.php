@@ -50,4 +50,3 @@ class MiniTournamentMemberJoinedNotification extends Notification implements Sho
         return $this->toDatabase($notifiable);
     }
 }
-

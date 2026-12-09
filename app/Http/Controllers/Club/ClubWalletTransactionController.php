@@ -10,26 +10,25 @@ use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Club\ClubWalletTransactionResource;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubActivityParticipant;
 use App\Models\Club\ClubWallet;
 use App\Models\Club\ClubWalletTransaction;
-use App\Jobs\SendPushJob;
 use App\Models\User;
 use App\Notifications\ClubActivityPaymentConfirmedNotification;
 use App\Notifications\ClubActivityPaymentRequestNotification;
 use App\Services\Club\ClubWalletTransactionService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Exception;
 
 class ClubWalletTransactionController extends Controller
 {
     public function __construct(
         protected ClubWalletTransactionService $transactionService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
@@ -51,6 +50,7 @@ class ClubWalletTransactionController extends Controller
             'total' => $transactions->total(),
             'last_page' => $transactions->lastPage(),
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách giao dịch thành công', 200, $meta);
     }
 
@@ -148,6 +148,7 @@ class ClubWalletTransactionController extends Controller
             }
         }
         $transaction->load(['wallet', 'creator', 'confirmer']);
+
         return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Tạo giao dịch thành công', 201);
     }
 
@@ -182,6 +183,7 @@ class ClubWalletTransactionController extends Controller
         try {
             $transaction = $this->transactionService->updateTransaction($transaction, $validated);
             $transaction->load(['wallet', 'creator', 'confirmer']);
+
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Cập nhật giao dịch thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -206,6 +208,7 @@ class ClubWalletTransactionController extends Controller
             $transaction = $this->transactionService->confirmTransaction($transaction, $userId);
             $transaction->load(['wallet', 'creator', 'confirmer']);
             $this->notifyParticipantOnPaymentConfirmed($club, $transaction);
+
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Giao dịch đã được xác nhận');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -229,6 +232,7 @@ class ClubWalletTransactionController extends Controller
         try {
             $transaction = $this->transactionService->rejectTransaction($transaction, $userId);
             $transaction->load(['wallet', 'creator', 'confirmer']);
+
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Giao dịch đã bị từ chối');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

@@ -135,7 +135,7 @@ class ScoreVerificationRepository
             $query->where('score_type', $filters['score_type']);
         }
         if (!empty($filters['keyword'])) {
-            $query->whereHas('user', fn($q) => $q->where('full_name', 'like', "%{$filters['keyword']}%"));
+            $query->whereHas('user', fn ($q) => $q->where('full_name', 'like', "%{$filters['keyword']}%"));
         }
         if (!empty($filters['from_date'])) {
             $query->whereDate('created_at', '>=', $filters['from_date']);

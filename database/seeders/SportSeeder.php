@@ -24,11 +24,11 @@ class SportSeeder extends Seeder
             'Cricket',
             'Rugby',
             'Golf',
-            'Swimming'
+            'Swimming',
         ];
         foreach ($sportsList as $sport) {
             Sport::firstOrCreate([
-                'slug' => Str::slug($sport)
+                'slug' => Str::slug($sport),
             ], [
                 'name' => $sport,
                 'icon' => fake()->imageUrl(64, 64, 'sports', true),

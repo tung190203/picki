@@ -18,6 +18,7 @@ class MiniTeam extends Model
     {
         return $this->belongsTo(MiniTournament::class, 'mini_tournament_id');
     }
+
     public function members()
     {
         return $this->hasMany(MiniTeamMember::class, 'mini_team_id');

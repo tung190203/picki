@@ -4,12 +4,13 @@ namespace App\Services\Club;
 
 use App\Enums\ClubActivityParticipantStatus;
 use App\Enums\ClubFundCollectionStatus;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubFundContributionStatus;
+use App\Exceptions\BusinessException;
 use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubFundCollection;
+use App\Models\Club\ClubFundContribution;
 use App\Models\Club\ClubWallet;
 use App\Models\User;
 use App\Notifications\ClubFundCollectionCancelledNotification;
@@ -20,14 +21,12 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Models\Club\ClubFundContribution;
 
 class ClubFundCollectionService
 {
     public function __construct(
         protected ImageOptimizationService $imageService
-    ) {
-    }
+    ) {}
 
     public function getCollections(Club $club, array $filters): LengthAwarePaginator
     {
@@ -62,6 +61,7 @@ class ClubFundCollectionService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -217,6 +217,7 @@ class ClubFundCollectionService
         }
 
         $collection->update($data);
+
         return $collection;
     }
 
@@ -332,11 +333,13 @@ class ClubFundCollectionService
             if (!$hasMembers) {
                 return true;
             }
+
             return $collection->assignedMembers()->where('user_id', $userId)->exists();
         }
         if ($collection->assignedMembers->isEmpty()) {
             return true;
         }
+
         return $collection->assignedMembers->contains('id', $userId);
     }
 
@@ -381,7 +384,7 @@ class ClubFundCollectionService
 
         $wallet->update([
             'qr_code_url' => null,
-            'qr_note'     => null,
+            'qr_note' => null,
         ]);
     }
 
@@ -484,9 +487,9 @@ class ClubFundCollectionService
         });
 
         return [
-            'need_payment' => $result->filter(fn($item) => $item['payment_status'] === 'unpaid')->values(),
-            'pending' => $result->filter(fn($item) => $item['payment_status'] === 'pending')->values(),
-            'confirmed' => $result->filter(fn($item) => $item['payment_status'] === 'confirmed')->values(),
+            'need_payment' => $result->filter(fn ($item) => $item['payment_status'] === 'unpaid')->values(),
+            'pending' => $result->filter(fn ($item) => $item['payment_status'] === 'pending')->values(),
+            'confirmed' => $result->filter(fn ($item) => $item['payment_status'] === 'confirmed')->values(),
         ];
     }
 
@@ -524,6 +527,7 @@ class ClubFundCollectionService
         }
 
         $clubMembers = $collection->club->activeMembers()->with('user')->get();
+
         return $clubMembers->map(function ($member) use ($amountPerMember) {
             return [
                 'user' => $member->user,
@@ -538,6 +542,7 @@ class ClubFundCollectionService
             return $confirmedByUser->has($item['user']->id);
         })->map(function ($item) use ($confirmedByUser) {
             $contribution = $confirmedByUser->get($item['user']->id);
+
             return [
                 'user' => $item['user'],
                 'amount_due' => (float) $item['amount_due'],
@@ -555,6 +560,7 @@ class ClubFundCollectionService
             return $pendingByUser->has($item['user']->id);
         })->map(function ($item) use ($pendingByUser) {
             $contribution = $pendingByUser->get($item['user']->id);
+
             return [
                 'user' => $item['user'],
                 'amount_due' => (float) $item['amount_due'],
@@ -603,5 +609,4 @@ class ClubFundCollectionService
 
         return $payments;
     }
-
 }

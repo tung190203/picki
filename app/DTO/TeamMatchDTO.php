@@ -28,7 +28,7 @@ class TeamMatchDTO
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'members' => array_map(fn($m) => $m instanceof TeamMatchMemberDTO ? $m->toArray() : $m, $this->members),
+            'members' => array_map(fn ($m) => $m instanceof TeamMatchMemberDTO ? $m->toArray() : $m, $this->members),
         ];
     }
 }

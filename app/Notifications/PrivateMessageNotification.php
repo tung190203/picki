@@ -11,6 +11,7 @@ use Illuminate\Notifications\Notification;
 class PrivateMessageNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     protected $message;
 
     public function __construct(Message $message)
@@ -38,7 +39,7 @@ class PrivateMessageNotification extends Notification implements ShouldQueue
     public function toBroadcast($notifiable)
     {
         return new BroadcastMessage([
-            'data' => $this->toDatabase($notifiable)
+            'data' => $this->toDatabase($notifiable),
         ]);
     }
 

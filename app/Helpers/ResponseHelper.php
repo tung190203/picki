@@ -12,6 +12,7 @@ class ResponseHelper
         if (config('app.debug')) {
             $options |= JSON_PRETTY_PRINT;
         }
+
         return $options;
     }
 
@@ -38,7 +39,7 @@ class ResponseHelper
         return response()->json([
             'success' => true,
             'data' => $data,
-            'meta' => $meta ?? new stdClass(),
+            'meta' => $meta ?? new stdClass,
             'error' => null,
         ], $code, [], self::jsonOptions());
     }

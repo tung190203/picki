@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Club;
 
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
@@ -13,6 +13,8 @@ use App\Models\UserSport;
 use App\Models\UserSportScore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 /**
@@ -48,6 +50,7 @@ class ClubQueryCountTest extends TestCase
         if (!array_key_exists('created_by', $overrides)) {
             $defaults['created_by'] = $this->makeUser()->id;
         }
+
         return Club::factory()->create(array_merge($defaults, $overrides));
     }
 
@@ -98,7 +101,7 @@ class ClubQueryCountTest extends TestCase
     }
 
     /**
-     * @return array{0: \Illuminate\Testing\TestResponse, 1: int}
+     * @return array{0: TestResponse, 1: int}
      */
     private function runWithCount(string $method, string $uri, array $headers = []): array
     {
@@ -109,9 +112,9 @@ class ClubQueryCountTest extends TestCase
         });
 
         $resp = match (strtoupper($method)) {
-            'GET'    => $this->actingAs($user)->getJson($uri, $headers),
-            'POST'   => $this->actingAs($user)->postJson($uri, [], $headers),
-            default  => throw new \InvalidArgumentException("Unsupported method: {$method}"),
+            'GET' => $this->actingAs($user)->getJson($uri, $headers),
+            'POST' => $this->actingAs($user)->postJson($uri, [], $headers),
+            default => throw new InvalidArgumentException("Unsupported method: {$method}"),
         };
 
         return [$resp, $count];
@@ -159,7 +162,9 @@ class ClubQueryCountTest extends TestCase
         }
 
         $count = 0;
-        DB::listen(function () use (&$count) { $count++; });
+        DB::listen(function () use (&$count) {
+            $count++;
+        });
 
         $resp = $this->actingAs($user)
             ->getJson('/api/clubs/suggest', [

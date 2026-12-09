@@ -32,6 +32,7 @@ class ChatCardResolverService
             };
         } catch (Throwable $e) {
             Log::warning("resolveCard failed for type {$type}, targetId {$targetId}: " . $e->getMessage());
+
             return [
                 'id' => (int) $targetId,
                 'is_deleted' => true,

@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 class SendScheduledSystemNotifications extends Command
 {
     protected $signature = 'system:send-notifications';
+
     protected $description = 'Send scheduled system push notifications';
 
     public function handle()

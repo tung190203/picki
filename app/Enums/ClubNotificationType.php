@@ -39,6 +39,7 @@ enum ClubNotificationType: int
                 return $case;
             }
         }
+
         return null;
     }
 }

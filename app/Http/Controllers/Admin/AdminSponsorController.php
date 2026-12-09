@@ -117,6 +117,7 @@ class AdminSponsorController extends Controller
     public function show(Sponsor $sponsor)
     {
         $sponsor->load('creator');
+
         return ResponseHelper::success(new SponsorResource($sponsor));
     }
 
@@ -141,12 +142,12 @@ class AdminSponsorController extends Controller
 
         if ($request->exists('name') || array_key_exists('name', $validated)) {
             $nameVal = $validated['name'] ?? null;
-            $data['name'] = !empty(trim((string)$nameVal)) ? trim((string)$nameVal) : null;
+            $data['name'] = !empty(trim((string) $nameVal)) ? trim((string) $nameVal) : null;
         }
 
         if ($request->exists('website_url') || array_key_exists('website_url', $validated)) {
             $urlVal = $validated['website_url'] ?? null;
-            $data['website_url'] = !empty(trim((string)$urlVal)) ? trim((string)$urlVal) : null;
+            $data['website_url'] = !empty(trim((string) $urlVal)) ? trim((string) $urlVal) : null;
         }
 
         if ($request->has('display_order')) {

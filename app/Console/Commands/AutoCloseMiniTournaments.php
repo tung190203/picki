@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\MiniTournament;
-use App\Models\MiniParticipant;
 use App\Models\User;
 use App\Services\Club\ClubGuestService;
 use App\Services\Club\UserAchievementRecorder;
@@ -16,6 +15,7 @@ class AutoCloseMiniTournaments extends Command
     protected $description = 'Tự động đóng mini-tournament khi end_time < now(), cập nhật stats cho participants';
 
     protected ClubGuestService $guestService;
+
     protected UserAchievementRecorder $achievementRecorder;
 
     public function handle(): int
@@ -30,12 +30,13 @@ class AutoCloseMiniTournaments extends Command
             ->where('end_time', '<', now())
             ->with(['participants' => function ($q) {
                 $q->whereNotNull('user_id')
-                  ->where('is_guest', false);
+                    ->where('is_guest', false);
             }])
             ->get();
 
         if ($miniTournaments->isEmpty()) {
             $this->info('Khong co mini-tournament nao can dong.');
+
             return 0;
         }
 
@@ -48,6 +49,7 @@ class AutoCloseMiniTournaments extends Command
         }
 
         $this->info("Da dong {$closedCount} mini-tournament.");
+
         return 0;
     }
 
@@ -66,6 +68,7 @@ class AutoCloseMiniTournaments extends Command
         if (empty($userIds)) {
             $miniTournament->status = MiniTournament::STATUS_CLOSED;
             $miniTournament->saveQuietly();
+
             return;
         }
 

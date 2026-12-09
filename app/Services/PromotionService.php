@@ -2,22 +2,24 @@
 
 namespace App\Services;
 
-use App\Jobs\SendPushJob;
 use App\Exceptions\BusinessException;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
-use App\Notifications\PromotionNotification;
 use App\Models\Club\ClubActivity;
 use App\Models\Follow;
 use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
 use App\Models\User;
+use App\Notifications\PromotionNotification;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class PromotionService
 {
     public const PROMOTABLE_CLUB_ACTIVITY = 'club_activity';
+
     public const PROMOTABLE_CLUB = 'club';
+
     public const PROMOTABLE_MINI_TOURNAMENT = 'mini_tournament';
 
     public const PROMOTABLE_TYPES = [
@@ -46,11 +48,11 @@ class PromotionService
             return $this->getRecipientsWithoutLocation($userId, $excludeIds, $friendIds, $limit);
         }
 
-        $haversine = "(6371 * acos(
+        $haversine = '(6371 * acos(
             cos(radians(?)) * cos(radians(users.latitude))
             * cos(radians(users.longitude) - radians(?))
             + sin(radians(?)) * sin(radians(users.latitude))
-        ))";
+        ))';
         $bindings = [$lat, $lng, $lat];
 
         $baseQuery = User::query()
@@ -98,7 +100,6 @@ class PromotionService
 
         return User::whereIn('id', $recipientIds)->get();
     }
-
 
     protected function getLocationFromPromotable(string $promotableType, int $promotableId): array
     {
@@ -292,6 +293,7 @@ class PromotionService
                     'club_id' => (string) $activity->club_id,
                     'club_activity_id' => (string) $activity->id,
                 ];
+
                 return [$title, $message, $data];
 
             case self::PROMOTABLE_CLUB:
@@ -302,6 +304,7 @@ class PromotionService
                     'type' => 'CLUB_PROMOTION',
                     'club_id' => (string) $club->id,
                 ];
+
                 return [$title, $message, $data];
 
             case self::PROMOTABLE_MINI_TOURNAMENT:
@@ -312,6 +315,7 @@ class PromotionService
                     'type' => 'MINI_TOURNAMENT_PROMOTION',
                     'mini_tournament_id' => (string) $miniTournament->id,
                 ];
+
                 return [$title, $message, $data];
 
             default:

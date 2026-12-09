@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table("mini_match_results", function (Blueprint $table) {
+        Schema::table('mini_match_results', function (Blueprint $table) {
             $table->dropForeign(['participant_id']);
             $table->dropColumn('participant_id');
         });

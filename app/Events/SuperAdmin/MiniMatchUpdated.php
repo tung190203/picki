@@ -14,7 +14,9 @@ class MiniMatchUpdated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public MiniMatch $miniMatch;
+
     public string $action = 'match_updated';
+
     public string $eventType = 'mini_match';
 
     public function __construct(MiniMatch $miniMatch)
@@ -76,7 +78,7 @@ class MiniMatchUpdated implements ShouldBroadcast
                         'id' => $this->miniMatch->teamWin->id,
                         'name' => $this->miniMatch->teamWin->name,
                     ] : null,
-                    'results' => $this->miniMatch->results->map(fn($r) => [
+                    'results' => $this->miniMatch->results->map(fn ($r) => [
                         'team_id' => $r->team_id,
                         'score' => $r->score,
                         'set_number' => $r->set_number,

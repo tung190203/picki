@@ -42,6 +42,7 @@ class SyncClubGuestsFromStartedEvents extends Command
         foreach ($miniTournaments as $mini) {
             if ($isDryRun) {
                 $this->line("[DRY] MiniTournament #{$mini->id} start={$mini->start_time}");
+
                 continue;
             }
 
@@ -62,6 +63,7 @@ class SyncClubGuestsFromStartedEvents extends Command
         foreach ($tournaments as $t) {
             if ($isDryRun) {
                 $this->line("[DRY] Tournament #{$t->id} start={$t->start_date}");
+
                 continue;
             }
 

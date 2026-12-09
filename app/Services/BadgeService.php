@@ -7,9 +7,9 @@ use App\Models\User;
 use App\Models\UserBadge;
 use App\Notifications\BadgeGrantedNotification;
 use App\Notifications\BadgeRevokedNotification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Collection;
 use Throwable;
 
 class BadgeService
@@ -29,6 +29,7 @@ class BadgeService
     {
         self::$activeTriggerContext = [];
     }
+
     /**
      * 4 loại huy hiệu được phép hiển thị bên ngoài BXH / primary_badge.
      * Thứ tự ưu tiên mặc định khi không ghim: PICKI > CHAMPION > ANCHOR > VERIFIED.
@@ -55,6 +56,7 @@ class BadgeService
                 if ($tA !== $tB) {
                     return $tA <=> $tB;
                 }
+
                 return ((int) ($a->badge_id ?? $a->id ?? 0)) <=> ((int) ($b->badge_id ?? $b->id ?? 0));
             })
             ->values();
@@ -110,10 +112,13 @@ class BadgeService
         $userBadges = UserBadge::with('badge')
             ->where('user_id', $userId)
             ->get()
-            ->sortByDesc(fn($ub) => $ub->badge->priority ?? 0);
+            ->sortByDesc(fn ($ub) => $ub->badge->priority ?? 0);
 
         $badges = $userBadges->map(function ($ub) {
-            if (!$ub->badge) return null;
+            if (!$ub->badge) {
+                return null;
+            }
+
             return [
                 'name' => $ub->badge->name,
                 'type' => $ub->badge->code,
@@ -191,9 +196,12 @@ class BadgeService
 
         $result = [];
         foreach ($userIds as $userId) {
-            $badges = $userBadges->get($userId, collect())->sortByDesc(fn($ub) => $ub->badge->priority ?? 0);
+            $badges = $userBadges->get($userId, collect())->sortByDesc(fn ($ub) => $ub->badge->priority ?? 0);
             $badgesArray = $badges->map(function ($ub) {
-                if (!$ub->badge) return null;
+                if (!$ub->badge) {
+                    return null;
+                }
+
                 return [
                     'name' => $ub->badge->name,
                     'type' => $ub->badge->code,
@@ -229,7 +237,7 @@ class BadgeService
     public function has_badge(int $userId, string $code): bool
     {
         return UserBadge::where('user_id', $userId)
-            ->whereHas('badge', fn($q) => $q->where('code', $code))
+            ->whereHas('badge', fn ($q) => $q->where('code', $code))
             ->exists();
     }
 

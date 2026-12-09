@@ -2,16 +2,17 @@
 
 namespace App\Http\Resources;
 
-use App\Traits\FormatsTeamMembers;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 use App\Models\Matches;
 use App\Models\TournamentType;
 use App\Services\TournamentScoringTypeInferrer;
+use App\Traits\FormatsTeamMembers;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 class MatchDetailResource extends JsonResource
 {
     use FormatsTeamMembers;
+
     public function toArray(Request $request): array
     {
         $homeTeam = $this->homeTeam;
@@ -33,7 +34,7 @@ class MatchDetailResource extends JsonResource
                 ========================= */
                 case TournamentType::FORMAT_ROUND_ROBIN:
                     $sets = $this->results->isEmpty()
-                        ? (object)[]
+                        ? (object) []
                         : $this->results
                             ->groupBy('set_number')
                             ->mapWithKeys(fn ($setGroup, $setNumber) => [
@@ -60,9 +61,9 @@ class MatchDetailResource extends JsonResource
                     ]);
                     break;
 
-                /* =========================
-                   ELIMINATION / MIXED
-                ========================= */
+                    /* =========================
+                       ELIMINATION / MIXED
+                    ========================= */
                 case TournamentType::FORMAT_ELIMINATION:
                 case TournamentType::FORMAT_MIXED:
                 default:
@@ -85,7 +86,7 @@ class MatchDetailResource extends JsonResource
                             ->map(function ($match) {
 
                                 $sets = $match->results->isEmpty()
-                                    ? (object)[]
+                                    ? (object) []
                                     : $match->results
                                         ->groupBy('set_number')
                                         ->mapWithKeys(fn ($setGroup, $setNumber) => [
@@ -180,20 +181,20 @@ class MatchDetailResource extends JsonResource
             'is_final' => $this->isFinal(),
             'winner_id' => $this->winner_id,
             'has_anchor' => collect()
-            ->merge(
-                $homeTeam
-                    ? $homeTeam->members
-                    : collect()
-            )
-            ->merge(
-                $awayTeam
-                    ? $awayTeam->members
-                    : collect()
-            )
-            ->contains(function ($user) {
-                return $user->is_anchor
-                    || ($user->total_matches_has_anchor ?? 0) >= 10;
-            }),
+                ->merge(
+                    $homeTeam
+                        ? $homeTeam->members
+                        : collect()
+                )
+                ->merge(
+                    $awayTeam
+                        ? $awayTeam->members
+                        : collect()
+                )
+                ->contains(function ($user) {
+                    return $user->is_anchor
+                        || ($user->total_matches_has_anchor ?? 0) >= 10;
+                }),
         ];
     }
 }

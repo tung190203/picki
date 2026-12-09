@@ -7,9 +7,12 @@ use App\Models\Club\ClubMember;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
+use App\Models\Sport;
+use App\Models\Tournament;
 use App\Models\User;
 use App\Models\UserAchievement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -32,8 +35,8 @@ class MiniTournamentAchievementTest extends TestCase
         parent::setUp();
 
         // sports là FK bắt buộc của mini_tournaments.
-        if (! \App\Models\Sport::find(1)) {
-            \Illuminate\Support\Facades\DB::table('sports')->insert([
+        if (!Sport::find(1)) {
+            DB::table('sports')->insert([
                 'id' => 1,
                 'name' => 'Pickleball',
                 'slug' => 'pickleball',
@@ -314,17 +317,17 @@ class MiniTournamentAchievementTest extends TestCase
             'joined_at' => now()->subYear()->toDateTimeString(),
         ]);
 
-        $tournament = \App\Models\Tournament::create([
+        $tournament = Tournament::create([
             'name' => 'Giải 0 trận',
             'sport_id' => 1,
             'start_date' => now()->subDay(),
             'duration' => 1440,
             'participant' => 'team',
             'club_id' => $this->club->id,
-            'status' => \App\Models\Tournament::OPEN,
+            'status' => Tournament::OPEN,
         ]);
 
-        $tournament->update(['status' => \App\Models\Tournament::CLOSED]);
+        $tournament->update(['status' => Tournament::CLOSED]);
 
         $this->assertFalse(
             $tournament->hasAllMatchesCompleted(),

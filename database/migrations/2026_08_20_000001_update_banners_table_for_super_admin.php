@@ -51,7 +51,7 @@ return new class extends Migration
             $columnsToDrop = [];
             foreach ([
                 'internal_name', 'link_type', 'link_value', 'start_date',
-                'end_date', 'audience_segment_ids', 'display_order', 'is_enabled', 'created_by'
+                'end_date', 'audience_segment_ids', 'display_order', 'is_enabled', 'created_by',
             ] as $col) {
                 if (Schema::hasColumn('banners', $col)) {
                     $columnsToDrop[] = $col;

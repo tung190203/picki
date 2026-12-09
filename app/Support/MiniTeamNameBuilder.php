@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\MiniParticipant;
 use App\Models\User;
-use Illuminate\Support\Collection;
 
 /**
  * Build display names for MiniTeam based on player members.

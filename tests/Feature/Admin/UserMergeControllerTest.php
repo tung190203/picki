@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\MiniMatch;
-use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
@@ -19,7 +18,9 @@ class UserMergeControllerTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $userA;
+
     protected User $userB;
 
     protected function setUp(): void

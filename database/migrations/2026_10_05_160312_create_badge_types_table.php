@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('name');
             $table->timestamps();
         });
-        
+
         // Insert default types
         DB::table('badge_types')->insert([
             ['code' => 'rank', 'name' => 'Rank (Hạng)'],

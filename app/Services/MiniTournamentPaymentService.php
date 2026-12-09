@@ -10,21 +10,21 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatusEnum;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
-use App\Models\MiniTournament;
-use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
+use App\Models\MiniTournament;
 use App\Notifications\MiniTournamentPaymentCreatedNotification;
 use App\Services\Club\ClubFundContributionService;
 use App\Services\Club\ClubWalletService;
-use Illuminate\Support\Facades\DB;
 use Exception;
+use Illuminate\Support\Facades\DB;
+
 class MiniTournamentPaymentService
 {
     public function __construct(
         protected ClubFundContributionService $fundContributionService,
         protected ClubWalletService $walletService,
-    ) {
-    }
+    ) {}
+
     /**
      * Tạo khoản thu tự động khi kèo bắt đầu (auto_split_fee = true)
      * - Tính final_fee_per_person dựa trên số người tại thời điểm start_time
@@ -54,6 +54,7 @@ class MiniTournamentPaymentService
 
             if ($participantCount === 0) {
                 DB::commit();
+
                 return false;
             }
 
@@ -165,6 +166,7 @@ class MiniTournamentPaymentService
             }
 
             DB::commit();
+
             return true;
         } catch (Exception $e) {
             DB::rollBack();

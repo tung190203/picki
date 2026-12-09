@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
 class AutoArchiveInactiveChatCommand extends Command
 {
     protected $signature = 'chat:auto-archive-inactive {--days=30 : Số ngày không có tin nhắn mới}';
+
     protected $description = 'Tự động chuyển các nhóm chat Kèo/Giải đã kết thúc và không hoạt động sang trạng thái Lưu trữ (Archive)';
 
     public function handle(): int
@@ -26,10 +27,10 @@ class AutoArchiveInactiveChatCommand extends Command
             ->where('is_archived', false)
             ->where(function ($q) use ($threshold) {
                 $q->where('last_message_at', '<', $threshold)
-                  ->orWhere(function ($sub) use ($threshold) {
-                      $sub->whereNull('last_message_at')
-                          ->where('created_at', '<', $threshold);
-                  });
+                    ->orWhere(function ($sub) use ($threshold) {
+                        $sub->whereNull('last_message_at')
+                            ->where('created_at', '<', $threshold);
+                    });
             })
             ->get();
 

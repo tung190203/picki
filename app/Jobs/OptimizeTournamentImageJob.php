@@ -10,7 +10,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class OptimizeTournamentImageJob implements ShouldQueue
@@ -18,14 +17,21 @@ class OptimizeTournamentImageJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tournamentId;
+
     public ?string $posterStoragePath;
+
     public ?string $qrCodeStoragePath;
+
     public bool $deleteOldPoster;
+
     public ?string $oldPosterPath;
+
     public bool $deleteOldQrCode;
+
     public ?string $oldQrCodePath;
 
     public int $tries = 3;
+
     public int $timeout = 120;
 
     public function __construct(
@@ -52,6 +58,7 @@ class OptimizeTournamentImageJob implements ShouldQueue
 
         if (!$tournament) {
             Log::warning("OptimizeTournamentImageJob: Tournament #{$this->tournamentId} not found.");
+
             return;
         }
 

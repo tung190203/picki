@@ -2,15 +2,15 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
         // --- search_logs table ---
-        if (! Schema::hasTable('search_logs')) {
+        if (!Schema::hasTable('search_logs')) {
             Schema::create('search_logs', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
@@ -26,50 +26,50 @@ return new class extends Migration
         }
 
         // --- tournaments: composite index for timeline queries ---
-        if (! $this->indexExists('tournaments', 'idx_tournaments_timeline')) {
+        if (!$this->indexExists('tournaments', 'idx_tournaments_timeline')) {
             Schema::table('tournaments', function (Blueprint $table) {
                 $table->index(['start_date', 'status'], 'idx_tournaments_timeline');
             });
         }
-        if (! $this->indexExists('tournaments', 'idx_tournaments_sport_date')) {
+        if (!$this->indexExists('tournaments', 'idx_tournaments_sport_date')) {
             Schema::table('tournaments', function (Blueprint $table) {
                 $table->index(['sport_id', 'start_date'], 'idx_tournaments_sport_date');
             });
         }
 
         // --- mini_tournaments: composite index for timeline queries ---
-        if (! $this->indexExists('mini_tournaments', 'idx_mini_tournaments_timeline')) {
+        if (!$this->indexExists('mini_tournaments', 'idx_mini_tournaments_timeline')) {
             Schema::table('mini_tournaments', function (Blueprint $table) {
                 $table->index(['start_time', 'status'], 'idx_mini_tournaments_timeline');
             });
         }
-        if (! $this->indexExists('mini_tournaments', 'idx_mini_tournaments_sport_date')) {
+        if (!$this->indexExists('mini_tournaments', 'idx_mini_tournaments_sport_date')) {
             Schema::table('mini_tournaments', function (Blueprint $table) {
                 $table->index(['sport_id', 'start_time'], 'idx_mini_tournaments_sport_date');
             });
         }
 
         // --- users: last active + visibility index ---
-        if (! $this->indexExists('users', 'idx_users_active_visibility')) {
+        if (!$this->indexExists('users', 'idx_users_active_visibility')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->index(['last_active_at', 'visibility'], 'idx_users_active_visibility');
             });
         }
-        if (! $this->indexExists('users', 'idx_users_visibility') && ! $this->indexExists('users', 'users_visibility_index')) {
+        if (!$this->indexExists('users', 'idx_users_visibility') && !$this->indexExists('users', 'users_visibility_index')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->index('visibility', 'idx_users_visibility');
             });
         }
 
         // --- clubs: geo composite ---
-        if (! $this->indexExists('clubs', 'idx_clubs_geo')) {
+        if (!$this->indexExists('clubs', 'idx_clubs_geo')) {
             Schema::table('clubs', function (Blueprint $table) {
                 $table->index(['latitude', 'longitude'], 'idx_clubs_geo');
             });
         }
 
         // --- competition_locations: geo composite ---
-        if (! $this->indexExists('competition_locations', 'idx_comp_locations_geo')) {
+        if (!$this->indexExists('competition_locations', 'idx_comp_locations_geo')) {
             Schema::table('competition_locations', function (Blueprint $table) {
                 $table->index(['latitude', 'longitude'], 'idx_comp_locations_geo');
             });
@@ -124,7 +124,7 @@ return new class extends Migration
     {
         try {
             return count(DB::select("SHOW INDEX FROM `{$table}` WHERE Key_name = ?", [$indexName])) > 0;
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return false;
         }
     }

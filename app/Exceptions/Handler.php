@@ -2,17 +2,17 @@
 
 namespace App\Exceptions;
 
-use App\Models\MiniTournament;
-use App\Models\Tournament;
-use App\Models\Team;
-use App\Models\User;
+use App\Models\Club\Club;
+use App\Models\Club\ClubActivity;
+use App\Models\Club\ClubMember;
 use App\Models\Matches;
 use App\Models\MiniMatch;
-use App\Models\Participant;
 use App\Models\MiniParticipant;
-use App\Models\Club\Club;
-use App\Models\Club\ClubMember;
-use App\Models\Club\ClubActivity;
+use App\Models\MiniTournament;
+use App\Models\Participant;
+use App\Models\Team;
+use App\Models\Tournament;
+use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -79,8 +79,10 @@ class Handler extends ExceptionHandler
                     // If message is still a translation key, translate it with attribute
                     if (str_starts_with($message, 'validation.')) {
                         $attribute = trans('validation.attributes.' . $key, [], 'vi', false) ?: $key;
+
                         return trans($message, ['attribute' => $attribute], 'vi');
                     }
+
                     return $message;
                 }, $messages);
             }
@@ -134,6 +136,7 @@ class Handler extends ExceptionHandler
         // Handle AuthorizationException / AccessDeniedHttpException for API routes
         if (($e instanceof AuthorizationException || $e instanceof AccessDeniedHttpException) && $request->is('api/*')) {
             $message = $e->getMessage() ?: 'Bạn không có quyền thực hiện hành động này.';
+
             return response()->json([
                 'success' => false,
                 'message' => $message,
@@ -143,6 +146,7 @@ class Handler extends ExceptionHandler
         // Handle generic HTTP exceptions for API routes
         if ($e instanceof HttpException && $request->is('api/*')) {
             $message = $this->getHttpExceptionMessage($e->getStatusCode());
+
             return response()->json([
                 'success' => false,
                 'message' => $message,
@@ -184,6 +188,7 @@ class Handler extends ExceptionHandler
         if (preg_match('/\[([\d,]+)\]$/', $message, $matches)) {
             return $matches[1];
         }
+
         return null;
     }
 

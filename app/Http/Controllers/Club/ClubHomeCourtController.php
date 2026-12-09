@@ -26,6 +26,7 @@ class ClubHomeCourtController extends Controller
     {
         $club = Club::with('homeCourts')->findOrFail($clubId);
         $enriched = $this->homeCourtEnricher->enrichCollection($club->homeCourts, $club, $request);
+
         return ResponseHelper::success($enriched, 'Lấy danh sách sân nhà thành công');
     }
 
@@ -52,6 +53,7 @@ class ClubHomeCourtController extends Controller
         $club = $this->clubService->setHomeCourts($club, $data['locations']);
 
         $enriched = $this->homeCourtEnricher->enrichCollection($club->homeCourts, $club, $request);
+
         return ResponseHelper::success($enriched, 'Cập nhật sân nhà thành công');
     }
 

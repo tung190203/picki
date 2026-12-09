@@ -10,6 +10,7 @@ class Verify extends Model
     use HasFactory;
 
     protected $table = 'verifies';
+
     protected $fillable = [
         'user_id',
         'vndupr_score',
@@ -20,7 +21,9 @@ class Verify extends Model
     ];
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_APPROVED = 'approved';
+
     const STATUS_REJECTED = 'rejected';
 
     const STATUSES = [
@@ -40,22 +43,27 @@ class Verify extends Model
     {
         return $this->belongsTo(User::class);
     }
+
     public function verifier()
     {
         return $this->belongsTo(User::class, 'verifier_id');
     }
+
     public function approver()
     {
         return $this->belongsTo(User::class, 'approver_id');
     }
+
     public function scopePending($query)
     {
         return $query->where('status', self::STATUS_PENDING);
     }
+
     public function scopeApproved($query)
     {
         return $query->where('status', self::STATUS_APPROVED);
     }
+
     public function scopeRejected($query)
     {
         return $query->where('status', self::STATUS_REJECTED);

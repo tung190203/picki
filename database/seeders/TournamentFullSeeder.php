@@ -2,14 +2,14 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\Tournament;
-use App\Models\Team;
+use App\Models\MatchResult;
 use App\Models\Participant;
 use App\Models\Referee;
+use App\Models\Team;
+use App\Models\Tournament;
 use App\Models\User;
-use App\Models\MatchResult;
 use Carbon\Carbon;
+use Illuminate\Database\Seeder;
 
 class TournamentFullSeeder extends Seeder
 {
@@ -37,7 +37,7 @@ class TournamentFullSeeder extends Seeder
         foreach ($types as $typeData) {
             $type = $tournament->tournamentTypes()->create($typeData);
 
-            $groupNames = ['A','B','C','D'];
+            $groupNames = ['A', 'B', 'C', 'D'];
             foreach ($groupNames as $gName) {
                 $group = $type->groups()->create(['name' => $gName]);
 
@@ -97,7 +97,7 @@ class TournamentFullSeeder extends Seeder
                         'participant2_id' => $p2->id,
                         'referee_id' => $referees->random()->id,
                         'status' => 'pending',
-                        'scheduled_at' => Carbon::now()->addDays(rand(1,10)),
+                        'scheduled_at' => Carbon::now()->addDays(rand(1, 10)),
                         'round' => 'Round ' . ($i + 1),
                     ]);
 
@@ -105,7 +105,7 @@ class TournamentFullSeeder extends Seeder
                     MatchResult::create([
                         'match_id' => $match->id,
                         'participant_id' => $p1->id,
-                        'won_match' => rand(0,1) ? true : false,
+                        'won_match' => rand(0, 1) ? true : false,
                         'confirmed' => true,
                         'created_at' => now(),
                         'updated_at' => now(),
@@ -114,7 +114,7 @@ class TournamentFullSeeder extends Seeder
                     MatchResult::create([
                         'match_id' => $match->id,
                         'participant_id' => $p2->id,
-                        'won_match' => rand(0,1) ? true : false,
+                        'won_match' => rand(0, 1) ? true : false,
                         'confirmed' => true,
                         'created_at' => now(),
                         'updated_at' => now(),

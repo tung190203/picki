@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\MetaPreviewController;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------

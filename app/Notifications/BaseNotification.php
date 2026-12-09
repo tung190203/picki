@@ -7,10 +7,10 @@ use Illuminate\Notifications\Notification;
 abstract class BaseNotification extends Notification
 {
     protected string $fcmTitle = 'Thông báo mới';
+
     protected string $fcmBody = 'Bạn có một thông báo từ Picki';
 
     /**
-     * @param object $notifiable
      * @return array<int, string>
      */
     public function via(object $notifiable): array
@@ -19,13 +19,11 @@ abstract class BaseNotification extends Notification
     }
 
     /**
-     * @param object $notifiable
      * @return array<string, mixed>
      */
     abstract public function toDatabase(object $notifiable): array;
 
     /**
-     * @param object $notifiable
      * @return array<string, mixed>
      */
     public function toFcm(object $notifiable): array

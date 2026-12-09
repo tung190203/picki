@@ -9,7 +9,9 @@ use Illuminate\Notifications\Notifiable;
 class Follow extends Model
 {
     use HasFactory, Notifiable;
+
     protected $table = 'follows';
+
     protected $fillable = [
         'user_id',
         'followable_id',

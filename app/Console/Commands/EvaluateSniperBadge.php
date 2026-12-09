@@ -2,17 +2,17 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\User;
 use App\Models\Badge;
+use App\Models\User;
 use App\Services\BadgeService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class EvaluateSniperBadge extends Command
 {
     protected $signature = 'badges:evaluate-sniper {--month= : Tháng cần xét (YYYY-MM), mặc định là tháng trước} {--min-matches=10} {--win-rate=90}';
-    
+
     protected $description = 'Đánh giá và phát huy hiệu Sniper (90% thắng trong tháng) cho người chơi';
 
     public function handle(BadgeService $badgeService): int
@@ -24,18 +24,19 @@ class EvaluateSniperBadge extends Command
             // Mặc định là tháng trước
             $startDate = Carbon::now()->subMonth()->startOfMonth();
         }
-        
+
         $endDate = $startDate->copy()->endOfMonth();
         $minMatches = (int) $this->option('min-matches');
         $winRateThreshold = (float) $this->option('win-rate');
 
-        $this->info("Đang tính toán huy hiệu Sniper cho tháng: " . $startDate->format('m/Y'));
+        $this->info('Đang tính toán huy hiệu Sniper cho tháng: ' . $startDate->format('m/Y'));
         $this->info("Điều kiện: Tối thiểu {$minMatches} trận, Win rate >= {$winRateThreshold}%");
 
         // Đảm bảo huy hiệu tồn tại
         $badge = Badge::where('code', 'SNIPER')->first();
         if (!$badge) {
-            $this->error("Không tìm thấy huy hiệu có mã SNIPER trong hệ thống!");
+            $this->error('Không tìm thấy huy hiệu có mã SNIPER trong hệ thống!');
+
             return 1;
         }
 
@@ -45,18 +46,18 @@ class EvaluateSniperBadge extends Command
         $endStr = $endDate->toDateTimeString();
 
         $tUsers = DB::table('team_members')
-            ->join('matches', function($join) {
+            ->join('matches', function ($join) {
                 $join->on('team_members.team_id', '=', 'matches.home_team_id')
-                     ->orOn('team_members.team_id', '=', 'matches.away_team_id');
+                    ->orOn('team_members.team_id', '=', 'matches.away_team_id');
             })
             ->where('matches.status', 'completed')
             ->whereBetween('matches.updated_at', [$startStr, $endStr])
             ->pluck('team_members.user_id')->toArray();
 
         $mUsers = DB::table('mini_team_members')
-            ->join('mini_matches', function($join) {
+            ->join('mini_matches', function ($join) {
                 $join->on('mini_team_members.mini_team_id', '=', 'mini_matches.team1_id')
-                     ->orOn('mini_team_members.mini_team_id', '=', 'mini_matches.team2_id');
+                    ->orOn('mini_team_members.mini_team_id', '=', 'mini_matches.team2_id');
             })
             ->where('mini_matches.status', 'completed')
             ->whereBetween('mini_matches.updated_at', [$startStr, $endStr])
@@ -72,11 +73,12 @@ class EvaluateSniperBadge extends Command
         $activeUserIds = array_filter($activeUserIds);
 
         if (empty($activeUserIds)) {
-            $this->info("Không có người chơi nào thi đấu trong tháng này.");
+            $this->info('Không có người chơi nào thi đấu trong tháng này.');
+
             return 0;
         }
 
-        $this->info("Tìm thấy " . count($activeUserIds) . " người chơi có thi đấu. Đang tính tỷ lệ thắng...");
+        $this->info('Tìm thấy ' . count($activeUserIds) . ' người chơi có thi đấu. Đang tính tỷ lệ thắng...');
 
         $userIdsCsv = implode(',', $activeUserIds);
 
@@ -120,7 +122,7 @@ class EvaluateSniperBadge extends Command
 
             if ($total >= $minMatches) {
                 $winRate = ($won / $total) * 100;
-                
+
                 if ($winRate >= $winRateThreshold) {
                     $res = $badgeService->awardBadge((int) $row->user_id, 'SNIPER');
                     if ($res) {
@@ -132,6 +134,7 @@ class EvaluateSniperBadge extends Command
         }
 
         $this->info("Đã phát huy hiệu SNIPER cho {$awardedCount} người chơi.");
+
         return 0;
     }
 }

@@ -9,8 +9,7 @@ class BadgeGrantedNotification extends ClubNotificationBase
     public function __construct(
         public string $code,
         public ?int $grantedBy = null
-    ) {
-    }
+    ) {}
 
     public function toDatabase(object $notifiable): array
     {

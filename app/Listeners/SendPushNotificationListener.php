@@ -11,7 +11,7 @@ class SendPushNotificationListener
 {
     public function handle(NotificationSent $event): void
     {
-        if (! $event->notifiable instanceof User) {
+        if (!$event->notifiable instanceof User) {
             return;
         }
 
@@ -24,7 +24,7 @@ class SendPushNotificationListener
         // Skip push notifications in non-production environments (local/dev/staging) unless explicitly enabled for testing.
         // Database notifications are still saved by Laravel before this listener fires.
         $allowNonProd = filter_var(env('ENABLE_PUSH_NON_PROD', false), FILTER_VALIDATE_BOOLEAN);
-        if (! $allowNonProd && in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true)) {
+        if (!$allowNonProd && in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true)) {
             return;
         }
 
@@ -67,7 +67,7 @@ class SendPushNotificationListener
         if (method_exists($notification, 'toDatabase')) {
             try {
                 $db = $notification->toDatabase($event->notifiable);
-                if (! is_array($db)) {
+                if (!is_array($db)) {
                     return null;
                 }
 

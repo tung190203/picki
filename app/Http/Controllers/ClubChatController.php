@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Events\ClubChatMessageRead;
 use App\Events\ClubChatMessageSent;
 use App\Helpers\ResponseHelper;
@@ -18,7 +18,6 @@ use App\Models\Tournament;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 
 class ClubChatController extends Controller
@@ -273,7 +272,9 @@ class ClubChatController extends Controller
 
     private function isClubMember(int $clubId, ?int $userId): bool
     {
-        if (!$userId) return false;
+        if (!$userId) {
+            return false;
+        }
 
         return DB::table('club_members')
             ->where('club_id', $clubId)

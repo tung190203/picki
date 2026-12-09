@@ -6,15 +6,11 @@ use App\Http\Resources\ClubResource;
 use App\Http\Resources\MiniTournamentResource;
 use App\Http\Resources\TournamentResource;
 use App\Http\Resources\UserResource;
-use App\Models\Matches;
-use App\Models\MiniMatch;
-use App\Models\MiniTournament;
-use App\Models\MiniParticipant;
 use App\Models\Club\Club;
 use App\Models\Club\ClubReport;
+use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\User;
-use App\Models\CompetitionLocation;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 class DashboardService
 {
     private const PLAYERS_COUNT_SQL = '(SELECT COUNT(*) FROM mini_participants WHERE mini_participants.mini_tournament_id = mini_tournaments.id) as players_count';
+
     private const HAS_DISPUTE_SQL = "(SELECT COUNT(*) FROM disputes WHERE disputes.match_id IN (SELECT id FROM mini_matches WHERE mini_matches.mini_tournament_id = mini_tournaments.id) AND disputes.status = 'open') as has_dispute";
 
     public function getStats(): array
@@ -281,8 +278,8 @@ class DashboardService
         if ($keyword) {
             $query->where(function ($q) use ($keyword) {
                 $q->where('full_name', 'like', "%{$keyword}%")
-                  ->orWhere('email', 'like', "%{$keyword}%")
-                  ->orWhere('phone', 'like', "%{$keyword}%");
+                    ->orWhere('email', 'like', "%{$keyword}%")
+                    ->orWhere('phone', 'like', "%{$keyword}%");
             });
         }
 
@@ -433,8 +430,8 @@ class DashboardService
         if ($keyword) {
             $query->where(function ($q) use ($keyword) {
                 $q->where('full_name', 'like', "%{$keyword}%")
-                  ->orWhere('email', 'like', "%{$keyword}%")
-                  ->orWhere('phone', 'like', "%{$keyword}%");
+                    ->orWhere('email', 'like', "%{$keyword}%")
+                    ->orWhere('phone', 'like', "%{$keyword}%");
             });
         }
 

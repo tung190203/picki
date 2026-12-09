@@ -12,7 +12,7 @@ enum ClubMemberRole: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Member => 'Thành viên',
             self::Admin => 'Quản trị viên',
             self::Manager => 'Quản lý',

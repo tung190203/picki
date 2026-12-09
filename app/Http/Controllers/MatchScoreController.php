@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 class MatchScoreController extends Controller
 {
     private const ERR_NOT_FOUND = 'Match not found';
+
     private const ERR_FORBIDDEN = 'Không có quyền';
 
     public function __construct(
@@ -101,6 +102,7 @@ class MatchScoreController extends Controller
     {
         try {
             $data = $this->matchScoreService->getCurrentState($matchId);
+
             return ResponseHelper::single($data, 'Current score retrieved successfully');
         } catch (ModelNotFoundException $e) {
             return ResponseHelper::error(self::ERR_NOT_FOUND, 404);

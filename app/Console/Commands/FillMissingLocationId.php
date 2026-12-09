@@ -8,12 +8,13 @@ use Illuminate\Support\Facades\DB;
 class FillMissingLocationId extends Command
 {
     protected $signature = 'competition-locations:fill-missing-location-id {--dry-run : Show what would be changed without making changes}';
+
     protected $description = 'Fill missing location_id for competition_locations based on address matching with locations table';
 
     public function handle(): int
     {
         $dryRun = $this->option('dry-run');
-        
+
         $this->info($dryRun ? '🔍 DRY RUN - No changes will be made' : '⚠️  LIVE RUN - Changes will be applied');
         $this->newLine();
 
@@ -25,9 +26,10 @@ class FillMissingLocationId extends Command
             ->get(['id', 'name', 'address']);
 
         $this->info("Found {$missingLocation->count()} competition_locations without location_id.");
-        
+
         if ($missingLocation->isEmpty()) {
             $this->info('✅ All competition_locations have location_id set.');
+
             return Command::SUCCESS;
         }
 
@@ -38,12 +40,12 @@ class FillMissingLocationId extends Command
             // Map both full name and slug for matching
             $locationMap[mb_strtolower($loc->name)] = $loc->id;
             $locationMap[$loc->slug] = $loc->id;
-            
+
             // Also add variations
             $locationMap[trim($loc->name)] = $loc->id;
             // Remove "Tỉnh" prefix
             $locationMap[preg_replace('/^Tỉnh\s+/', '', $loc->name)] = $loc->id;
-            // Remove "Thành phố" prefix  
+            // Remove "Thành phố" prefix
             $locationMap[preg_replace('/^Thành phố\s+/', '', $loc->name)] = $loc->id;
         }
 
@@ -62,13 +64,13 @@ class FillMissingLocationId extends Command
             foreach ($locationMap as $locationName => $locationId) {
                 if (stripos($address, $locationName) !== false) {
                     $this->line("  Court ID {$court->id} ({$court->name}): '{$address}' → Location ID {$locationId}");
-                    
+
                     if (!$dryRun) {
                         DB::table('competition_locations')
                             ->where('id', $court->id)
                             ->update(['location_id' => $locationId]);
                     }
-                    
+
                     $updated++;
                     $matched = true;
                     break;
@@ -90,7 +92,7 @@ class FillMissingLocationId extends Command
 
         if (count($notMatched) > 0) {
             $this->newLine();
-            $this->warn("⚠️  " . count($notMatched) . " competition_locations could not be matched:");
+            $this->warn('⚠️  ' . count($notMatched) . ' competition_locations could not be matched:');
             foreach ($notMatched as $court) {
                 $this->line("  - ID {$court->id}: {$court->name} ({$court->address})");
             }

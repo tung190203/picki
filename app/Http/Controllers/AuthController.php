@@ -2,37 +2,36 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\ResponseHelper;
 use App\Events\SuperAdmin\UserRegistered;
+use App\Helpers\ResponseHelper;
 use App\Http\Resources\UserResource;
 use App\Jobs\SendPushJob;
 use App\Mail\ResetPasswordMail;
 use App\Models\DeviceToken;
 use App\Models\User;
+use App\Models\UserBiometric;
 use App\Models\UserSport;
 use App\Models\UserSportScore;
 use App\Notifications\VerifyEmailNotification;
-use App\Models\SystemSetting;
+use App\Services\BadgeService;
 use App\Services\Club\ClubService;
+use Exception;
+use Firebase\JWT\JWK;
+use Firebase\JWT\JWT;
+use Google_Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Str;
-use Tymon\JWTAuth\Facades\JWTAuth;
-use Tymon\JWTAuth\Exceptions\JWTException;
-use Google_Client;
-use Illuminate\Support\Facades\Http;
-use Firebase\JWT\JWT;
-use Firebase\JWT\JWK;
-use App\Models\UserBiometric;
-use App\Services\BadgeService;
-use Exception;
-use Illuminate\Support\Facades\Log;
+use Laravel\Socialite\Facades\Socialite;
 use Throwable;
+use Tymon\JWTAuth\Exceptions\JWTException;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
@@ -44,7 +43,7 @@ class AuthController extends Controller
             'login' => 'required|string',
             'password' => 'nullable|string',
             'token' => 'sometimes|string',
-            'platform' => 'sometimes|in:ios,android'
+            'platform' => 'sometimes|in:ios,android',
         ]);
 
         [$loginField, $identifier] = $this->normalizeLogin($request->login);
@@ -52,7 +51,7 @@ class AuthController extends Controller
         $exits = User::where($loginField, $identifier)->first();
         if (!$exits) {
             return ResponseHelper::error('Người dùng không tồn tại', 404, [
-                'status_code' => 'USER_NOT_FOUND'
+                'status_code' => 'USER_NOT_FOUND',
             ]);
         }
         if ($exits->is_banned) {
@@ -69,27 +68,29 @@ class AuthController extends Controller
         }
         if (!$exits->email_verified_at) {
             $this->sendOtpNotification($exits, $loginField, $identifier);
+
             return ResponseHelper::error('Vui lòng xác minh email trước khi đăng nhập', 403, [
-                'status_code' => 'OTP_PENDING'
+                'status_code' => 'OTP_PENDING',
             ]);
         }
 
         if (!$exits->password) {
             $this->sendOtpNotification($exits, $loginField, $identifier);
+
             return ResponseHelper::error('Bạn chưa hoàn tất đăng ký mật khẩu', 403, [
-                'status_code' => 'PASSWORD_PENDING'
+                'status_code' => 'PASSWORD_PENDING',
             ]);
         }
 
         try {
             if (!$token = JWTAuth::attempt($credentials)) {
                 return ResponseHelper::error('Sai thông tin đăng nhập', 401, [
-                    'status_code' => 'INVALID_CREDENTIALS'
+                    'status_code' => 'INVALID_CREDENTIALS',
                 ]);
             }
         } catch (JWTException $e) {
             return ResponseHelper::error('Không thể tạo token', 500, [
-                'status_code' => 'TOKEN_ERROR'
+                'status_code' => 'TOKEN_ERROR',
             ]);
         }
 
@@ -101,7 +102,7 @@ class AuthController extends Controller
         $user->last_active_at = now();
         $user->save();
 
-        if($request->token && $request->platform) {
+        if ($request->token && $request->platform) {
             $this->handleDeviceLogin($user, $request->token, $request->platform);
         }
 
@@ -118,16 +119,19 @@ class AuthController extends Controller
         if ($existingUser) {
             if (!$existingUser->email_verified_at) {
                 $this->sendOtpNotification($existingUser, $loginField, $identifier);
+
                 return ResponseHelper::error('Vui lòng xác minh email trước khi đăng nhập', 403, [
-                    'status_code' => 'OTP_PENDING'
+                    'status_code' => 'OTP_PENDING',
                 ]);
             }
             if (!$existingUser->password) {
                 $this->sendOtpNotification($existingUser, $loginField, $identifier);
+
                 return ResponseHelper::error('Bạn chưa hoàn tất đăng ký mật khẩu', 403, [
-                    'status_code' => 'PASSWORD_PENDING'
+                    'status_code' => 'PASSWORD_PENDING',
                 ]);
             }
+
             return ResponseHelper::error('Email hoặc số điện thoại đã được sử dụng.', 400, ['status_code' => 'REGISTERED']);
         }
 
@@ -167,13 +171,16 @@ class AuthController extends Controller
         }
 
         $user = User::where($type, $identifier)->first();
-        if (!$user) return ResponseHelper::error('Người dùng không tồn tại.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        if (!$user) {
+            return ResponseHelper::error('Người dùng không tồn tại.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
 
         $user->email_verified_at = now();
         $user->save();
         DB::table('verification_codes')->where('type', $type)->where('identifier', $identifier)->delete();
 
         $status = $user->password ? 'VERIFIED' : 'PASSWORD_PENDING';
+
         return ResponseHelper::success(['status_code' => $status], 'Xác minh thành công');
     }
 
@@ -183,9 +190,12 @@ class AuthController extends Controller
         [$type, $identifier] = $this->normalizeLogin($request->login);
         $user = User::where($type, $identifier)->first();
 
-        if (!$user) return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        if (!$user) {
+            return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
 
         $this->sendOtpNotification($user, $type, $identifier);
+
         return ResponseHelper::success(['status_code' => 'OTP_PENDING'], 'Mã OTP mới đã được gửi.');
     }
 
@@ -201,8 +211,12 @@ class AuthController extends Controller
         [$type, $identifier] = $this->normalizeLogin($request->login);
         $user = User::where($type, $identifier)->first();
 
-        if (!$user) return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
-        if ($user->password) return ResponseHelper::error('Người dùng đã có mật khẩu.', 400, ['status_code' => 'PASSWORD_EXISTS']);
+        if (!$user) {
+            return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
+        if ($user->password) {
+            return ResponseHelper::error('Người dùng đã có mật khẩu.', 400, ['status_code' => 'PASSWORD_EXISTS']);
+        }
 
         $user->password = $request->password;
         if (!empty($validated['full_name'])) {
@@ -243,14 +257,18 @@ class AuthController extends Controller
         $email = mb_strtolower(trim($request->email));
         $user = User::where('email', $email)->first();
 
-        if (!$user) return ResponseHelper::error('Email không tồn tại', 404, ['status_code' => 'USER_NOT_FOUND']);
+        if (!$user) {
+            return ResponseHelper::error('Email không tồn tại', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
 
         try {
             Mail::to($user->email)->send(new ResetPasswordMail($email));
         } catch (Throwable $e) {
             Log::error("forgotPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
+
             return ResponseHelper::error('Không thể gửi email đặt lại mật khẩu.', 500, ['status_code' => 'EMAIL_SEND_FAILED']);
         }
+
         return ResponseHelper::success(['status_code' => 'OTP_PENDING'], 'Đã gửi email đặt lại mật khẩu.');
     }
 
@@ -260,11 +278,18 @@ class AuthController extends Controller
         $email = mb_strtolower(trim($request->email));
         $record = DB::table('verification_codes')->where('type', 'email')->where('identifier', $email)->first();
 
-        if (!$record) return ResponseHelper::error('Không tìm thấy mã xác minh.', 404, ['status_code' => 'OTP_NOT_FOUND']);
-        if ($record->otp !== $request->otp) return ResponseHelper::error('Mã OTP không đúng.', 400, ['status_code' => 'OTP_INVALID']);
-        if (now()->greaterThan($record->expires_at)) return ResponseHelper::error('Mã OTP đã hết hạn.', 400, ['status_code' => 'OTP_EXPIRED']);
+        if (!$record) {
+            return ResponseHelper::error('Không tìm thấy mã xác minh.', 404, ['status_code' => 'OTP_NOT_FOUND']);
+        }
+        if ($record->otp !== $request->otp) {
+            return ResponseHelper::error('Mã OTP không đúng.', 400, ['status_code' => 'OTP_INVALID']);
+        }
+        if (now()->greaterThan($record->expires_at)) {
+            return ResponseHelper::error('Mã OTP đã hết hạn.', 400, ['status_code' => 'OTP_EXPIRED']);
+        }
 
         DB::table('verification_codes')->where('type', 'email')->where('identifier', $email)->delete();
+
         return ResponseHelper::success(['status_code' => 'VERIFIED'], 'Xác minh OTP thành công. Bạn có thể đặt lại mật khẩu.');
     }
 
@@ -273,14 +298,18 @@ class AuthController extends Controller
         $request->validate(['email' => 'required|email|exists:users,email']);
         $email = mb_strtolower(trim($request->email));
         $user = User::where('email', $email)->first();
-        if (!$user) return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        if (!$user) {
+            return ResponseHelper::error('Không tìm thấy người dùng.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
 
         try {
             Mail::to($user->email)->send(new ResetPasswordMail($email));
         } catch (Throwable $e) {
             Log::error("resendOtpPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
+
             return ResponseHelper::error('Không thể gửi email đặt lại mật khẩu.', 500, ['status_code' => 'EMAIL_SEND_FAILED']);
         }
+
         return ResponseHelper::success(['status_code' => 'OTP_PENDING'], 'Mã OTP mới đã được gửi đến email của bạn.');
     }
 
@@ -306,7 +335,9 @@ class AuthController extends Controller
     {
         $request->validate(['email' => 'required|email', 'password' => 'required|min:6|confirmed']);
         $user = User::where('email', $request->email)->first();
-        if (!$user) return ResponseHelper::error('Người dùng không tồn tại.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        if (!$user) {
+            return ResponseHelper::error('Người dùng không tồn tại.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
 
         $user->password = $request->password;
         $user->save();
@@ -317,14 +348,20 @@ class AuthController extends Controller
     public function refresh(Request $request)
     {
         $refreshToken = $request->bearerToken();
-        if (!$refreshToken) return ResponseHelper::error('Token không được cung cấp', 401, ['status_code' => 'TOKEN_MISSING']);
+        if (!$refreshToken) {
+            return ResponseHelper::error('Token không được cung cấp', 401, ['status_code' => 'TOKEN_MISSING']);
+        }
 
         try {
             $payload = JWTAuth::setToken($refreshToken)->getPayload();
-            if ($payload->get('type') !== 'refresh') return ResponseHelper::error('Sai loại token', 401, ['status_code' => 'INVALID_TOKEN']);
+            if ($payload->get('type') !== 'refresh') {
+                return ResponseHelper::error('Sai loại token', 401, ['status_code' => 'INVALID_TOKEN']);
+            }
 
             $user = User::find($payload->get('sub'));
-            if (!$user) return ResponseHelper::error('Người dùng không tồn tại', 404, ['status_code' => 'USER_NOT_FOUND']);
+            if (!$user) {
+                return ResponseHelper::error('Người dùng không tồn tại', 404, ['status_code' => 'USER_NOT_FOUND']);
+            }
             if ($user->is_banned) {
                 return ResponseHelper::error('Tài khoản của bạn đã bị khóa: ' . ($user->ban_reason ?? 'Vui lòng liên hệ hỗ trợ'), 403, [
                     'status_code' => 'USER_BANNED',
@@ -341,11 +378,12 @@ class AuthController extends Controller
             $user->update(['last_login' => now(), 'last_active_at' => now()]);
 
             $newAccessToken = JWTAuth::claims(['type' => 'access'])->fromUser($user);
+
             return ResponseHelper::success([
                 'access_token' => $newAccessToken,
                 'token_type' => 'Bearer',
                 'expires_in' => 3600,
-                'status_code' => 'REFRESHED'
+                'status_code' => 'REFRESHED',
             ], 'Làm mới access token thành công');
         } catch (Exception $e) {
             return ResponseHelper::error('Refresh token không hợp lệ hoặc đã hết hạn', 401, ['status_code' => 'INVALID_TOKEN']);
@@ -361,6 +399,7 @@ class AuthController extends Controller
         if ($state) {
             $driver->with(['state' => $state]);
         }
+
         return $driver->redirect();
     }
 
@@ -434,6 +473,7 @@ class AuthController extends Controller
                 if ($redirectUrl) {
                     $queryParams['redirect'] = $redirectUrl;
                 }
+
                 return redirect(config('app.redirect_success_url') . '/login-success?' . http_build_query($queryParams));
             }
         } catch (Exception $e) {
@@ -456,14 +496,18 @@ class AuthController extends Controller
             'web' => config('services.google.client_id'),
         ];
 
-        $client = new Google_Client();
+        $client = new Google_Client;
         $payload = $client->verifyIdToken($idToken);
 
-        if (!$payload) return ResponseHelper::error('Token Google không hợp lệ', 401, ['status_code' => 'INVALID_TOKEN']);
+        if (!$payload) {
+            return ResponseHelper::error('Token Google không hợp lệ', 401, ['status_code' => 'INVALID_TOKEN']);
+        }
 
         $aud = $payload['aud'] ?? null;
         $platform = collect($validClients)->search($aud);
-        if ($platform === false) return ResponseHelper::error('Client ID không hợp lệ', 401, ['status_code' => 'INVALID_CLIENT']);
+        if ($platform === false) {
+            return ResponseHelper::error('Client ID không hợp lệ', 401, ['status_code' => 'INVALID_CLIENT']);
+        }
 
         $user = User::where('email', $payload['email'])
             ->orWhere('google_id', $payload['sub'])
@@ -511,7 +555,7 @@ class AuthController extends Controller
         $user->last_active_at = now();
         $user->save();
 
-        if($request->token && $request->platform) {
+        if ($request->token && $request->platform) {
             $this->handleDeviceLogin($user, $request->token, $request->platform);
         }
 
@@ -612,7 +656,7 @@ class AuthController extends Controller
             $user->last_login = now();
             $user->last_active_at = now();
             $user->save();
-            if($request->token && $request->platform) {
+            if ($request->token && $request->platform) {
                 $this->handleDeviceLogin($user, $request->token, $request->platform);
             }
             // Response
@@ -839,7 +883,7 @@ class AuthController extends Controller
             $user->last_active_at = now();
             $user->save();
 
-            if($request->token && $request->platform) {
+            if ($request->token && $request->platform) {
                 $this->handleDeviceLogin($user, $request->token, $request->platform);
             }
 
@@ -909,12 +953,12 @@ class AuthController extends Controller
         $user->load([
             'referee',
             'follows',
-            'playTimes' => fn($q) => $q->latest('id')->limit(50),
+            'playTimes' => fn ($q) => $q->latest('id')->limit(50),
             'sports',
             'sports.sport',
             'sports.scores',
-            'clubs' => fn($q) => $q->withCount([
-                'members as active_members_count' => fn($qq) => $qq
+            'clubs' => fn ($q) => $q->withCount([
+                'members as active_members_count' => fn ($qq) => $qq
                     ->where('membership_status', 'joined')
                     ->where('status', 'active'),
             ])->withCount('guestProfiles'),
@@ -990,6 +1034,7 @@ class AuthController extends Controller
     public function getBiometricChallenge(Request $request)
     {
         $challenge = bin2hex(random_bytes(32));
+
         return ResponseHelper::success([
             'challenge' => $challenge,
         ], 'Biometric challenge generated');
@@ -1023,7 +1068,7 @@ class AuthController extends Controller
         );
 
         return ResponseHelper::success([
-            'biometric' => $biometric
+            'biometric' => $biometric,
         ], 'Đã đăng ký Face ID / Vân tay thành công cho thiết bị này.');
     }
 
@@ -1032,13 +1077,13 @@ class AuthController extends Controller
         $request->validate([
             'credential_id' => 'required|string',
             'token' => 'sometimes|string',
-            'platform' => 'nullable|in:ios,android,web'
+            'platform' => 'nullable|in:ios,android,web',
         ]);
 
         $biometric = UserBiometric::where('credential_id', $request->credential_id)->first();
         if (!$biometric) {
             return ResponseHelper::error('Thiết bị này chưa được kích hoạt Face ID / Vân tay. Vui lòng sử dụng mật khẩu để đăng nhập và kích hoạt Face ID / Vân tay.', 404, [
-                'status_code' => 'BIOMETRIC_NOT_REGISTERED'
+                'status_code' => 'BIOMETRIC_NOT_REGISTERED',
             ]);
         }
 
@@ -1077,6 +1122,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $items = $user->biometrics()->select('id', 'credential_id', 'device_name', 'platform', 'last_used_at', 'created_at')->get();
+
         return ResponseHelper::success(['biometrics' => $items], 'Danh sách thiết bị Face ID / Vân tay');
     }
 
@@ -1087,6 +1133,7 @@ class AuthController extends Controller
         if (!$deleted) {
             return ResponseHelper::error('Không tìm thấy thiết bị.', 404);
         }
+
         return ResponseHelper::success([], 'Đã xoá thiết bị khỏi tài khoản.');
     }
 

@@ -2,10 +2,10 @@
 
 namespace App\Services\Chat;
 
+use App\Models\Chat\Conversation;
 use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
-use App\Models\Chat\Conversation;
 use Illuminate\Support\Facades\Cache;
 
 class UserRelationshipService
@@ -35,6 +35,7 @@ class UserRelationshipService
         }
 
         $context = $this->resolveContextTag($userAId, $userBId);
+
         return $context['is_acquaintance'];
     }
 
@@ -52,6 +53,7 @@ class UserRelationshipService
         }
 
         $cacheKey = "user_rel_context:{$userAId}:{$userBId}";
+
         return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($userAId, $userBId) {
             // 1. Kiểm tra cùng CLB
             $sharedClub = Club::query()

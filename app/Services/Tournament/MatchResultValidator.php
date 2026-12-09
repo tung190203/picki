@@ -34,7 +34,7 @@ class MatchResultValidator
             $teamA = $setResults->firstWhere('team_id', $homeTeamId);
             $teamB = $setResults->firstWhere('team_id', $awayTeamId);
 
-            if (! $teamA || ! $teamB) {
+            if (!$teamA || !$teamB) {
                 return "Set {$setNumber}: Dữ liệu không hợp lệ";
             }
 

@@ -12,8 +12,7 @@ class ClubRoleChangeNotification extends ClubNotificationBase
         public ClubMember $member,
         public string $newRoleLabel,
         public int $updaterId
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

@@ -33,7 +33,7 @@ class AdminCompetitionLocationManagementController extends Controller
             'keyword' => $validated['keyword'] ?? null,
             'sport_id' => $validated['sport_id'] ?? null,
             'status' => $validated['status'] ?? null,
-        ], fn($v) => $v !== null);
+        ], fn ($v) => $v !== null);
 
         $data = $this->locationService->search(
             $validated['page'] ?? 1,
@@ -58,6 +58,7 @@ class AdminCompetitionLocationManagementController extends Controller
     {
         try {
             $data = $this->locationService->getOne($id);
+
             return ResponseHelper::single($data);
         } catch (ModelNotFoundException) {
             return ResponseHelper::error('Competition location not found.', 404);

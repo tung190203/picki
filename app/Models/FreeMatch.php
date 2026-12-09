@@ -11,6 +11,7 @@ class FreeMatch extends Model
     use HasFactory;
 
     public const STATUS_PLAYING = 'playing';
+
     public const STATUS_DONE = 'done';
 
     protected $fillable = [

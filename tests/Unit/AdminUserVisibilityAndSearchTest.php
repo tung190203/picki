@@ -21,7 +21,7 @@ class AdminUserVisibilityAndSearchTest extends TestCase
     public function test_search_v2_controller_does_not_filter_visible_for(): void
     {
         $file = file_get_contents(dirname(__DIR__, 2) . '/app/Http/Controllers/SearchV2Controller.php');
-        
+
         // Đoạn TAB_USER không được chứa visibleFor
         $pattern = '/TAB_USER\s*=>\s*User::query\(\).*?->filter\(\$filters\)/s';
         if (preg_match($pattern, $file, $matches)) {

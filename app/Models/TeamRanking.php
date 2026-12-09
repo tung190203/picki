@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class TeamRanking extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'tournament_type_id',
         'team_id',
-        'rank'
+        'rank',
     ];
 
     public function tournamentType()

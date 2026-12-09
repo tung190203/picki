@@ -4,9 +4,9 @@ namespace App\Services\TournamentType;
 
 use App\Models\Group;
 use App\Models\Matches;
-use Illuminate\Support\Collection;
 use App\Models\MatchStage;
 use App\Models\TournamentType;
+use Illuminate\Support\Collection;
 
 /**
     10| * Helper tính BXH cho 1 group có áp dụng ranking rules đã cấu hình.
@@ -46,8 +46,7 @@ class GroupStandingRanker
      *   - 'point_diff': int (points_for - points_against, theo hiệu số điểm trong set)
      *   - 'win_rate': float
      *
-     * @param  Group $group
-     * @param  array $rankingRules  Mảng rule ID đã chuẩn hóa (đã bao gồm fallback POINTS_WON + HEAD_TO_HEAD nếu thiếu)
+     * @param  array  $rankingRules  Mảng rule ID đã chuẩn hóa (đã bao gồm fallback POINTS_WON + HEAD_TO_HEAD nếu thiếu)
      * @return Collection<int, array> Đã sort, có 'rank'
      */
     public static function rank(Group $group, array $rankingRules): Collection
@@ -95,7 +94,7 @@ class GroupStandingRanker
         // Chỉ xét đồng hạng khi VÒNG BẢNG ĐÃ KẾT THÚC và KHÔNG phải thể thức Vòng tròn thuần.
         // Nếu còn trận chưa đá xong → pending_tie luôn = false (chưa xác định được).
         $isRoundRobin = (int) ($group->tournamentType?->format ?? 0) === TournamentType::FORMAT_ROUND_ROBIN;
-        $isGroupFinished = ! $isRoundRobin && app(ManualTiebreakerService::class)->isGroupFinished($group);
+        $isGroupFinished = !$isRoundRobin && app(ManualTiebreakerService::class)->isGroupFinished($group);
 
         if ($isGroupFinished) {
             $tiedClusters = $manualService->findTiedClusters($sorted, $rankingRules);
@@ -113,6 +112,7 @@ class GroupStandingRanker
         return $sorted->map(function (array $entry, int $idx) use ($tiedTeamIds) {
             $entry['rank'] = $idx + 1;
             $entry['pending_tie'] = isset($tiedTeamIds[(int) $entry['team_id']]);
+
             return $entry;
         });
     }
@@ -121,14 +121,12 @@ class GroupStandingRanker
      * Lấy team ở đúng hạng trong group (1-based).
      * Trả null nếu group không có team ở hạng đó.
      *
-     * @param  Group $group
-     * @param  int   $rank         1-based rank (1 = Nhất, 2 = Nhì, 3 = Ba, ...)
-     * @param  array $rankingRules
-     * @return array|null
+     * @param  int  $rank  1-based rank (1 = Nhất, 2 = Nhì, 3 = Ba, ...)
      */
     public static function getTeamAtRank(Group $group, int $rank, array $rankingRules): ?array
     {
         $standings = self::rank($group, $rankingRules);
+
         return $standings->get($rank - 1);
     }
 
@@ -148,8 +146,6 @@ class GroupStandingRanker
      * Lưu ý: Bắt buộc rankingRules phải đã được chuẩn hóa (đã bao gồm fallback
      * HEAD_TO_HEAD nếu thiếu) — gọi y hệt như getRank/recalculateRankings.
      *
-     * @param  Group $group
-     * @param  array $rankingRules
      * @return array<int, array{team_id: int|null, team_name: string|null}>
      */
     public static function standingsByRankMap(Group $group, array $rankingRules): array
@@ -186,7 +182,7 @@ class GroupStandingRanker
      * khớp với TournamentTypeController::getRank).
      *
      * @param  Collection<int, Matches>  $matches
-     * @param  Collection<int, array>|null $initialStats  Nếu null thì tự khởi tạo theo thứ tự xuất hiện trong matches.
+     * @param  Collection<int, array>|null  $initialStats  Nếu null thì tự khởi tạo theo thứ tự xuất hiện trong matches.
      * @return Collection<int, array>
      */
     public static function buildStatsFromMatches(Collection $matches, ?Collection $initialStats = null): Collection
@@ -223,7 +219,7 @@ class GroupStandingRanker
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
                 $homePoints = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -260,8 +256,11 @@ class GroupStandingRanker
                     $hScore = (int) ($home->score ?? 0);
                     $aScore = (int) ($away->score ?? 0);
 
-                    if ($hScore > $aScore) $homeSetWins++;
-                    elseif ($aScore > $hScore) $awaySetWins++;
+                    if ($hScore > $aScore) {
+                        $homeSetWins++;
+                    } elseif ($aScore > $hScore) {
+                        $awaySetWins++;
+                    }
 
                     $homePoints += $hScore;
                     $awayPoints += $aScore;
@@ -308,7 +307,7 @@ class GroupStandingRanker
             }
             $row = $statsByTeamId[$teamId];
             $row['point_diff'] = $row['points_for'] - $row['points_against'];
-            $row['sets_diff'] = (int)$row['sets_won'] - (int)$row['sets_lost'];
+            $row['sets_diff'] = (int) $row['sets_won'] - (int) $row['sets_lost'];
             $row['win_rate'] = $row['played'] > 0
                 ? round(($row['wins'] / $row['played']) * 100, 2)
                 : 0.0;
@@ -327,8 +326,12 @@ class GroupStandingRanker
         // Đội chưa đánh (played=0) xếp sau đội đã đánh (giống controller::getRank)
         $aPlayed = (int) ($a['played'] ?? 0);
         $bPlayed = (int) ($b['played'] ?? 0);
-        if ($aPlayed === 0 && $bPlayed > 0) return 1;
-        if ($bPlayed === 0 && $aPlayed > 0) return -1;
+        if ($aPlayed === 0 && $bPlayed > 0) {
+            return 1;
+        }
+        if ($bPlayed === 0 && $aPlayed > 0) {
+            return -1;
+        }
 
         foreach ($rankingRules as $ruleId) {
             $cmp = match ((int) $ruleId) {
@@ -355,7 +358,10 @@ class GroupStandingRanker
 
         // Fallback cuối cùng: point_diff rồi team_id (giống controller)
         $diffCmp = self::cmpScalar($a, $b, 'point_diff');
-        if ($diffCmp !== 0) return $diffCmp;
+        if ($diffCmp !== 0) {
+            return $diffCmp;
+        }
+
         return ((int) $a['team_id']) <=> ((int) $b['team_id']);
     }
 
@@ -366,7 +372,10 @@ class GroupStandingRanker
     {
         $av = (float) ($a[$key] ?? 0);
         $bv = (float) ($b[$key] ?? 0);
-        if ($av === $bv) return 0;
+        if ($av === $bv) {
+            return 0;
+        }
+
         return $bv <=> $av; // DESC
     }
 
@@ -403,6 +412,7 @@ class GroupStandingRanker
         if ($aWins === $bWins) {
             return 0;
         }
+
         // Ai thắng nhiều hơn xếp trên:
         // usort trả -1 để A đứng trước.
         return $aWins > $bWins ? -1 : 1;

@@ -43,6 +43,7 @@ return new class extends Migration
             foreach ($tokens as $t) {
                 if ($t === 'cn' || $t === 'sun' || $t === 'sunday') {
                     $weekDays[] = 0; // CN
+
                     continue;
                 }
 
@@ -55,6 +56,7 @@ return new class extends Migration
                 // Legacy formats may represent Sunday as 0 or 1
                 if ($n === 0 || $n === 1) {
                     $weekDays[] = 0;
+
                     continue;
                 }
 
@@ -97,4 +99,3 @@ return new class extends Migration
         }
     }
 };
-

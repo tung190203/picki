@@ -11,7 +11,9 @@ class LivescoreSession extends Model
     use HasFactory;
 
     public const THEME_DARK = 'dark';
+
     public const THEME_LIGHT = 'light';
+
     public const THEME_PHOTO = 'photo';
 
     protected $fillable = [

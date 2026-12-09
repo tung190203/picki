@@ -14,8 +14,11 @@ class TournamentUpdated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public Tournament $tournament;
+
     public array $previousData;
+
     public string $action = 'updated';
+
     public string $eventType = 'tournament';
 
     public function __construct(Tournament $tournament, array $previousData = [])

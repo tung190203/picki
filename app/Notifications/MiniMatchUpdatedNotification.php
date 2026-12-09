@@ -11,6 +11,7 @@ use Illuminate\Notifications\Notification;
 class MiniMatchUpdatedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     protected $match;
 
     public function __construct(MiniMatch $match)
@@ -42,6 +43,7 @@ class MiniMatchUpdatedNotification extends Notification implements ShouldQueue
             'message' => "Trận đấu '{$this->match->name}' đã được sửa đổi.",
         ]);
     }
+
     public function toArray($notifiable)
     {
         return [

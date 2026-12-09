@@ -7,10 +7,6 @@ use App\Enums\ClubStatus;
 use App\Helpers\ResponseHelper;
 use App\Http\Requests\SearchRequest;
 use App\Http\Resources\Map\MapClubResource;
-use App\Http\Resources\Map\MapCourtResource;
-use App\Http\Resources\Map\MapMiniTournamentResource;
-use App\Http\Resources\Map\MapTournamentResource;
-use App\Http\Resources\Map\MapUserResource;
 use App\Http\Resources\Search\SuggestClubResource;
 use App\Http\Resources\Search\SuggestUserResource;
 use App\Models\Club\Club;
@@ -123,13 +119,13 @@ class SearchV2Controller extends Controller
             SearchFilterConfig::TAB_USER => User::query()
                 ->where('is_guest', false)
                 ->with(['sports.sport', 'sports.scores', 'clubs'])
-                ->when($userId, fn($q) => $q->withInteractionStatus($userId))
+                ->when($userId, fn ($q) => $q->withInteractionStatus($userId))
                 ->filter($filters)
                 ->applyTimeline($subTab, $userId)
                 ->when($subTab === 'same_club', function ($q) use ($params, $userId) {
                     $clubId = $params['club_id'] ?? null;
                     if ($clubId) {
-                        $q->whereHas('clubs', fn($cq) => $cq->where('clubs.id', $clubId));
+                        $q->whereHas('clubs', fn ($cq) => $cq->where('clubs.id', $clubId));
                     } elseif ($userId) {
                         // Không truyền club_id: gộp tất cả user thuộc bất kỳ CLB nào mà current user cũng là active member
                         $myClubIds = DB::table('club_members')
@@ -140,7 +136,7 @@ class SearchV2Controller extends Controller
                         if ($myClubIds->isEmpty()) {
                             $q->whereRaw('1 = 0');
                         } else {
-                            $q->whereHas('clubs', fn($cq) => $cq->whereIn('clubs.id', $myClubIds));
+                            $q->whereHas('clubs', fn ($cq) => $cq->whereIn('clubs.id', $myClubIds));
                         }
                     } else {
                         $q->whereRaw('1 = 0');
@@ -275,7 +271,7 @@ class SearchV2Controller extends Controller
 
         $query = Club::withSearchRelations($userId)
             ->with(['creator', 'members'])
-            ->when(!$isSuperAdmin, fn($q) => $q->where('status', '!=', ClubStatus::Suspended))
+            ->when(!$isSuperAdmin, fn ($q) => $q->where('status', '!=', ClubStatus::Suspended))
             ->where(function ($q) use ($userId, $isSuperAdmin, $subTab) {
                 $q->where('is_public', true);
 
@@ -333,6 +329,7 @@ class SearchV2Controller extends Controller
             return null;
         }
         $score = $user->vnduprScoresBySport(Sport::PICKLEBALL_ID)->max('score_value');
+
         return $score !== null ? (float) $score : null;
     }
 
@@ -358,9 +355,9 @@ class SearchV2Controller extends Controller
                 'data' => $this->renderItems($items, $tab, $resourceClass, $params),
                 'meta' => [
                     'current_page' => 1,
-                    'last_page'    => 1,
-                    'per_page'     => $items->count(),
-                    'total'        => $items->count(),
+                    'last_page' => 1,
+                    'per_page' => $items->count(),
+                    'total' => $items->count(),
                 ],
             ];
         }
@@ -390,9 +387,9 @@ class SearchV2Controller extends Controller
             'data' => $this->renderItems($paginator->getCollection(), $tab, $resourceClass, $params),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ];
     }
@@ -430,9 +427,9 @@ class SearchV2Controller extends Controller
             'data' => $data,
             'meta' => [
                 'current_page' => 1,
-                'last_page'    => 1,
-                'per_page'     => count($data),
-                'total'        => count($data),
+                'last_page' => 1,
+                'per_page' => count($data),
+                'total' => count($data),
             ],
         ], 'Tìm kiếm thành công', 200);
     }
@@ -497,9 +494,9 @@ class SearchV2Controller extends Controller
             'data' => $allData,
             'meta' => [
                 'current_page' => 1,
-                'last_page'    => 1,
-                'per_page'     => $total,
-                'total'        => $total,
+                'last_page' => 1,
+                'per_page' => $total,
+                'total' => $total,
             ],
         ], 'Tìm kiếm thành công', 200);
     }
@@ -544,10 +541,10 @@ class SearchV2Controller extends Controller
             : $this->searchService->resolveResourceClass($tab);
 
         return ResponseHelper::success([
-            'data'   => $this->renderItems($items, $tab, $resourceClass, $params),
+            'data' => $this->renderItems($items, $tab, $resourceClass, $params),
             'bounds' => $bounds,
-            'meta'   => [
-                'total'    => $items->count(),
+            'meta' => [
+                'total' => $items->count(),
                 'map_mode' => true,
             ],
         ], 'Tìm kiếm bản đồ thành công', 200);
@@ -582,9 +579,9 @@ class SearchV2Controller extends Controller
                 'data' => $this->renderItems($items, $tab, $resourceClass, $params),
                 'meta' => [
                     'current_page' => 1,
-                    'last_page'    => 1,
-                    'per_page'     => $items->count(),
-                    'total'        => $items->count(),
+                    'last_page' => 1,
+                    'per_page' => $items->count(),
+                    'total' => $items->count(),
                 ],
             ], 'Tìm kiếm thành công', 200);
         }
@@ -618,9 +615,9 @@ class SearchV2Controller extends Controller
             'data' => $this->renderItems($paginator->getCollection(), $tab, $resourceClass, $params),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ], 'Tìm kiếm thành công', 200);
     }
@@ -713,33 +710,34 @@ class SearchV2Controller extends Controller
                 continue;
             }
             $out[] = [
-                'id'           => $user->id, // unified: id = user.id (CLB guest giờ là User thật)
-                'user_id'      => $user->id,
-                'full_name'    => $user->full_name,
-                'name'         => $user->full_name,
-                'avatar_url'   => $user->avatar_url,
-                'gender'       => null,
-                'gender_text'  => null,
-                'age_group'    => null,
-                'visibility'   => null,
-                'address'      => null,
-                'is_online'    => false,
+                'id' => $user->id, // unified: id = user.id (CLB guest giờ là User thật)
+                'user_id' => $user->id,
+                'full_name' => $user->full_name,
+                'name' => $user->full_name,
+                'avatar_url' => $user->avatar_url,
+                'gender' => null,
+                'gender_text' => null,
+                'age_group' => null,
+                'visibility' => null,
+                'address' => null,
+                'is_online' => false,
                 'primary_badge' => null,
-                'vn_rank'      => null,
+                'vn_rank' => null,
                 'vndupr_score' => null,
-                'win_rate'     => 0.0,
+                'win_rate' => 0.0,
                 'total_matches' => 0,
-                'distance'     => null,
-                'latitude'     => null,
-                'longitude'    => null,
-                'sports'       => [],
-                'clubs'        => [],
-                'is_follow'    => false,
-                'marker_type'  => 'user',
-                'is_guest'     => true,
+                'distance' => null,
+                'latitude' => null,
+                'longitude' => null,
+                'sports' => [],
+                'clubs' => [],
+                'is_follow' => false,
+                'marker_type' => 'user',
+                'is_guest' => true,
                 'club_guest_profile_id' => $profile->id, // dùng cho nhánh invite CLB guest
             ];
         }
+
         return $out;
     }
 
@@ -766,13 +764,13 @@ class SearchV2Controller extends Controller
             $ids = $items->pluck('id')->all();
 
             $joinedIds = MiniTournament::whereIn('id', $ids)
-                ->whereHas('participants', fn($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
+                ->whereHas('participants', fn ($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
 
             $registeredIds = MiniTournament::whereIn('id', $ids)
-                ->whereHas('participants', fn($p) => $p->where('user_id', $userId))
+                ->whereHas('participants', fn ($p) => $p->where('user_id', $userId))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
@@ -787,13 +785,13 @@ class SearchV2Controller extends Controller
             $ids = $items->pluck('id')->all();
 
             $joinedIds = Tournament::whereIn('id', $ids)
-                ->whereHas('participants', fn($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
+                ->whereHas('participants', fn ($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
 
             $registeredIds = Tournament::whereIn('id', $ids)
-                ->whereHas('participants', fn($p) => $p->where('user_id', $userId))
+                ->whereHas('participants', fn ($p) => $p->where('user_id', $userId))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
@@ -818,6 +816,7 @@ class SearchV2Controller extends Controller
         // Phase 4: Organizer identity cho Tournament/MiniTournament
         if ($tab === SearchFilterConfig::TAB_MATCH || $tab === SearchFilterConfig::TAB_TOURNAMENT) {
             $this->enrichTournamentResults($items);
+
             return;
         }
 

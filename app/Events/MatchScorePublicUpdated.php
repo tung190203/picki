@@ -6,17 +6,15 @@ use App\Models\Matches;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Database\Eloquent\Collection;
 
 class MatchScorePublicUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(public Matches $match, public ?Collection $results = null)
-    {
-    }
+    public function __construct(public Matches $match, public ?Collection $results = null) {}
 
     public function broadcastOn(): array
     {

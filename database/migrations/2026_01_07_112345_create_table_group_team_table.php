@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained()->onDelete('cascade');
             $table->integer('order')->default(0);
             $table->timestamps();
-            
+
             $table->unique(['group_id', 'team_id']);
         });
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompetitionLocation;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\Tournament;
@@ -30,7 +31,7 @@ class TournamentTypeStagePointsTest extends TestCase
     {
         $user = $this->makeUser();
         $sport = Sport::factory()->create();
-        $location = \App\Models\CompetitionLocation::create([
+        $location = CompetitionLocation::create([
             'name' => 'Loc ' . uniqid(),
             'address' => '123 Street',
             'latitude' => 10.0,
@@ -61,7 +62,7 @@ class TournamentTypeStagePointsTest extends TestCase
     {
         $user = $this->makeUser();
         $sport = Sport::factory()->create();
-        $location = \App\Models\CompetitionLocation::create([
+        $location = CompetitionLocation::create([
             'name' => 'Loc ' . uniqid(),
             'address' => '123 Street',
             'latitude' => 10.0,

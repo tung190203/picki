@@ -68,8 +68,8 @@ class MiniTournamentPermission
     /**
      * Quyền gán vai trò cho user khác.
      *
-     * @param int|null $targetRole role muốn gán (1=Admin, 2=BTC, 3=Referee).
-     *                             Nếu null → chỉ cần Admin/BTC cơ bản, không check target.
+     * @param  int|null  $targetRole  role muốn gán (1=Admin, 2=BTC, 3=Referee).
+     *                                Nếu null → chỉ cần Admin/BTC cơ bản, không check target.
      */
     public static function canAssignRole(
         MiniTournament $t,

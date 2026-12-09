@@ -12,6 +12,7 @@
         },
         "single_blank_line_at_eof": true,
         "no_trailing_whitespace": true,
+        "not_operator_with_successor_space": false,
         "concat_space": {
             "spacing": "one"
         }

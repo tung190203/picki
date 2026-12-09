@@ -14,6 +14,7 @@ class PaymentReminderNotification extends Notification implements ShouldQueue
     use Queueable;
 
     protected $tournament;
+
     protected $participant;
 
     public function __construct(MiniTournament $tournament, MiniParticipant $participant)

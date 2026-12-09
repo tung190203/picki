@@ -2,9 +2,7 @@
 
 namespace App\Notifications;
 
-use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
-use App\Models\MiniTournament;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -29,7 +27,7 @@ class PaymentConfirmedNotification extends Notification implements ShouldQueue
     public function toDatabase($notifiable)
     {
         $tournament = $this->payment->miniTournament;
-        
+
         return [
             'payment_id' => $this->payment->id,
             'mini_tournament_id' => $tournament->id,
@@ -42,7 +40,7 @@ class PaymentConfirmedNotification extends Notification implements ShouldQueue
     public function toBroadcast($notifiable)
     {
         $tournament = $this->payment->miniTournament;
-        
+
         return new BroadcastMessage([
             'payment_id' => $this->payment->id,
             'mini_tournament_id' => $tournament->id,

@@ -4,7 +4,6 @@ namespace App\Services\Admin\AdminPushNotification\Resolvers;
 
 use App\Enums\ClubMembershipStatus;
 use App\Enums\ClubMemberStatus;
-use App\Enums\AdminPushNotification\RecipientType;
 use App\Models\AdminPushNotificationCampaign;
 use App\Models\Club\Club;
 use App\Models\User;
@@ -58,6 +57,6 @@ class ClubMembersResolver implements PushNotificationRecipientResolver
 
     public static function makeFor(AdminPushNotificationCampaign $campaign): self
     {
-        return new self();
+        return new self;
     }
 }

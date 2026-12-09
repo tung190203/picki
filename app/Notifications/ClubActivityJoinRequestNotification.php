@@ -12,8 +12,7 @@ class ClubActivityJoinRequestNotification extends ClubNotificationBase
         public Club $club,
         public ClubActivity $activity,
         public User $applicant
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

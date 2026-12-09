@@ -15,11 +15,13 @@ class MiniMatchResult extends Model
         'score',
         'won_set',
         'set_number',
-        'status'
+        'status',
     ];
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_APPROVED = 'approved';
+
     const STATUS_REJECTED = 'rejected';
 
     public function miniMatch()
@@ -29,6 +31,6 @@ class MiniMatchResult extends Model
 
     public function team()
     {
-        return $this->belongsTo(MiniTeam::class,'team_id');
+        return $this->belongsTo(MiniTeam::class, 'team_id');
     }
 }

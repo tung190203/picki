@@ -15,23 +15,23 @@ class TournamentStaffResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'                       => $this->id,
-            'user_id'                   => $this->user_id !== null ? (int) $this->user_id : null,
+            'id' => $this->id,
+            'user_id' => $this->user_id !== null ? (int) $this->user_id : null,
             'is_guest' => $this->user_id === null ? true : (bool) ($this->user?->is_guest ?? false),
-            'staff'                     => $this->whenLoaded('user', function () {
+            'staff' => $this->whenLoaded('user', function () {
                 return [
-                    'id'       => $this->user->id,
-                    'name'     => $this->user->full_name,
-                    'avatar'   => $this->user->avatar_url,
-                    'sports'   => UserSportResource::collection($this->user?->sports ?? []),
+                    'id' => $this->user->id,
+                    'name' => $this->user->full_name,
+                    'avatar' => $this->user->avatar_url,
+                    'sports' => UserSportResource::collection($this->user?->sports ?? []),
                     'is_confirmed' => true,
                 ];
             }),
-            'role'                     => (int) $this->role,
-            'role_text'                => $this->role_text,
-            'court_id'                 => $this->court_id !== null ? (int) $this->court_id : null,
-            'checked_in_at'           => $this->checked_in_at?->format('d-m-Y H:i'),
-            'is_absent'                => (bool) $this->is_absent,
+            'role' => (int) $this->role,
+            'role_text' => $this->role_text,
+            'court_id' => $this->court_id !== null ? (int) $this->court_id : null,
+            'checked_in_at' => $this->checked_in_at?->format('d-m-Y H:i'),
+            'is_absent' => (bool) $this->is_absent,
         ];
     }
 }

@@ -10,8 +10,7 @@ class ClubNotificationSentNotification extends ClubNotificationBase
     public function __construct(
         public Club $club,
         public ClubNotification $clubNotification
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

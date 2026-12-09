@@ -47,7 +47,7 @@ class AdminBannerController extends Controller
         }
 
         // Tái sử dụng 4 audience segments từ push notification (lọc bỏ guest/banned/merged)
-        $baseUserQuery = fn() => User::where('is_guest', false)
+        $baseUserQuery = fn () => User::where('is_guest', false)
             ->where('is_banned', false)
             ->where('is_merged', false);
 
@@ -119,8 +119,8 @@ class AdminBannerController extends Controller
             $imagePath = 'banners/default_banner.png';
         }
 
-        $internalName = !empty($validated['internal_name']) 
-            ? $validated['internal_name'] 
+        $internalName = !empty($validated['internal_name'])
+            ? $validated['internal_name']
             : ('Banner #' . ((Banner::max('id') ?? 0) + 1));
 
         $nextOrder = $validated['display_order'] ?? ((Banner::max('display_order') ?? 0) + 1);
@@ -161,6 +161,7 @@ class AdminBannerController extends Controller
     public function show(Banner $banner)
     {
         $banner->load('creator');
+
         return ResponseHelper::success(new AdminBannerResource($banner));
     }
 
@@ -192,17 +193,31 @@ class AdminBannerController extends Controller
             $banner->image_url = $validated['image_url'];
         }
 
-        if (isset($validated['internal_name'])) $banner->internal_name = $validated['internal_name'];
-        if (array_key_exists('title', $validated)) $banner->title = $validated['title'];
-        if (array_key_exists('subtitle', $validated)) $banner->subtitle = $validated['subtitle'];
-        if (isset($validated['link_type'])) $banner->link_type = $validated['link_type'];
+        if (isset($validated['internal_name'])) {
+            $banner->internal_name = $validated['internal_name'];
+        }
+        if (array_key_exists('title', $validated)) {
+            $banner->title = $validated['title'];
+        }
+        if (array_key_exists('subtitle', $validated)) {
+            $banner->subtitle = $validated['subtitle'];
+        }
+        if (isset($validated['link_type'])) {
+            $banner->link_type = $validated['link_type'];
+        }
         if (array_key_exists('link_value', $validated)) {
             $banner->link_value = $validated['link_value'];
             $banner->link = $validated['link_value'];
         }
-        if (isset($validated['start_date'])) $banner->start_date = $validated['start_date'];
-        if (isset($validated['end_date'])) $banner->end_date = $validated['end_date'];
-        if (isset($validated['audience_segment_ids'])) $banner->audience_segment_ids = $validated['audience_segment_ids'];
+        if (isset($validated['start_date'])) {
+            $banner->start_date = $validated['start_date'];
+        }
+        if (isset($validated['end_date'])) {
+            $banner->end_date = $validated['end_date'];
+        }
+        if (isset($validated['audience_segment_ids'])) {
+            $banner->audience_segment_ids = $validated['audience_segment_ids'];
+        }
         if (isset($validated['display_order'])) {
             $banner->display_order = $validated['display_order'];
             $banner->order = $validated['display_order'];
@@ -250,6 +265,7 @@ class AdminBannerController extends Controller
     public function destroy(Banner $banner)
     {
         $banner->delete();
+
         return ResponseHelper::success(null, 'Đã xóa banner');
     }
 }

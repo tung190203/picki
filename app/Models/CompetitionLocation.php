@@ -61,9 +61,9 @@ class CompetitionLocation extends Model
     }
 
     public function facilities()
-{
+    {
         return $this->belongsToMany(Facility::class, 'competition_location_facility', 'competition_location_id', 'facility_id');
-}
+    }
 
     public function tournaments()
     {
@@ -79,7 +79,6 @@ class CompetitionLocation extends Model
     {
         return $this->hasMany(QuickMatch::class, 'competition_location_id');
     }
-
 
     public static function activeTournamentsConstraint($query)
     {
@@ -131,8 +130,8 @@ class CompetitionLocation extends Model
             'competitionLocationYards',
             'facilities',
             'creator',
-            'tournaments' => fn($q) => self::activeTournamentsConstraint($q),
-            'miniTournaments' => fn($q) => self::activeMiniTournamentsConstraint($q),
+            'tournaments' => fn ($q) => self::activeTournamentsConstraint($q),
+            'miniTournaments' => fn ($q) => self::activeMiniTournamentsConstraint($q),
         ]);
     }
 
@@ -141,18 +140,18 @@ class CompetitionLocation extends Model
         return $query
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where(function ($sub) use ($filters) {
+                fn ($q) => $q->where(function ($sub) use ($filters) {
                     $sub->where('name', 'like', '%' . $filters['keyword'] . '%')
                         ->orWhere('address', 'like', '%' . $filters['keyword'] . '%');
                 })
             )
             ->when(
                 !empty($filters['sport_id']),
-                fn($q) => $q->whereHas('sports', fn($sq) => $sq->where('sports.id', $filters['sport_id']))
+                fn ($q) => $q->whereHas('sports', fn ($sq) => $sq->where('sports.id', $filters['sport_id']))
             )
             ->when(
                 isset($filters['status']),
-                fn($q) => $q->where('status', $filters['status'])
+                fn ($q) => $q->where('status', $filters['status'])
             );
     }
 
@@ -163,26 +162,25 @@ class CompetitionLocation extends Model
         return match ($sortBy) {
             'active_matches_count' => $query
                 ->withCount([
-                    'miniTournaments as active_matches_count' => fn($q) => self::activeMiniTournamentsConstraint($q),
+                    'miniTournaments as active_matches_count' => fn ($q) => self::activeMiniTournamentsConstraint($q),
                 ])
                 ->orderBy('active_matches_count', $sortDir),
             'active_tournaments_count' => $query
                 ->withCount([
-                    'tournaments as active_tournaments_count' => fn($q) => self::activeTournamentsConstraint($q),
+                    'tournaments as active_tournaments_count' => fn ($q) => self::activeTournamentsConstraint($q),
                 ])
                 ->orderBy('active_tournaments_count', $sortDir),
             default => $query
                 ->withCount([
-                    'miniTournaments as active_matches_count' => fn($q) => self::activeMiniTournamentsConstraint($q),
+                    'miniTournaments as active_matches_count' => fn ($q) => self::activeMiniTournamentsConstraint($q),
                 ])
                 ->withCount([
-                    'tournaments as active_tournaments_count' => fn($q) => self::activeTournamentsConstraint($q),
+                    'tournaments as active_tournaments_count' => fn ($q) => self::activeTournamentsConstraint($q),
                 ])
                 ->orderByRaw('CASE WHEN active_matches_count > 0 OR active_tournaments_count > 0 THEN 0 ELSE 1 END ASC')
                 ->orderBy('created_at', $sortDir),
         };
     }
-
 
     public static function scopeWithFullRelations($query)
     {
@@ -192,8 +190,8 @@ class CompetitionLocation extends Model
             'follows',
             'competitionLocationYards',
             'facilities',
-            'tournaments' => fn($q) => self::activeTournamentsConstraint($q),
-            'miniTournaments' => fn($q) => self::activeMiniTournamentsConstraint($q),
+            'tournaments' => fn ($q) => self::activeTournamentsConstraint($q),
+            'miniTournaments' => fn ($q) => self::activeMiniTournamentsConstraint($q),
         ]);
     }
 
@@ -209,21 +207,21 @@ class CompetitionLocation extends Model
             ->withCount('competitionLocationYards')
             ->when(
                 $userId,
-                fn($q) => $q->withExists([
-                    'follows as is_saved' => fn($fq) => $fq->where('user_id', $userId),
+                fn ($q) => $q->withExists([
+                    'follows as is_saved' => fn ($fq) => $fq->where('user_id', $userId),
                 ])
             )
             ->with([
                 'sports',
                 'facilities',
-                'tournaments' => fn($q) => self::activeTournamentsConstraint($q)
+                'tournaments' => fn ($q) => self::activeTournamentsConstraint($q)
                     ->select(['id', 'competition_location_id', 'club_id', 'name', 'status', 'start_date', 'end_date', 'max_team', 'created_by']),
                 'tournaments.creator:id,full_name,avatar_url',
                 'tournaments.club:id,name',
-                'tournaments.teams' => fn($q) => $q->select(['id', 'tournament_id'])->withCount(['members', 'guestMembers']),
-                'miniTournaments' => fn($q) => self::activeMiniTournamentsConstraint($q)
+                'tournaments.teams' => fn ($q) => $q->select(['id', 'tournament_id'])->withCount(['members', 'guestMembers']),
+                'miniTournaments' => fn ($q) => self::activeMiniTournamentsConstraint($q)
                     ->select(['id', 'competition_location_id', 'club_id', 'name', 'status', 'start_time', 'end_time', 'session_status', 'max_players', 'created_by'])
-                    ->withCount(['participants as participants_count' => fn($pq) => $pq->where('is_confirmed', true)]),
+                    ->withCount(['participants as participants_count' => fn ($pq) => $pq->where('is_confirmed', true)]),
                 'miniTournaments.creator:id,full_name,avatar_url',
                 'miniTournaments.club:id,name',
             ]);
@@ -240,41 +238,40 @@ class CompetitionLocation extends Model
         return $query
             ->when(
                 !empty($filters['sport_id']),
-                fn($q) => $q->whereHas('sports', fn($sq) => $sq->where('sports.id', $filters['sport_id']))
+                fn ($q) => $q->whereHas('sports', fn ($sq) => $sq->where('sports.id', $filters['sport_id']))
             )
             ->when(
                 !empty($filters['location_id']),
-                fn($q) => $q->where('location_id', $filters['location_id'])
+                fn ($q) => $q->where('location_id', $filters['location_id'])
             )
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where(function ($sub) use ($filters) {
+                fn ($q) => $q->where(function ($sub) use ($filters) {
                     $sub->where('name', 'like', '%' . $filters['keyword'] . '%')
                         ->orWhere('address', 'like', '%' . $filters['keyword'] . '%')
                         ->orWhereHas(
                             'location',
-                            fn($lq) =>
-                            $lq->where('name', 'like', '%' . $filters['keyword'] . '%')
+                            fn ($lq) => $lq->where('name', 'like', '%' . $filters['keyword'] . '%')
                         );
                 })
             )->when(
                 isset($filters['is_followed']) && auth()->check(),
-                fn($q) => $filters['is_followed']
-                ? $q->whereHas('follows', fn($fq) => $fq->where('user_id', auth()->id()))
-                : $q->whereDoesntHave('follows', fn($fq) => $fq->where('user_id', auth()->id()))
+                fn ($q) => $filters['is_followed']
+                ? $q->whereHas('follows', fn ($fq) => $fq->where('user_id', auth()->id()))
+                : $q->whereDoesntHave('follows', fn ($fq) => $fq->where('user_id', auth()->id()))
             )
             ->when(
                 !empty($filters['number_of_yards']),
-                fn($q) => $q->withCount('competitionLocationYards')
-                             ->having('competition_location_yards_count', '>=', $filters['number_of_yards'])
+                fn ($q) => $q->withCount('competitionLocationYards')
+                    ->having('competition_location_yards_count', '>=', $filters['number_of_yards'])
             )
             ->when(
                 !empty($filters['yard_type']) && is_array($filters['yard_type']),
-                fn($q) => $q->whereHas('competitionLocationYards', fn($yq) => $yq->whereIn('yard_type', $filters['yard_type']))
+                fn ($q) => $q->whereHas('competitionLocationYards', fn ($yq) => $yq->whereIn('yard_type', $filters['yard_type']))
             )
             ->when(
                 !empty($filters['facility_id']) && is_array($filters['facility_id']),
-                fn($q) => $q->whereHas('facilities', fn($fq) => $fq->whereIn('facilities.id', $filters['facility_id']))
+                fn ($q) => $q->whereHas('facilities', fn ($fq) => $fq->whereIn('facilities.id', $filters['facility_id']))
             );
     }
 
@@ -305,20 +302,20 @@ class CompetitionLocation extends Model
             'nearby' => $query->whereNotNull('latitude')->whereNotNull('longitude'),
 
             'has_event_today' => $query->where(function ($q) use ($dayStart, $dayEnd) {
-                $q->whereHas('miniTournaments', fn($mq) => self::dateOverlapMiniConstraint($mq, $dayStart, $dayEnd))
-                    ->orWhereHas('tournaments', fn($tq) => self::dateOverlapTournamentConstraint($tq, $dayStart, $dayEnd));
+                $q->whereHas('miniTournaments', fn ($mq) => self::dateOverlapMiniConstraint($mq, $dayStart, $dayEnd))
+                    ->orWhereHas('tournaments', fn ($tq) => self::dateOverlapTournamentConstraint($tq, $dayStart, $dayEnd));
             }),
 
             'ongoing' => $query->where(function ($q) use ($now, $dayStart) {
                 $q->whereHas('miniTournaments', function ($mq) use ($now) {
                     $mq->where('status', MiniTournament::STATUS_OPEN)
-                        ->where(fn($s) => $s->whereNull('session_status')->orWhere('session_status', '!=', MiniTournament::SESSION_STATUS_FINISHED))
+                        ->where(fn ($s) => $s->whereNull('session_status')->orWhere('session_status', '!=', MiniTournament::SESSION_STATUS_FINISHED))
                         ->whereNotNull('start_time')
                         ->where('start_time', '<=', $now)
-                        ->where(fn($e) => $e->whereNull('end_time')->orWhere('end_time', '>=', $now))
+                        ->where(fn ($e) => $e->whereNull('end_time')->orWhere('end_time', '>=', $now))
                         ->where(function ($c) {
-                            $c->whereDoesntHave('matches', fn($m) => $m->where('is_bye', false))
-                                ->orWhereHas('matches', fn($m) => $m->where('is_bye', false)
+                            $c->whereDoesntHave('matches', fn ($m) => $m->where('is_bye', false))
+                                ->orWhereHas('matches', fn ($m) => $m->where('is_bye', false)
                                     ->whereNull('team_win_id')
                                     ->whereNull('participant_win_id'));
                         });
@@ -329,18 +326,18 @@ class CompetitionLocation extends Model
                         ->where(function ($e) use ($now, $dayStart) {
                             $e->whereNull('end_date')
                                 ->orWhere('end_date', '>=', $now)
-                                ->orWhere(fn($d) => $d->whereTime('end_date', '00:00:00')->where('end_date', '>=', $dayStart));
+                                ->orWhere(fn ($d) => $d->whereTime('end_date', '00:00:00')->where('end_date', '>=', $dayStart));
                         })
                         ->where(function ($c) {
-                            $c->whereDoesntHave('tournamentTypes.matches', fn($m) => $m->where('is_bye', false))
-                                ->orWhereHas('tournamentTypes.matches', fn($m) => $m->where('is_bye', false)
+                            $c->whereDoesntHave('tournamentTypes.matches', fn ($m) => $m->where('is_bye', false))
+                                ->orWhereHas('tournamentTypes.matches', fn ($m) => $m->where('is_bye', false)
                                     ->whereNull('winner_id'));
                         });
                 });
             }),
 
             'saved' => auth()->check()
-                ? $query->whereHas('follows', fn($fq) => $fq->where('user_id', auth()->id()))
+                ? $query->whereHas('follows', fn ($fq) => $fq->where('user_id', auth()->id()))
                 : $query->whereRaw('1 = 0'),
 
             default => $query,
@@ -360,7 +357,7 @@ class CompetitionLocation extends Model
                         ->where('start_time', '<=', $dayEnd)
                         ->where(function ($q2) use ($dayStart) {
                             $q2->where('end_time', '>=', $dayStart)
-                                ->orWhere(fn($q3) => $q3->whereNull('end_time')->where('start_time', '>=', $dayStart));
+                                ->orWhere(fn ($q3) => $q3->whereNull('end_time')->where('start_time', '>=', $dayStart));
                         });
                 });
             })
@@ -378,7 +375,7 @@ class CompetitionLocation extends Model
                     ->where('start_date', '<=', $dayEnd)
                     ->where(function ($q2) use ($dayStart) {
                         $q2->where('end_date', '>=', $dayStart)
-                            ->orWhere(fn($q3) => $q3->whereNull('end_date')->where('start_date', '>=', $dayStart));
+                            ->orWhere(fn ($q3) => $q3->whereNull('end_date')->where('start_date', '>=', $dayStart));
                     });
             })
             ->orderBy('start_date', 'asc');
@@ -397,6 +394,7 @@ class CompetitionLocation extends Model
             ->having('distance', '<=', $radiusKm)
             ->orderBy('distance');
     }
+
     public function scopeOrderByDistance($query, $lat, $lng)
     {
         if (empty($query->getQuery()->columns)) {

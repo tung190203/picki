@@ -3,7 +3,6 @@
 namespace App\Http\Resources;
 
 use App\DTO\MatchSuggestionResponseDTO;
-use App\DTO\SuggestionMatchDTO;
 use App\DTO\PlayerContextDTO;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,7 +22,7 @@ class MatchSuggestionResource extends JsonResource
     {
         return [
             'match' => $dto->match?->toArray(),
-            'waiting_players' => array_map(fn($p) => $this->formatWaitingPlayer($p), $dto->waiting_players),
+            'waiting_players' => array_map(fn ($p) => $this->formatWaitingPlayer($p), $dto->waiting_players),
             'backup_used' => $dto->backup_used,
             'backup_player' => $dto->backup_player ? $this->formatWaitingPlayer($dto->backup_player) : null,
             'statistics' => $dto->statistics,
@@ -41,7 +40,7 @@ class MatchSuggestionResource extends JsonResource
     {
         return [
             'match' => $data['match'] ?? null,
-            'waiting_players' => array_map(fn($p) => $this->formatWaitingPlayer($p), $data['waiting_players'] ?? []),
+            'waiting_players' => array_map(fn ($p) => $this->formatWaitingPlayer($p), $data['waiting_players'] ?? []),
             'backup_used' => $data['backup_used'] ?? false,
             'backup_player' => isset($data['backup_player']) ? $this->formatWaitingPlayer($data['backup_player']) : null,
             'statistics' => $data['statistics'] ?? [],

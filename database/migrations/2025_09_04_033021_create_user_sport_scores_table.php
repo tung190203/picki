@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('score_type');
             $table->decimal('score_value', 8, 2)->default(0);
             $table->timestamps();
-            $table->unique(['user_sport_id', 'score_type']); 
+            $table->unique(['user_sport_id', 'score_type']);
         });
     }
 

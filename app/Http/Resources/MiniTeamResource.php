@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MiniParticipant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -12,17 +13,19 @@ class MiniTeamResource extends JsonResource
     public function forMiniTournament(?int $miniTournamentId): static
     {
         $this->miniTournamentId = $miniTournamentId;
+
         return $this;
     }
 
     public function toArray(Request $request): array
     {
         $members = $this->resource?->members ?? collect();
+
         return [
             'id' => $this->id,
             'name' => $this->name,
             'members' => $members->map(function ($member) {
-                /** @var \App\Models\MiniParticipant|null $p */
+                /** @var MiniParticipant|null $p */
                 $p = $member->miniTournamentParticipant();
                 // Ưu tiên cờ is_guest từ chính MiniTeamMember (đã có sẵn khi tạo)
                 // để tránh phụ thuộc lookup MiniParticipant (có thể thiếu do data cũ).

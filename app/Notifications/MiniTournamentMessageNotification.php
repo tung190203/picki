@@ -47,7 +47,7 @@ class MiniTournamentMessageNotification extends Notification implements ShouldQu
     public function toBroadcast($notifiable)
     {
         return [
-            'data' => $this->toDatabase($notifiable)
+            'data' => $this->toDatabase($notifiable),
         ];
     }
 
@@ -60,19 +60,19 @@ class MiniTournamentMessageNotification extends Notification implements ShouldQu
         $body = match ($this->message->type) {
             'image' => 'Đã gửi một hình ảnh',
             'voice' => 'Đã gửi một đoạn ghi âm',
-            'file'  => 'Đã gửi một tệp đính kèm',
+            'file' => 'Đã gửi một tệp đính kèm',
             default => $this->message->content ?? 'Đã gửi một tin nhắn',
         };
 
         return [
             'title' => "[{$tourName}] {$senderName}",
-            'body'  => $body,
-            'data'  => [
-                'type'               => 'MINI_TOURNAMENT_CHAT',
+            'body' => $body,
+            'data' => [
+                'type' => 'MINI_TOURNAMENT_CHAT',
                 'mini_tournament_id' => (string) $this->message->mini_tournament_id,
-                'message_id'         => (string) $this->message->id,
-                'sender_id'          => (string) $this->message->user_id,
-                'action'             => 'open_chat',
+                'message_id' => (string) $this->message->id,
+                'sender_id' => (string) $this->message->user_id,
+                'action' => 'open_chat',
             ],
         ];
     }

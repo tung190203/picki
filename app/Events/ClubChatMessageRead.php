@@ -2,7 +2,6 @@
 
 namespace App\Events;
 
-use App\Models\Club\ClubChatMessage;
 use App\Models\Club\ClubChatRead;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -17,8 +16,7 @@ class ClubChatMessageRead implements ShouldBroadcast
         public int $clubId,
         public int $conversationId,
         public ClubChatRead $read
-    ) {
-    }
+    ) {}
 
     public function broadcastOn(): array
     {

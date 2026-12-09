@@ -22,6 +22,7 @@ class CleanupDeviceTokensCommand extends Command
         $deleted = DeviceToken::where('last_seen_at', '<', now()->subDays($days))->delete();
 
         $this->info("Đã xóa {$deleted} device token cũ hơn {$days} ngày.");
+
         return self::SUCCESS;
     }
 }

@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\TournamentScoringTypeInferrer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
-use App\Services\TournamentScoringTypeInferrer;
 
 class TournamentType extends Model
 {
@@ -38,7 +38,9 @@ class TournamentType extends Model
 
     // Format types
     const FORMAT_MIXED = 1;
+
     const FORMAT_ELIMINATION = 2;
+
     const FORMAT_ROUND_ROBIN = 3;
 
     const FORMATS = [
@@ -51,15 +53,22 @@ class TournamentType extends Model
 
     // Winning rules
     const WIN_RULE_ONE_POINT_AWAY = 1;
+
     const WIN_RULE_TWO_POINT_AWAY = 2;
 
     // Ranking criteria
     const RANKING_WIN_DRAW_LOSE_POINTS = 1;
+
     const RANKING_WIN_RATE = 2;
+
     const RANKING_SETS_WON = 3;
+
     const RANKING_POINTS_WON = 4;
+
     const RANKING_HEAD_TO_HEAD = 5;
+
     const RANKING_RANDOM_DRAW = 6;
+
     // Tổng số bàn/điểm ghi được (points_for DESC) — dùng để phân định khi
     // points + win_rate + sets_diff + point_diff vẫn bằng nhau giữa các Nhì/Ba.
     // Đặc biệt hữu ích khi so sánh chéo bảng (H2H không áp dụng được).
@@ -67,7 +76,9 @@ class TournamentType extends Model
 
     // Seeding rules
     const SEED_LEVEL = 1;
+
     const SEED_SAME_CLUB_AVOID = 2;
+
     const SEED_RANDOM = 3;
 
     const SEEDING_RULES = [
@@ -94,7 +105,7 @@ class TournamentType extends Model
         return self::formatLabels()[$this->format] ?? null;
     }
 
-    public $appends = ['format_label', 'num_legs_label', 'total_teams', 'total_matches','total_matches_per_team'];
+    public $appends = ['format_label', 'num_legs_label', 'total_teams', 'total_matches', 'total_matches_per_team'];
 
     public static function winningRuleLabels(): array
     {
@@ -145,7 +156,7 @@ class TournamentType extends Model
             'rules_file_path' => $customConfig['rules_file_path'] ?? null,
             'format_specific_config' => $customConfig['format_specific_config'] ?? null,
         ];
-    
+
         return self::create([
             'tournament_id' => $tournamentId,
             'format' => $format,
@@ -186,7 +197,7 @@ class TournamentType extends Model
                         self::RANKING_POINTS_WON,
                         self::RANKING_HEAD_TO_HEAD,
                         self::RANKING_RANDOM_DRAW,
-                        self::RANKING_GOALS_SCORED
+                        self::RANKING_GOALS_SCORED,
                     ],
                     'pool_stage' => [
                         'name' => 'Vòng bảng',
@@ -211,10 +222,10 @@ class TournamentType extends Model
                         self::RANKING_POINTS_WON,
                         self::RANKING_HEAD_TO_HEAD,
                         self::RANKING_RANDOM_DRAW,
-                        self::RANKING_GOALS_SCORED
+                        self::RANKING_GOALS_SCORED,
                     ],
                     'has_third_place_match' => false,
-                    'advanced_to_next_round' => false
+                    'advanced_to_next_round' => false,
                 ];
                 break;
 
@@ -227,7 +238,7 @@ class TournamentType extends Model
                         self::RANKING_POINTS_WON,
                         self::RANKING_HEAD_TO_HEAD,
                         self::RANKING_RANDOM_DRAW,
-                        self::RANKING_GOALS_SCORED
+                        self::RANKING_GOALS_SCORED,
                     ],
                 ];
                 break;
@@ -259,6 +270,7 @@ class TournamentType extends Model
     {
         return $this->hasMany(TeamRanking::class);
     }
+
     public function advancementRules()
     {
         return $this->hasMany(PoolAdvancementRule::class);
@@ -310,6 +322,7 @@ class TournamentType extends Model
         if (is_null($this->num_legs)) {
             return null;
         }
+
         return $this->num_legs === 1 ? 'Một lượt' : ($this->num_legs === 2 ? 'Hai lượt' : "{$this->num_legs} lượt");
     }
 
@@ -323,14 +336,15 @@ class TournamentType extends Model
         $numLegs = $this->num_legs ?? 1;
         $totalTeams = $this->tournament->max_team ?? null;
         $config = $this->format_specific_config ?? [];
-    
+
         if (!$totalTeams || $totalTeams < 2) {
             return 0;
         }
-    
+
         switch ($this->format) {
             case self::FORMAT_ROUND_ROBIN:
                 $matches = ($totalTeams * ($totalTeams - 1)) / 2;
+
                 return intval($matches * $numLegs);
             case self::FORMAT_ELIMINATION:
                 $hasThird = filter_var($config['has_third_place_match'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -338,8 +352,9 @@ class TournamentType extends Model
                 if ($hasThird && $totalTeams >= 3) {
                     $matches += 1;
                 }
+
                 return intval($matches * $numLegs);
-    
+
             case self::FORMAT_MIXED:
             default:
                 $configItem = $config[0] ?? [];
@@ -367,6 +382,7 @@ class TournamentType extends Model
                         $knockoutMatches += 1;
                     }
                 }
+
                 return intval($groupMatches + ($knockoutMatches * $numLegs));
         }
     }
@@ -376,14 +392,14 @@ class TournamentType extends Model
         $numLegs = $this->num_legs ?? 1;
         $totalTeams = $this->tournament->max_team ?? null;
         $config = $this->format_specific_config ?? [];
-    
+
         if (!$totalTeams || $totalTeams < 2) {
             return null;
         }
-    
+
         $min = 0;
         $max = 0;
-    
+
         switch ($this->format) {
             case self::FORMAT_ROUND_ROBIN:
                 $min = ($totalTeams - 1) * $numLegs;
@@ -397,7 +413,7 @@ class TournamentType extends Model
                     $max += (1 * $numLegs);
                 }
                 break;
-    
+
             case self::FORMAT_MIXED:
             default:
                 $configItem = $config[0] ?? [];
@@ -405,7 +421,7 @@ class TournamentType extends Model
                 $numGroups = max(1, intval($configItem['pool_stage']['number_competing_teams'] ?? 1));
                 $numAdvancing = max(0, intval($configItem['pool_stage']['num_advancing_teams'] ?? 0));
                 $hasThird = filter_var($configItem['has_third_place_match'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    
+
                 $totalTeams = max(2, intval($totalTeams));
                 $numLegs = max(1, intval($numLegs));
                 $base = intdiv($totalTeams, $numGroups);
@@ -415,7 +431,7 @@ class TournamentType extends Model
                 $minGroupMatchesPerTeam = max(0, ($minGroupSize - 1) * $numLegs);
                 $maxGroupMatchesPerTeam = max(0, ($maxGroupSize - 1) * $numLegs);
                 $qualified = min($numAdvancing * $numGroups, $totalTeams);
-    
+
                 $minKO = $maxKO = 0;
                 if ($qualified >= 2) {
                     $minKO = 1 * $numLegs;
@@ -428,12 +444,12 @@ class TournamentType extends Model
                 $max = $maxGroupMatchesPerTeam + $maxKO;
                 break;
         }
-    
+
         return [
             'min' => intval($min),
             'max' => intval($max),
         ];
-    }    
+    }
 
     public function isMixed(): bool
     {
@@ -463,6 +479,7 @@ class TournamentType extends Model
         }
         $first = (isset($rules[0]) && is_array($rules[0])) ? $rules[0] : [];
         $topLevel = array_filter($rules, fn ($key) => !is_int($key), ARRAY_FILTER_USE_KEY);
+
         return array_merge($first, $topLevel);
     }
 
@@ -476,6 +493,7 @@ class TournamentType extends Model
             return (string) $ruleConfig['scoring_type'];
         }
         $ppt = (int) ($this->tournament?->player_per_team ?? 2);
+
         return app(TournamentScoringTypeInferrer::class)->inferScoringType($ppt);
     }
 
@@ -487,6 +505,7 @@ class TournamentType extends Model
     public function getWinningRuleLabel(): ?string
     {
         $rule = $this->getMatchRuleConfig()['winning_rule'] ?? self::WIN_RULE_TWO_POINT_AWAY;
+
         return self::winningRuleLabels()[$rule] ?? null;
     }
 

@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHelper;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Exception;
 
 class VerificationController extends Controller
 {
@@ -29,6 +29,7 @@ class VerificationController extends Controller
             return ResponseHelper::error('Token xác minh không hợp lệ hoặc đã hết hạn.', 400);
         }
     }
+
     public function resend(Request $request)
     {
         $user = User::where('email', $request->email)->first();

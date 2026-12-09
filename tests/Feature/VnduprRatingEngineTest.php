@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompetitionLocation;
 use App\Models\Group;
 use App\Models\Matches;
-use App\Models\MatchResult;
 use App\Models\MatchStage;
-use App\Models\MatchStageMember;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\TeamMember;
@@ -52,9 +51,9 @@ class VnduprRatingEngineTest extends TestCase
         ], $attrs));
     }
 
-    private function makeLocation(): \App\Models\CompetitionLocation
+    private function makeLocation(): CompetitionLocation
     {
-        return \App\Models\CompetitionLocation::create([
+        return CompetitionLocation::create([
             'name' => 'Loc ' . uniqid(),
             'address' => '123 Test',
             'latitude' => 10.0,
@@ -142,14 +141,17 @@ class VnduprRatingEngineTest extends TestCase
                 'updated_at' => now(),
             ]);
         }
+
         return $usId;
     }
 
     public function test_rally_stage_uses_stage_score_not_cumulative(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u2 = $this->makeUser();
-        $u3 = $this->makeUser(); $u4 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser();
+        $u3 = $this->makeUser();
+        $u4 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
         $this->addTeamMember($ctx['teamB'], $u3);
@@ -181,8 +183,10 @@ class VnduprRatingEngineTest extends TestCase
     public function test_cumulative_not_used_as_stage_score(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u2 = $this->makeUser();
-        $u3 = $this->makeUser(); $u4 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser();
+        $u3 = $this->makeUser();
+        $u4 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
         $this->addTeamMember($ctx['teamB'], $u3);
@@ -237,9 +241,11 @@ class VnduprRatingEngineTest extends TestCase
     public function test_non_participant_user_not_rated_in_stage(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u2 = $this->makeUser(); // 2 user tham gia stage
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser(); // 2 user tham gia stage
         $uBench = $this->makeUser(); // user thuộc team nhưng không tham gia stage
-        $u3 = $this->makeUser(); $u4 = $this->makeUser();
+        $u3 = $this->makeUser();
+        $u4 = $this->makeUser();
 
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
@@ -281,7 +287,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_user_in_multiple_stages_has_distinct_history(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);
@@ -308,7 +315,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_retry_does_not_create_duplicate(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);
@@ -327,7 +335,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_concurrent_engine_calls_no_duplicate(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);
@@ -373,7 +382,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_stage_revision_reverses_old_and_recomputes(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);
@@ -429,7 +439,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_stage_unconfirm_clears_history(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);
@@ -470,8 +481,10 @@ class VnduprRatingEngineTest extends TestCase
         );
         $ctx['type']->save();
 
-        $u1 = $this->makeUser(); $u2 = $this->makeUser();
-        $u3 = $this->makeUser(); $u4 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser();
+        $u3 = $this->makeUser();
+        $u4 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
         $this->addTeamMember($ctx['teamB'], $u3);
@@ -524,7 +537,8 @@ class VnduprRatingEngineTest extends TestCase
     public function test_leaderboard_unaffected(): void
     {
         $ctx = $this->makeRallyContext(3);
-        $u1 = $this->makeUser(); $u3 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u3 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamB'], $u3);
         $this->seedUserSport($u1, $ctx['sport']->id, 3.0);

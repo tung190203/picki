@@ -6,7 +6,6 @@ use App\Enums\PaymentStatusEnum;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\TeamLeaderboardResource;
 use App\Models\Club\Club;
-use App\Models\Club\ClubMember;
 use App\Models\Matches;
 use App\Models\Participant;
 use App\Models\Sport;
@@ -35,9 +34,9 @@ class LeaderboardController extends Controller
     public function index(Request $request, ?int $tournamentId = null)
     {
         $validated = $request->validate([
-            'per_page'       => 'sometimes|integer|min:1|max:200',
-            'sport_id'       => 'sometimes|integer|exists:sports,id',
-            'tournament_id'  => 'sometimes|integer|exists:tournaments,id',
+            'per_page' => 'sometimes|integer|min:1|max:200',
+            'sport_id' => 'sometimes|integer|exists:sports,id',
+            'tournament_id' => 'sometimes|integer|exists:tournaments,id',
         ]);
 
         $perPage = $validated['per_page'] ?? 15;
@@ -162,8 +161,8 @@ class LeaderboardController extends Controller
                 $rankLabel = $rankInfo['rank_label'] ?? null;
                 $isChampion = (bool) ($rankInfo['is_champion'] ?? false);
 
-                $tournamentTypes = $teamRankings->map(fn($r) => [
-                    'id'   => $r->tournamentType->id,
+                $tournamentTypes = $teamRankings->map(fn ($r) => [
+                    'id' => $r->tournamentType->id,
                     'name' => $r->tournamentType->format_label ?? 'N/A',
                 ])->values()->all();
 
@@ -173,40 +172,44 @@ class LeaderboardController extends Controller
                 // User thật (members) — match participant theo user_id
                 $realMembers = $team->members->map(function ($m) use ($participants) {
                     $participant = $participants->get($m->id);
+
                     return [
-                        'id'            => $m->id,
-                        'full_name'     => $m->full_name,
-                        'avatar_url'    => $m->avatar_url,
-                        'is_guest'      => false,
-                        'participant'   => $participant ? [
-                            'id'                  => $participant->id,
-                            'is_confirmed'        => (bool) $participant->is_confirmed,
-                            'is_guest'            => (bool) $participant->is_guest,
+                        'id' => $m->id,
+                        'full_name' => $m->full_name,
+                        'avatar_url' => $m->avatar_url,
+                        'is_guest' => false,
+                        'participant' => $participant ? [
+                            'id' => $participant->id,
+                            'is_confirmed' => (bool) $participant->is_confirmed,
+                            'is_guest' => (bool) $participant->is_guest,
                             'is_pending_confirmation' => (bool) $participant->is_pending_confirmation,
-                            'is_absent'           => (bool) $participant->is_absent,
-                            'guarantor_user_id'   => $participant->guarantor_user_id,
-                            'checked_in_at'       => $participant->checked_in_at?->toIsoString(),
+                            'is_absent' => (bool) $participant->is_absent,
+                            'guarantor_user_id' => $participant->guarantor_user_id,
+                            'checked_in_at' => $participant->checked_in_at?->toIsoString(),
                         ] : null,
                     ];
                 });
 
                 // Guest/user ảo (guestMembers) — match participant theo participant_id
-                $guestMembers = $team->guestMembers->map(function ($tm) use ($participants) {
+                $guestMembers = $team->guestMembers->map(function ($tm) {
                     $p = $tm->participant;
-                    if (!$p) return null;
+                    if (!$p) {
+                        return null;
+                    }
+
                     return [
-                        'id'            => $p->id,
-                        'full_name'     => $p->guest_name ?? 'Thành viên ảo',
-                        'avatar_url'    => $p->guest_avatar,
-                        'is_guest'      => true,
-                        'participant'   => [
-                            'id'                  => $p->id,
-                            'is_confirmed'        => (bool) $p->is_confirmed,
-                            'is_guest'            => (bool) $p->is_guest,
+                        'id' => $p->id,
+                        'full_name' => $p->guest_name ?? 'Thành viên ảo',
+                        'avatar_url' => $p->guest_avatar,
+                        'is_guest' => true,
+                        'participant' => [
+                            'id' => $p->id,
+                            'is_confirmed' => (bool) $p->is_confirmed,
+                            'is_guest' => (bool) $p->is_guest,
                             'is_pending_confirmation' => (bool) $p->is_pending_confirmation,
-                            'is_absent'           => (bool) $p->is_absent,
-                            'guarantor_user_id'   => $p->guarantor_user_id,
-                            'checked_in_at'       => $p->checked_in_at?->toIsoString(),
+                            'is_absent' => (bool) $p->is_absent,
+                            'guarantor_user_id' => $p->guarantor_user_id,
+                            'checked_in_at' => $p->checked_in_at?->toIsoString(),
                         ],
                     ];
                 })->filter()->values();
@@ -248,6 +251,7 @@ class LeaderboardController extends Controller
                 if (($a['total_matches'] ?? 0) !== ($b['total_matches'] ?? 0)) {
                     return ($b['total_matches'] ?? 0) <=> ($a['total_matches'] ?? 0);
                 }
+
                 return $a['team']->id <=> $b['team']->id;
             })
             ->values()
@@ -256,20 +260,20 @@ class LeaderboardController extends Controller
                 $finalRank = (int) ($item['rank'] ?? ($index + 1));
 
                 return new TeamLeaderboardResource([
-                    'id'            => $item['team']->id,
-                    'name'          => $item['team']->name,
-                    'avatar'        => $item['avatar'],
+                    'id' => $item['team']->id,
+                    'name' => $item['team']->name,
+                    'avatar' => $item['avatar'],
                     'total_vndupr' => $item['total_vndupr'],
-                    'members'       => $item['members'],
+                    'members' => $item['members'],
                     'tournament_types' => $item['tournament_types'],
-                    'is_my_team'    => $item['is_my_team'],
+                    'is_my_team' => $item['is_my_team'],
                 ], $finalRank, $item['total_matches'], $item['win_rate'], $item['last_round'], $item['rank_label']);
             })
             ->take($perPage);
 
         return ResponseHelper::success([
             'leaderboard' => $leaderboard->values(),
-            'is_final'   => $isFinal,
+            'is_final' => $isFinal,
         ], 'Lấy dữ liệu leaderboard thành công');
     }
 
@@ -314,12 +318,12 @@ class LeaderboardController extends Controller
 
         $stats = [];
         foreach ($teamIds as $teamId) {
-            $row = $statsRaw->first(fn($r) => $r->team_id == $teamId);
+            $row = $statsRaw->first(fn ($r) => $r->team_id == $teamId);
             $stats[$teamId] = [
                 'total_matches' => (int) ($row->total ?? 0),
-                'win_rate'      => $row && $row->total > 0 ? round(($row->wins / $row->total) * 100, 2) : 0,
-                'total_vndupr'  => 0,
-                'last_round'    => $lastRoundByTeam[(int) $teamId] ?? null,
+                'win_rate' => $row && $row->total > 0 ? round(($row->wins / $row->total) * 100, 2) : 0,
+                'total_vndupr' => 0,
+                'last_round' => $lastRoundByTeam[(int) $teamId] ?? null,
             ];
         }
 
@@ -414,8 +418,8 @@ class LeaderboardController extends Controller
                     if ($existing === null || $round > $existing['round']) {
                         $teamProgress[$tid][$key] = [
                             'type_id' => (int) $m->tournament_type_id,
-                            'branch'  => $branch,
-                            'round'   => $round,
+                            'branch' => $branch,
+                            'round' => $round,
                         ];
                     }
                 }
@@ -445,6 +449,7 @@ class LeaderboardController extends Controller
     private function formatKnockoutRoundLabel(int $finalRound, int $round): string
     {
         $distance = $finalRound - $round;
+
         return match ($distance) {
             0 => 'Chung kết',
             1 => 'Bán kết',
@@ -453,16 +458,22 @@ class LeaderboardController extends Controller
             4 => 'Vòng 1/16',
             default => "Vòng {$round}",
         };
-    }    private function loadVnduprAvg(array &$stats, $teamIds, int $sportId, int $tournamentId): void
+    }
+
+    private function loadVnduprAvg(array &$stats, $teamIds, int $sportId, int $tournamentId): void
     {
-        if (empty($stats)) return;
+        if (empty($stats)) {
+            return;
+        }
 
         $teams = Team::with(['members.sports' => function ($q) use ($sportId) {
             $q->where('sport_id', $sportId);
         }])->whereIn('id', $teamIds)->get();
 
-        $allMemberIds = $teams->flatMap(fn($t) => $t->members->pluck('id'))->filter()->unique()->values()->all();
-        if (empty($allMemberIds)) return;
+        $allMemberIds = $teams->flatMap(fn ($t) => $t->members->pluck('id'))->filter()->unique()->values()->all();
+        if (empty($allMemberIds)) {
+            return;
+        }
 
         // Load guest participants: use estimated_level instead of vndupr_score
         $guestScores = [];
@@ -473,7 +484,7 @@ class LeaderboardController extends Controller
                 ->whereNotNull('estimated_level')
                 ->get()
                 ->keyBy('user_id')
-                ->map(fn($p) => (float) $p->estimated_level);
+                ->map(fn ($p) => (float) $p->estimated_level);
         }
 
         $allUserSportIds = collect();
@@ -495,7 +506,9 @@ class LeaderboardController extends Controller
         if ($allUserSportIds->isEmpty()) {
             // Only guests in team — use estimated_level totals
             foreach ($teams as $team) {
-                if (!isset($stats[$team->id])) continue;
+                if (!isset($stats[$team->id])) {
+                    continue;
+                }
                 $teamScores = [];
                 foreach ($team->members as $member) {
                     if ($guestScores->has($member->id)) {
@@ -505,6 +518,7 @@ class LeaderboardController extends Controller
                 $stats[$team->id]['total_vndupr'] = !empty($teamScores)
                     ? round(array_sum($teamScores), 3) : 0.0;
             }
+
             return;
         }
 
@@ -512,7 +526,7 @@ class LeaderboardController extends Controller
             ->where('score_type', UserSportScore::VNDUPR_SCORE)
             ->get()
             ->groupBy('user_sport_id')
-            ->map(fn($col) => $col->sortByDesc('created_at')->first());
+            ->map(fn ($col) => $col->sortByDesc('created_at')->first());
 
         foreach ($teams as $team) {
             $scores = [];
@@ -520,6 +534,7 @@ class LeaderboardController extends Controller
                 // Guest: use estimated_level
                 if ($guestScores->has($member->id)) {
                     $scores[] = $guestScores->get($member->id);
+
                     continue;
                 }
                 // Real user: use vndupr_score from UserSportScore
@@ -541,10 +556,10 @@ class LeaderboardController extends Controller
     public function getLeaderboard(Request $request)
     {
         $validated = $request->validate([
-            'scope'    => 'required|in:all,club,friend,allClubs,top50,top100',
-            'club_id'  => 'required_if:scope,club|integer|exists:clubs,id',
+            'scope' => 'required|in:all,club,friend,allClubs,top50,top100',
+            'club_id' => 'required_if:scope,club|integer|exists:clubs,id',
             'per_page' => 'sometimes|integer|min:1|max:100',
-            'page'     => 'sometimes|integer|min:1',
+            'page' => 'sometimes|integer|min:1',
         ]);
 
         $scope = $validated['scope'];
@@ -596,12 +611,12 @@ class LeaderboardController extends Controller
             $leaderboardData = $this->getSystemLeaderboard($sportId, $perPage, $page);
 
             return ResponseHelper::success([
-                'scope'       => $scope,
+                'scope' => $scope,
                 'leaderboard' => $leaderboardData['items'],
-                'meta'        => [
-                    'total'     => $leaderboardData['total'],
-                    'per_page'  => $perPage,
-                    'page'      => $page,
+                'meta' => [
+                    'total' => $leaderboardData['total'],
+                    'per_page' => $perPage,
+                    'page' => $page,
                     'last_page' => $leaderboardData['last_page'],
                 ],
             ], 'Lấy bảng xếp hạng thành công');
@@ -611,12 +626,12 @@ class LeaderboardController extends Controller
             $leaderboardData = $this->getSystemLeaderboard($sportId, $perPage, $page);
 
             return ResponseHelper::success([
-                'scope'       => $scope,
+                'scope' => $scope,
                 'leaderboard' => $leaderboardData['items'],
-                'meta'        => [
-                    'total'     => $leaderboardData['total'],
-                    'per_page'  => $perPage,
-                    'page'      => $page,
+                'meta' => [
+                    'total' => $leaderboardData['total'],
+                    'per_page' => $perPage,
+                    'page' => $page,
                     'last_page' => $leaderboardData['last_page'],
                 ],
             ], 'Lấy bảng xếp hạng thành công');
@@ -626,12 +641,12 @@ class LeaderboardController extends Controller
             $leaderboardData = $this->getSystemLeaderboard($sportId, $perPage, $page, 100);
 
             return ResponseHelper::success([
-                'scope'       => $scope,
+                'scope' => $scope,
                 'leaderboard' => $leaderboardData['items'],
-                'meta'        => [
-                    'total'     => $leaderboardData['total'],
-                    'per_page'  => $perPage,
-                    'page'      => $page,
+                'meta' => [
+                    'total' => $leaderboardData['total'],
+                    'per_page' => $perPage,
+                    'page' => $page,
                     'last_page' => $leaderboardData['last_page'],
                 ],
             ], 'Lấy bảng xếp hạng thành công');
@@ -641,29 +656,29 @@ class LeaderboardController extends Controller
             $leaderboardData = $this->getAllClubsLeaderboard($perPage, $page);
 
             return ResponseHelper::success([
-                'scope'       => $scope,
+                'scope' => $scope,
                 'leaderboard' => $leaderboardData['items'],
-                'meta'        => [
-                    'total'     => $leaderboardData['total'],
-                    'per_page'  => $perPage,
-                    'page'      => $page,
+                'meta' => [
+                    'total' => $leaderboardData['total'],
+                    'per_page' => $perPage,
+                    'page' => $page,
                     'last_page' => $leaderboardData['last_page'],
                 ],
             ], 'Lấy bảng xếp hạng club thành công');
         }
 
         $leaderboardData = match ($scope) {
-            'club'   => $this->getClubLeaderboard((int) $validated['club_id'], $sportId, $perPage, $page),
+            'club' => $this->getClubLeaderboard((int) $validated['club_id'], $sportId, $perPage, $page),
             'friend' => $this->getFriendsLeaderboard($sportId, $perPage, $page),
         };
 
         return ResponseHelper::success([
-            'scope'       => $scope,
+            'scope' => $scope,
             'leaderboard' => $leaderboardData['items'],
-            'meta'        => [
-                'total'     => $leaderboardData['total'],
-                'per_page'  => $perPage,
-                'page'      => $page,
+            'meta' => [
+                'total' => $leaderboardData['total'],
+                'per_page' => $perPage,
+                'page' => $page,
                 'last_page' => $leaderboardData['last_page'],
             ],
         ], 'Lấy bảng xếp hạng thành công');
@@ -747,23 +762,24 @@ class LeaderboardController extends Controller
 
         $items = $leaderboard->map(function ($user) use ($weeklyChanges) {
             $badgesData = $this->formatUserBadges($user->userBadges->all());
+
             return [
-                'id'           => $user->id,
-                'full_name'    => $user->full_name,
-                'visibility'   => $user->visibility,
-                'avatar_url'   => $user->avatar_url,
-                'rank'         => (int) $user->rank,
+                'id' => $user->id,
+                'full_name' => $user->full_name,
+                'visibility' => $user->visibility,
+                'avatar_url' => $user->avatar_url,
+                'rank' => (int) $user->rank,
                 'vndupr_score' => round((float) $user->vndupr_score, 3),
                 'weekly_change' => $weeklyChanges[$user->id] ?? null,
-                'clubs'        => $user->clubs->map(fn($c) => ['id' => $c->id, 'name' => $c->name]),
-                'badges'       => $badgesData['badges'],
+                'clubs' => $user->clubs->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]),
+                'badges' => $badgesData['badges'],
                 'primary_badge' => $badgesData['primary_badge'],
             ];
         });
 
         return [
-            'items'     => $items,
-            'total'     => $total,
+            'items' => $items,
+            'total' => $total,
             'last_page' => (int) ceil($total / $perPage),
         ];
     }
@@ -813,23 +829,24 @@ class LeaderboardController extends Controller
 
         $items = $leaderboard->map(function ($user, $index) use ($page, $perPage, $weeklyChanges) {
             $badgesData = $this->formatUserBadges($user->userBadges->all());
+
             return [
-                'id'         => $user->id,
-                'full_name'  => $user->full_name,
+                'id' => $user->id,
+                'full_name' => $user->full_name,
                 'visibility' => $user->visibility,
-                'avatar_url'  => $user->avatar_url,
-                'rank'       => ($page - 1) * $perPage + $index + 1,
+                'avatar_url' => $user->avatar_url,
+                'rank' => ($page - 1) * $perPage + $index + 1,
                 'vndupr_score' => round((float) $user->vndupr_score, 3),
                 'weekly_change' => $weeklyChanges[$user->id] ?? null,
-                'clubs'      => $user->clubs->map(fn($c) => ['id' => $c->id, 'name' => $c->name]),
-                'badges'     => $badgesData['badges'],
+                'clubs' => $user->clubs->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]),
+                'badges' => $badgesData['badges'],
                 'primary_badge' => $badgesData['primary_badge'],
             ];
         });
 
         return [
-            'items'    => $items,
-            'total'    => $total,
+            'items' => $items,
+            'total' => $total,
             'last_page' => $lastPage,
         ];
     }
@@ -840,7 +857,7 @@ class LeaderboardController extends Controller
         if (!$user) {
             return ['items' => [], 'total' => 0, 'last_page' => 1];
         }
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $friendIds = $user->friends()->pluck('users.id');
         if ($friendIds->isEmpty()) {
             return ['items' => [], 'total' => 0, 'last_page' => 1];
@@ -883,23 +900,24 @@ class LeaderboardController extends Controller
 
         $items = $leaderboard->map(function ($user, $index) use ($page, $perPage, $weeklyChanges) {
             $badgesData = $this->formatUserBadges($user->userBadges->all());
+
             return [
-                'id'         => $user->id,
-                'full_name'  => $user->full_name,
+                'id' => $user->id,
+                'full_name' => $user->full_name,
                 'visibility' => $user->visibility,
-                'avatar_url'  => $user->avatar_url,
-                'rank'       => ($page - 1) * $perPage + $index + 1,
+                'avatar_url' => $user->avatar_url,
+                'rank' => ($page - 1) * $perPage + $index + 1,
                 'vndupr_score' => round((float) $user->vndupr_score, 3),
                 'weekly_change' => $weeklyChanges[$user->id] ?? null,
-                'clubs'      => $user->clubs->map(fn($c) => ['id' => $c->id, 'name' => $c->name]),
-                'badges'     => $badgesData['badges'],
+                'clubs' => $user->clubs->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]),
+                'badges' => $badgesData['badges'],
                 'primary_badge' => $badgesData['primary_badge'],
             ];
         });
 
         return [
-            'items'    => $items,
-            'total'    => $total,
+            'items' => $items,
+            'total' => $total,
             'last_page' => $lastPage,
         ];
     }
@@ -914,8 +932,7 @@ class LeaderboardController extends Controller
             ->get();
 
         // Batch load vndupr scores for all users in all clubs
-        $allMemberUserIds = $clubs->flatMap(fn($club) =>
-            $club->members->pluck('user_id')
+        $allMemberUserIds = $clubs->flatMap(fn ($club) => $club->members->pluck('user_id')
         )->filter()->unique()->values()->toArray();
 
         $userMaxScores = [];
@@ -937,10 +954,11 @@ class LeaderboardController extends Controller
         // Calculate max score per club using pre-loaded data
         $clubs = $clubs->map(function ($club) use ($userMaxScores) {
             $maxScore = $club->members
-                ->map(fn($m) => $userMaxScores[$m->user_id] ?? null)
+                ->map(fn ($m) => $userMaxScores[$m->user_id] ?? null)
                 ->filter()
                 ->max();
             $club->max_score = (float) ($maxScore ?? 0);
+
             return $club;
         })->sortByDesc('max_score');
 
@@ -950,19 +968,19 @@ class LeaderboardController extends Controller
 
         $items = $paginated->map(function ($club, $index) use ($page, $perPage) {
             return [
-                'id'               => $club->id,
-                'name'             => $club->name,
-                'logo_url'         => $club->logo_url,
-                'is_verified'      => (bool) $club->is_verified,
+                'id' => $club->id,
+                'name' => $club->name,
+                'logo_url' => $club->logo_url,
+                'is_verified' => (bool) $club->is_verified,
                 'quantity_members' => $club->members->count() + (int) ($club->virtual_members_count ?? 0),
-                'max_score'        => $club->max_score,
-                'rank'             => ($page - 1) * $perPage + $index + 1,
+                'max_score' => $club->max_score,
+                'rank' => ($page - 1) * $perPage + $index + 1,
             ];
         });
 
         return [
-            'items'     => $items,
-            'total'     => $total,
+            'items' => $items,
+            'total' => $total,
             'last_page' => (int) ceil($total / $perPage),
         ];
     }
@@ -1000,6 +1018,7 @@ class LeaderboardController extends Controller
         usort($validUserBadges, function ($a, $b) {
             $pA = (int) ($a->badge->priority ?? 0);
             $pB = (int) ($b->badge->priority ?? 0);
+
             return $pB <=> $pA;
         });
 

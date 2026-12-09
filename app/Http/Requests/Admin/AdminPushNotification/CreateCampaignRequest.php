@@ -75,6 +75,7 @@ class CreateCampaignRequest extends FormRequest
             if (($data['action_type'] ?? null) !== ActionType::NONE->value) {
                 if (empty($data['action_id'])) {
                     $validator->errors()->add('action_id', 'Vui lòng chọn đối tượng hành động');
+
                     return;
                 }
 
@@ -113,10 +114,12 @@ class CreateCampaignRequest extends FormRequest
             case RecipientType::CLUB->value:
                 if (empty($config) || !is_array($config)) {
                     $validator->errors()->add('recipient_config', 'Cấu hình người nhận không hợp lệ');
+
                     return;
                 }
                 if (empty($config['club_id'])) {
                     $validator->errors()->add('recipient_config.club_id', 'Vui lòng chọn câu lạc bộ');
+
                     return;
                 }
                 if (!DB::table('clubs')->where('id', $config['club_id'])->exists()) {
@@ -127,10 +130,12 @@ class CreateCampaignRequest extends FormRequest
             case RecipientType::ACTIVITY->value:
                 if (empty($config) || !is_array($config)) {
                     $validator->errors()->add('recipient_config', 'Cấu hình người nhận không hợp lệ');
+
                     return;
                 }
                 if (empty($config['level'])) {
                     $validator->errors()->add('recipient_config.level', 'Vui lòng chọn mức độ hoạt động');
+
                     return;
                 }
                 $validLevels = ['HOT', 'WARM', 'COLD'];
@@ -143,6 +148,7 @@ class CreateCampaignRequest extends FormRequest
                 $userIds = $config['user_ids'] ?? [];
                 if (empty($userIds) || !is_array($userIds)) {
                     $validator->errors()->add('recipient_config.user_ids', 'Vui lòng chọn ít nhất 1 người dùng');
+
                     return;
                 }
                 if (count($userIds) > 1000) {

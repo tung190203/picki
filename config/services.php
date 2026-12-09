@@ -17,6 +17,7 @@ if (!function_exists('getCaCertPath')) {
         $envPath = env('CURL_CERT_PATH');
         if ($envPath && file_exists($envPath)) {
             $path = $envPath;
+
             return $path;
         }
 
@@ -31,6 +32,7 @@ if (!function_exists('getCaCertPath')) {
         foreach ($commonPaths as $p) {
             if (file_exists($p)) {
                 $path = $p;
+
                 return $path;
             }
         }
@@ -39,10 +41,12 @@ if (!function_exists('getCaCertPath')) {
         $curlCainfo = ini_get('curl.cainfo');
         if ($curlCainfo && file_exists($curlCainfo)) {
             $path = $curlCainfo;
+
             return $path;
         }
 
         $path = false;
+
         return $path;
     }
 }

@@ -2,10 +2,10 @@
 
 namespace App\Rules;
 
-use Closure;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Carbon\Carbon;
+use Closure;
 use Exception;
+use Illuminate\Contracts\Validation\ValidationRule;
 
 class ValidRecurringSchedule implements ValidationRule
 {
@@ -17,11 +17,13 @@ class ValidRecurringSchedule implements ValidationRule
 
         if (!is_array($value)) {
             $fail('Lịch lặp lại phải là một object JSON hợp lệ.');
+
             return;
         }
 
         if (!isset($value['period'])) {
             $fail('Lịch lặp lại phải có field "period".');
+
             return;
         }
 
@@ -30,6 +32,7 @@ class ValidRecurringSchedule implements ValidationRule
 
         if (!in_array($period, $validPeriods)) {
             $fail('Field "period" phải là một trong: weekly, monthly, quarterly, yearly.');
+
             return;
         }
 
@@ -50,23 +53,27 @@ class ValidRecurringSchedule implements ValidationRule
     {
         if (!isset($value['week_days']) || !is_array($value['week_days'])) {
             $fail('Với period "weekly", field "week_days" phải là một array.');
+
             return;
         }
 
         if (empty($value['week_days'])) {
             $fail('Field "week_days" không được để trống.');
+
             return;
         }
 
         foreach ($value['week_days'] as $day) {
             if (!is_numeric($day) || $day < 0 || $day > 6) {
                 $fail('Mỗi ngày trong "week_days" phải là số từ 0 đến 6 (0=CN, 1=T2, ..., 6=T7).');
+
                 return;
             }
         }
 
         if (isset($value['recurring_date']) && $value['recurring_date'] !== null) {
             $fail('Với period "weekly", field "recurring_date" phải là null.');
+
             return;
         }
     }
@@ -75,17 +82,20 @@ class ValidRecurringSchedule implements ValidationRule
     {
         if (isset($value['week_days']) && $value['week_days'] !== null) {
             $fail("Với period \"{$period}\", field \"week_days\" phải là null.");
+
             return;
         }
 
         if (!isset($value['recurring_date']) || !is_string($value['recurring_date'])) {
             $fail("Với period \"{$period}\", field \"recurring_date\" phải là một string.");
+
             return;
         }
 
         $dateString = $value['recurring_date'];
         if (!$this->isValidDateString($dateString)) {
             $fail('Field "recurring_date" phải là ngày hợp lệ với format: dd/MM/yyyy, dd-MM-yyyy, yyyy-MM-dd, hoặc yyyy-MM-dd HH:mm:ss.');
+
             return;
         }
     }

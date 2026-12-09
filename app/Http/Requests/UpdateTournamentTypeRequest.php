@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Models\TournamentType;
 use App\Services\TournamentScoringTypeInferrer;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
-use App\Models\TournamentType;
 
 class UpdateTournamentTypeRequest extends FormRequest
 {

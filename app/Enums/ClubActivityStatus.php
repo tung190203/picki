@@ -11,7 +11,7 @@ enum ClubActivityStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Scheduled => 'Đã lên lịch',
             self::Ongoing => 'Đang diễn ra',
             self::Completed => 'Đã hoàn thành',

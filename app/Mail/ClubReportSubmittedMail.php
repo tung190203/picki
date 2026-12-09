@@ -15,12 +15,12 @@ class ClubReportSubmittedMail extends Mailable
 
     public function __construct(
         public ClubReport $report
-    ) {
-    }
+    ) {}
 
     public function envelope(): Envelope
     {
         $clubName = $this->report->club?->name ?? 'CLB';
+
         return new Envelope(
             subject: "Báo cáo CLB mới - {$clubName}",
         );

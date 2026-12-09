@@ -13,10 +13,15 @@ class MiniTournamentMemberAdded implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public int $miniTournamentId;
+
     public string $miniTournamentName;
+
     public array $memberData;
+
     public string $memberType;
+
     public string $action = 'member_added';
+
     public string $eventType = 'mini_tournament';
 
     public function __construct(int $miniTournamentId, string $miniTournamentName, array $memberData, string $memberType = 'participant')

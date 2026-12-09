@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompetitionLocation;
 use App\Models\Sport;
+use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
 use App\Models\User;
@@ -31,9 +33,9 @@ class StoreTournamentRequestTest extends TestCase
         ]);
     }
 
-    protected function makeLocation(): \App\Models\CompetitionLocation
+    protected function makeLocation(): CompetitionLocation
     {
-        return \App\Models\CompetitionLocation::create([
+        return CompetitionLocation::create([
             'name' => 'Test Location ' . uniqid(),
             'address' => '123 Test Street',
             'latitude' => 10.0,
@@ -79,8 +81,8 @@ class StoreTournamentRequestTest extends TestCase
             'duration' => 1,
         ]);
 
-        \App\Models\Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
-        \App\Models\Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
 
         $type = TournamentType::createWithFormat($tournament->id, TournamentType::FORMAT_MIXED, [
             'match_rules' => [
@@ -189,8 +191,8 @@ class StoreTournamentRequestTest extends TestCase
         ]);
 
         // 2. Create tournament type (side-out)
-        \App\Models\Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
-        \App\Models\Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
 
         $payload = [
             'tournament_id' => $tournament->id,
@@ -240,8 +242,8 @@ class StoreTournamentRequestTest extends TestCase
             'duration' => 1,
         ]);
 
-        \App\Models\Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
-        \App\Models\Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
+        Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
 
         $payload = [
             'tournament_id' => $tournament->id,

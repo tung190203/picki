@@ -15,13 +15,13 @@ class MiniMatchResultResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'              => $this->id,
-            'mini_match_id'   => $this->mini_match_id,
+            'id' => $this->id,
+            'mini_match_id' => $this->mini_match_id,
             'team' => (new MiniTeamResource($this->whenLoaded('team')))->forMiniTournament(
                 $this->miniMatch?->mini_tournament_id
             ),
-            'score'           => $this->score,
-            'won_set'       => $this->won_set,
+            'score' => $this->score,
+            'won_set' => $this->won_set,
         ];
     }
 }

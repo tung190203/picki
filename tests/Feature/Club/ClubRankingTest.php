@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Club;
 
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
@@ -11,6 +11,7 @@ use App\Models\Sport;
 use App\Models\User;
 use App\Models\UserSport;
 use App\Models\UserSportScore;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -59,7 +60,7 @@ class ClubRankingTest extends TestCase
         ]);
     }
 
-    private function follow(User $user, Club $club, ?\Carbon\Carbon $when = null): void
+    private function follow(User $user, Club $club, ?Carbon $when = null): void
     {
         // Use a unique offset (1s apart) so the order is stable regardless of clock.
         DB::table('follows')->insert([
@@ -158,6 +159,7 @@ class ClubRankingTest extends TestCase
             $m1 = $this->makeUser();
             $this->setVndupr($m1, $score);
             $this->makeMember($club, $m1);
+
             return $club;
         };
         $club1 = $buildClub(3.0);
@@ -179,8 +181,8 @@ class ClubRankingTest extends TestCase
     {
         $viewer = $this->makeUser();
         $near = $this->makeClub(['name' => 'Near',  'latitude' => 10.780, 'longitude' => 106.701]);
-        $mid  = $this->makeClub(['name' => 'Mid',   'latitude' => 10.821, 'longitude' => 106.701]);
-        $far  = $this->makeClub(['name' => 'Far',   'latitude' => 10.846, 'longitude' => 106.701]);
+        $mid = $this->makeClub(['name' => 'Mid',   'latitude' => 10.821, 'longitude' => 106.701]);
+        $far = $this->makeClub(['name' => 'Far',   'latitude' => 10.846, 'longitude' => 106.701]);
 
         $resp = $this->actingAs($viewer)
             ->getJson('/api/clubs/suggest', [
@@ -192,8 +194,8 @@ class ClubRankingTest extends TestCase
 
         $this->assertCount(3, $data);
         $this->assertSame($near->id, $data[0]['id']);
-        $this->assertSame($mid->id,  $data[1]['id']);
-        $this->assertSame($far->id,  $data[2]['id']);
+        $this->assertSame($mid->id, $data[1]['id']);
+        $this->assertSame($far->id, $data[2]['id']);
 
         $this->assertLessThan($data[1]['distance'], $data[0]['distance']);
         $this->assertLessThan($data[2]['distance'], $data[1]['distance']);

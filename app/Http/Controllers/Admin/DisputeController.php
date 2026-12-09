@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Events\SuperAdmin\DisputeOpened;
 use App\Events\SuperAdmin\DisputeResolved;
-use App\Http\Controllers\Controller;
 use App\Helpers\ResponseHelper;
+use App\Http\Controllers\Controller;
 use App\Models\Dispute;
 use App\Models\MiniMatch;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ class DisputeController extends Controller
 
         $disputes = Dispute::query()
             ->with(['user'])
-            ->when($validated['status'] ?? null, fn($q, $s) => $q->where('status', $s))
+            ->when($validated['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->orderBy('created_at', 'desc')
             ->paginate($validated['limit'] ?? 15, ['*'], 'page', $validated['page'] ?? 1);
 

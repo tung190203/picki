@@ -11,7 +11,7 @@ enum ClubNotificationPriority: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Low => 'Thấp',
             self::Normal => 'Bình thường',
             self::High => 'Cao',

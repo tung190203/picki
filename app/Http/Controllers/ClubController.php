@@ -29,7 +29,6 @@ use App\Services\Club\ClubDetailAssembler;
 use App\Services\Club\ClubLeaderboardService;
 use App\Services\Club\ClubService;
 use App\Services\GeocodingService;
-use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -41,8 +40,7 @@ class ClubController extends Controller
         protected ClubLeaderboardService $leaderboardService,
         protected ClubDetailAssembler $clubDetailAssembler,
         protected GeocodingService $geocodingService
-    ) {
-    }
+    ) {}
 
     public function index(GetClubsRequest $request)
     {
@@ -58,7 +56,7 @@ class ClubController extends Controller
             return ResponseHelper::success([
                 'data' => MapClubResource::collection($clubs),
                 'meta' => [
-                    'total'    => $clubs->count(),
+                    'total' => $clubs->count(),
                     'map_mode' => true,
                 ],
             ], 'Lấy danh sách câu lạc bộ cho bản đồ thành công');
@@ -76,9 +74,9 @@ class ClubController extends Controller
 
         $meta = [
             'current_page' => $clubs->currentPage(),
-            'last_page'    => $clubs->lastPage(),
-            'per_page'     => $clubs->perPage(),
-            'total'        => $clubs->total(),
+            'last_page' => $clubs->lastPage(),
+            'per_page' => $clubs->perPage(),
+            'total' => $clubs->total(),
         ];
 
         return ResponseHelper::success($data, 'Lấy danh sách câu lạc bộ thành công', 200, $meta);
@@ -148,6 +146,7 @@ class ClubController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi lấy thông tin câu lạc bộ: ' . $e->getMessage(), 500);
         }
     }
@@ -180,6 +179,7 @@ class ClubController extends Controller
 
         try {
             $club = $this->clubService->updateClub($club, $request->validated(), $userId);
+
             return ResponseHelper::success(new ClubResource($club), 'Cập nhật câu lạc bộ thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -199,6 +199,7 @@ class ClubController extends Controller
 
         try {
             $this->clubService->deleteClub($club, $userId);
+
             return ResponseHelper::success([], 'Xóa câu lạc bộ thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -218,6 +219,7 @@ class ClubController extends Controller
 
         try {
             $club = $this->clubService->restoreClub($club, $userId);
+
             return ResponseHelper::success(
                 new ClubResource($club),
                 'Khôi phục câu lạc bộ thành công. Lưu ý: Tên CLB đã được thay đổi để tránh trùng lặp. Bạn có thể cập nhật lại tên nếu cần.'
@@ -270,12 +272,12 @@ class ClubController extends Controller
 
         $query = Club::select([
             'id', 'name', 'address', 'latitude', 'longitude', 'logo_url',
-            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at'
+            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at',
         ])->whereHas('members', function ($q) use ($userId, $staffRoles) {
             $q->where('user_id', $userId)
-              ->where('membership_status', ClubMembershipStatus::Joined)
-              ->where('status', ClubMemberStatus::Active)
-              ->whereIn('role', $staffRoles);
+                ->where('membership_status', ClubMembershipStatus::Joined)
+                ->where('status', ClubMemberStatus::Active)
+                ->whereIn('role', $staffRoles);
         });
 
         $clubs = $query
@@ -298,11 +300,11 @@ class ClubController extends Controller
 
         $clubs = Club::whereHas('members', function ($q) use ($userId) {
             $q->where('user_id', $userId)
-              ->where('membership_status', ClubMembershipStatus::Joined);
+                ->where('membership_status', ClubMembershipStatus::Joined);
         })
-        ->select('id', 'name', 'logo_url', 'is_verified')
-        ->orderBy('name')
-        ->get();
+            ->select('id', 'name', 'logo_url', 'is_verified')
+            ->orderBy('name')
+            ->get();
 
         return ResponseHelper::success($clubs, 'Lấy danh sách câu lạc bộ đã tham gia thành công');
     }
@@ -355,6 +357,7 @@ class ClubController extends Controller
 
         try {
             $result = $this->clubService->updateFund($club, $request->input('qr_code_url'), $userId);
+
             return ResponseHelper::success($result, 'Cập nhật thông tin quỹ CLB thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

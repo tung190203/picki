@@ -3,22 +3,20 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubFundCollectionStatus;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubFundContributionStatus;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatusEnum;
+use App\Exceptions\BusinessException;
 use App\Jobs\SendPushJob;
-use App\Models\Club\Club;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
 use App\Models\Club\ClubMember;
-use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
 use App\Models\User;
@@ -34,8 +32,7 @@ class ClubFundContributionService
     public function __construct(
         protected ImageOptimizationService $imageService,
         protected ClubWalletService $walletService
-    ) {
-    }
+    ) {}
 
     public function getContributions(ClubFundCollection $collection, array $filters): LengthAwarePaginator
     {
@@ -50,6 +47,7 @@ class ClubFundContributionService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -204,9 +202,6 @@ class ClubFundContributionService
      * Nếu đã có contribution Pending → confirm + copy receipt_url.
      * Nếu chưa có → tạo mới Confirmed.
      *
-     * @param  ClubFundCollection  $collection
-     * @param  int  $memberUserId
-     * @param  int  $confirmerId
      * @param  string|null  $receiptUrl  URL biên lai từ kèo đấu (MiniParticipantPayment.receipt_image)
      */
     public function markMemberPaid(ClubFundCollection $collection, int $memberUserId, int $confirmerId, ?string $receiptUrl = null): ClubFundContribution
@@ -231,6 +226,7 @@ class ClubFundContributionService
                 if ($receiptUrl && !$existing->receipt_url) {
                     $existing->update(['receipt_url' => $receiptUrl]);
                 }
+
                 return $this->confirmContribution($existing, $confirmerId);
             }
             throw new BusinessException('Đóng góp đã bị từ chối, không thể đánh dấu đã đóng');
@@ -448,7 +444,6 @@ class ClubFundContributionService
      * Sync MiniParticipantPayment khi user nộp/xác nhận/từ chối contribution qua ClubFundContributionController.
      * Chỉ sync nếu ClubFundCollection có liên kết với MiniTournament.
      *
-     * @param  ClubFundContribution  $contribution
      * @param  string  $paymentStatus  'confirmed'|'pending'|'rejected'
      */
     public function syncMiniTournamentPayment(ClubFundContribution $contribution, string $paymentStatus): void

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Matches extends Model
 {
     use HasFactory;
+
     protected $table = 'matches';
 
     protected $fillable = [
@@ -65,6 +66,7 @@ class Matches extends Model
     public function setIsFinalOverride(?bool $value): static
     {
         $this->isFinalOverride = $value;
+
         return $this;
     }
 
@@ -105,6 +107,7 @@ class Matches extends Model
                 $pairKeyOf = static function ($round, $homeId, $awayId): string {
                     $teams = [(int) $homeId, (int) $awayId];
                     sort($teams);
+
                     return $round . ':' . implode('_', $teams);
                 };
 
@@ -171,6 +174,7 @@ class Matches extends Model
         $pairKeyOf = static function ($round, $homeId, $awayId): string {
             $teams = [(int) $homeId, (int) $awayId];
             sort($teams);
+
             return $round . ':' . implode('_', $teams);
         };
 
@@ -180,6 +184,7 @@ class Matches extends Model
                 foreach ($typeMatches as $m) {
                     $m->setIsFinalOverride(false);
                 }
+
                 continue;
             }
 
@@ -217,6 +222,7 @@ class Matches extends Model
                 foreach ($typeMatches as $m) {
                     if ($m->is_bye || $m->is_third_place || ($format === TournamentType::FORMAT_MIXED && $m->group_id !== null)) {
                         $m->setIsFinalOverride(false);
+
                         continue;
                     }
                     $branch = $m->bracket_type ?: 'main';
@@ -234,14 +240,21 @@ class Matches extends Model
     const PER_PAGE = 15;
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_COMPLETED = 'completed';
+
     const STATUS_DISPUTED = 'disputed';
 
     const LIVE_STATUS_WAITING = 'waiting';
+
     const LIVE_STATUS_PLAYING = 'playing';
+
     const LIVE_STATUS_TIMEOUT = 'timeout';
+
     const LIVE_STATUS_BETWEEN_SETS = 'between_sets';
+
     const LIVE_STATUS_FINISHED = 'finish';
+
     const LIVE_STATUS_CANCELLED = 'cancelled';
 
     public function tournamentType()
@@ -306,11 +319,15 @@ class Matches extends Model
 
     public function hasScoringPermission(int $userId): bool
     {
-        if ($userId === $this->referee_id) return true;
+        if ($userId === $this->referee_id) {
+            return true;
+        }
 
         $tournament = $this->tournament;
         if ($tournament && method_exists($tournament, 'hasScoringPermission')) {
-            if ($tournament->hasScoringPermission($userId)) return true;
+            if ($tournament->hasScoringPermission($userId)) {
+                return true;
+            }
         }
 
         return false;
@@ -377,7 +394,7 @@ class Matches extends Model
             'awayTeam.guestMembers.participant.user',
             'awayTeam.guestMembers.participant.guarantor',
             'results',
-            'tournamentType.tournament'
+            'tournamentType.tournament',
         ]);
     }
 }

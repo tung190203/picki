@@ -17,11 +17,13 @@ class ClubModuleSeeder extends Seeder
     {
         if (User::count() === 0) {
             $this->command->warn('Chưa có User. Cần tạo user trước.');
+
             return;
         }
 
         if (Club::count() === 0) {
             $this->command->warn('Chưa có Club. Cần tạo club và members từ app trước.');
+
             return;
         }
 

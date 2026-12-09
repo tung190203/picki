@@ -10,16 +10,15 @@ use App\Http\Resources\Club\ClubFundContributionResource;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
 use App\Services\Club\ClubFundContributionService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Exception;
 
 class ClubFundContributionController extends Controller
 {
     public function __construct(
         protected ClubFundContributionService $contributionService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId, $collectionId)
     {
@@ -48,6 +47,7 @@ class ClubFundContributionController extends Controller
             'total' => $contributions->total(),
             'last_page' => $contributions->lastPage(),
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách đóng góp thành công', 200, $meta);
     }
 
@@ -77,6 +77,7 @@ class ClubFundContributionController extends Controller
             );
 
             $contribution->load(['user', 'walletTransaction']);
+
             return ResponseHelper::success(new ClubFundContributionResource($contribution), 'Đã gửi biên lai', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -106,6 +107,7 @@ class ClubFundContributionController extends Controller
                 $userId
             );
             $contribution->load(['user', 'walletTransaction']);
+
             return ResponseHelper::success(new ClubFundContributionResource($contribution), 'Đã đánh dấu thành viên đã đóng');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -150,6 +152,7 @@ class ClubFundContributionController extends Controller
         try {
             $contribution = $this->contributionService->confirmContribution($contribution, $userId);
             $contribution->load(['user', 'walletTransaction']);
+
             return ResponseHelper::success(new ClubFundContributionResource($contribution), 'Đóng góp đã được xác nhận');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -176,6 +179,7 @@ class ClubFundContributionController extends Controller
 
         $contribution = $this->contributionService->rejectContribution($contribution, $validated['reason']);
         $contribution->load(['user', 'walletTransaction']);
+
         return ResponseHelper::success(new ClubFundContributionResource($contribution), 'Đóng góp đã bị từ chối');
     }
 }

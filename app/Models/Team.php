@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Facades\Auth;
 
 class Team extends Model
@@ -53,12 +53,12 @@ class Team extends Model
     protected function avatar(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value = null) => $value
+            get: fn (?string $value = null) => $value
                 ? (
                     str_starts_with($value, 'http')
                         ? $value
                         : config('app.frontend_url') . '/storage/' . $value
-                  )
+                )
                 : null,
         );
     }
@@ -71,6 +71,7 @@ class Team extends Model
                 if (!$userId) {
                     return false;
                 }
+
                 return $this->members->contains('id', $userId);
             },
         );

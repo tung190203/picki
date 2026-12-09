@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\Badge;
 use App\Models\User;
-use App\Models\UserBadge;
 use App\Services\BadgeService;
 use Illuminate\Console\Command;
 
@@ -36,6 +35,7 @@ class EvaluateProfileBadges extends Command
 
         if (!$badge) {
             $this->error("Badge with code {$badgeCode} not found in database. Please create it first.");
+
             return;
         }
 
@@ -51,6 +51,7 @@ class EvaluateProfileBadges extends Command
 
         if ($userIds->isEmpty()) {
             $this->info('No eligible users found or all eligible users already have the badge.');
+
             return;
         }
 

@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 use InvalidArgumentException;
 
 class ImageOptimizationService
@@ -14,7 +14,7 @@ class ImageOptimizationService
     public function __construct()
     {
         // Khởi tạo ImageManager với GD driver
-        $this->manager = new ImageManager(new Driver());
+        $this->manager = new ImageManager(new Driver);
     }
 
     /**
@@ -32,7 +32,7 @@ class ImageOptimizationService
             Storage::put($path . '/' . $filename, $encoded);
 
             return [
-                'original' => $path . '/' . $filename
+                'original' => $path . '/' . $filename,
             ];
         }
 
@@ -63,7 +63,7 @@ class ImageOptimizationService
      */
     public function optimize($file, $path, $maxWidth = 1920, $quality = 80)
     {
-        if ($file === null || ! $file->isValid()) {
+        if ($file === null || !$file->isValid()) {
             throw new InvalidArgumentException('File ảnh không hợp lệ hoặc không tồn tại.');
         }
 
@@ -105,12 +105,12 @@ class ImageOptimizationService
      * Fast-path: nếu ảnh đã nhỏ hơn maxWidth và là JPEG → copy trực tiếp.
      * Slow-path: resize + encode JPEG (không convert WebP để tăng tốc).
      *
-     * @param mixed $file  UploadedFile hoặc file object
-     * @param string $folder  Thư mục lưu (e.g. 'posters', 'qr_codes', 'tournaments/posters')
-     * @param string $prefix  Prefix tên file (e.g. 'poster_', 'qr_')
-     * @param int $maxWidth  Chiều rộng tối đa (poster=720, qr=500)
-     * @param int $quality  Chất lượng JPEG (poster=65, qr=60)
-     * @return string  Relative path đã lưu (e.g. 'posters/poster_1234567890_abc.jpg')
+     * @param  mixed  $file  UploadedFile hoặc file object
+     * @param  string  $folder  Thư mục lưu (e.g. 'posters', 'qr_codes', 'tournaments/posters')
+     * @param  string  $prefix  Prefix tên file (e.g. 'poster_', 'qr_')
+     * @param  int  $maxWidth  Chiều rộng tối đa (poster=720, qr=500)
+     * @param  int  $quality  Chất lượng JPEG (poster=65, qr=60)
+     * @return string Relative path đã lưu (e.g. 'posters/poster_1234567890_abc.jpg')
      */
     public function processAndSaveImage(
         $file,
@@ -129,6 +129,7 @@ class ImageOptimizationService
             if ($originalWidth <= $maxWidth) {
                 $filename = $prefix . time() . '_' . uniqid() . '.jpg';
                 Storage::disk('public')->putFileAs($folder, $file, $filename);
+
                 return $folder . '/' . $filename;
             }
         }
@@ -144,6 +145,7 @@ class ImageOptimizationService
         }
         $encoded = $image->toJpeg(quality: $quality);
         Storage::disk('public')->put($folder . '/' . $filename, $encoded);
+
         return $folder . '/' . $filename;
     }
 
@@ -183,6 +185,7 @@ class ImageOptimizationService
             Storage::disk('public')->delete($path);
         }
     }
+
     /**
      * Tối ưu avatar với nhiều size
      */
@@ -250,5 +253,4 @@ class ImageOptimizationService
 
         return $path . '/' . $filename;
     }
-
 }

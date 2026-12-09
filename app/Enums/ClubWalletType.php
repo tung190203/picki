@@ -10,7 +10,7 @@ enum ClubWalletType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Main => 'Ví chính',
             self::Fund => 'Ví quỹ',
             self::Donation => 'Ví quyên góp',

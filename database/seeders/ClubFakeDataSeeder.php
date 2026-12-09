@@ -6,8 +6,6 @@ use App\Enums\ClubActivityParticipantStatus;
 use App\Enums\ClubActivityStatus;
 use App\Enums\ClubFundCollectionStatus;
 use App\Enums\ClubFundContributionStatus;
-use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMonthlyFeePaymentStatus;
 use App\Enums\ClubNotificationPriority;
 use App\Enums\ClubNotificationStatus;

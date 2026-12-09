@@ -5,7 +5,6 @@ namespace App\Services\Club;
 use App\Models\Club\Club;
 use App\Models\Follow;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,7 +37,7 @@ class ClubSearchEnricher
             ->select('club_id', 'user_id')
             ->get()
             ->groupBy('club_id')
-            ->map(fn($rows) => $rows->pluck('user_id')->all());
+            ->map(fn ($rows) => $rows->pluck('user_id')->all());
 
         // Follow theo từng (club, user) DISTINCT
         $followerRows = DB::table('follows')
@@ -78,6 +77,7 @@ class ClubSearchEnricher
             foreach ($clubs as $club) {
                 $club->is_following = false;
             }
+
             return $clubs;
         }
 
@@ -188,6 +188,7 @@ class ClubSearchEnricher
             foreach ($clubs as $club) {
                 $club->leader = null;
             }
+
             return $clubs;
         }
 
@@ -233,7 +234,7 @@ class ClubSearchEnricher
 
         // Collect unique leader user IDs
         $leaderUserIds = collect($clubs)
-            ->map(fn($club) => $club->leader['user_id'] ?? null)
+            ->map(fn ($club) => $club->leader['user_id'] ?? null)
             ->filter()
             ->unique()
             ->values()

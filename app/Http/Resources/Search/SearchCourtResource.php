@@ -28,6 +28,7 @@ class SearchCourtResource extends JsonResource
                 if ($t->end_time !== null) {
                     return $t->end_time->gte($now);
                 }
+
                 return $t->start_time === null || $t->start_time->gte($now->copy()->startOfDay());
             })->values()
             : collect();
@@ -45,41 +46,43 @@ class SearchCourtResource extends JsonResource
                     if ($end->format('H:i:s') === '00:00:00') {
                         return $end->endOfDay()->gte($now);
                     }
+
                     return $end->gte($now);
                 }
+
                 return $t->start_date === null || Carbon::parse($t->start_date)->endOfDay()->gte($now);
             })->values()
             : collect();
 
         return [
-            'id'              => $this->id,
-            'name'            => $this->name,
-            'image'           => $this->image,
-            'address'         => $this->address,
-            'latitude'        => $this->latitude,
-            'longitude'       => $this->longitude,
-            'phone'           => $this->phone,
-            'opening_time'    => $this->opening_time,
-            'closing_time'    => $this->closing_time,
-            'number_of_yards' => $this->competition_location_yards_count ?? $this->whenLoaded('competitionLocationYards', fn() => $this->competitionLocationYards->count()),
-            'sports'          => $this->whenLoaded('sports', fn() => $this->sports->map(fn($s) => [
-                'id'   => $s->id,
+            'id' => $this->id,
+            'name' => $this->name,
+            'image' => $this->image,
+            'address' => $this->address,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
+            'phone' => $this->phone,
+            'opening_time' => $this->opening_time,
+            'closing_time' => $this->closing_time,
+            'number_of_yards' => $this->competition_location_yards_count ?? $this->whenLoaded('competitionLocationYards', fn () => $this->competitionLocationYards->count()),
+            'sports' => $this->whenLoaded('sports', fn () => $this->sports->map(fn ($s) => [
+                'id' => $s->id,
                 'name' => $s->name,
                 'icon' => $s->icon,
             ])),
-            'facilities'      => $this->whenLoaded('facilities', fn() => $this->facilities->map(fn($f) => [
-                'id'          => $f->id,
-                'name'        => $f->name,
+            'facilities' => $this->whenLoaded('facilities', fn () => $this->facilities->map(fn ($f) => [
+                'id' => $f->id,
+                'name' => $f->name,
                 'description' => $f->description,
             ])),
-            'distance'        => $this->when(isset($this->distance), round($this->distance, 1)),
-            'is_saved'        => (bool) ($this->is_saved ?? false),
-            'marker_type'     => 'court',
+            'distance' => $this->when(isset($this->distance), round($this->distance, 1)),
+            'is_saved' => (bool) ($this->is_saved ?? false),
+            'marker_type' => 'court',
 
             // Thống kê kèo đấu & giải đấu sắp và đang diễn ra
             'active_matches_count' => $this->active_matches_count ?? $activeMiniTournaments->count(),
             'active_tournaments_count' => $this->active_tournaments_count ?? $activeTournaments->count(),
-            'active_tournaments' => $activeTournaments->map(fn($t) => [
+            'active_tournaments' => $activeTournaments->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'type' => 'tournament',
@@ -89,7 +92,7 @@ class SearchCourtResource extends JsonResource
                     : null,
                 'max_team' => $t->max_team,
                 'participated_team' => $t->relationLoaded('teams')
-                    ? $t->teams->filter(fn($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)->count()
+                    ? $t->teams->filter(fn ($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)->count()
                     : 0,
                 'club' => $t->relationLoaded('club') && $t->club ? [
                     'id' => $t->club->id,
@@ -97,7 +100,7 @@ class SearchCourtResource extends JsonResource
                 ] : null,
                 'created_by' => $this->formatCreator($t->creator),
             ])->values(),
-            'active_mini_tournaments' => $activeMiniTournaments->map(fn($t) => [
+            'active_mini_tournaments' => $activeMiniTournaments->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'status' => $t->status,

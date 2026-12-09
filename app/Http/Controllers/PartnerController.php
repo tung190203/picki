@@ -38,15 +38,16 @@ class PartnerController extends Controller
 
         $partners = collect($result['data'])->map(function ($stat) use ($users) {
             $user = $users->get($stat['user_id']);
+
             return [
-                'user'          => $user ? (new UserResource($user))->resolve() : null,
+                'user' => $user ? (new UserResource($user))->resolve() : null,
                 'total_matches' => $stat['total_matches'],
-                'wins'          => $stat['wins'],
-                'losses'        => $stat['losses'],
-                'win_rate'      => $stat['win_rate'],
-                'loss_rate'     => $stat['loss_rate'],
+                'wins' => $stat['wins'],
+                'losses' => $stat['losses'],
+                'win_rate' => $stat['win_rate'],
+                'loss_rate' => $stat['loss_rate'],
             ];
-        })->filter(fn($item) => $item['user'] !== null)->values();
+        })->filter(fn ($item) => $item['user'] !== null)->values();
 
         $total = $result['total'];
         $lastPage = (int) ceil($total / $perPage);
@@ -85,15 +86,16 @@ class PartnerController extends Controller
 
         $opponents = collect($result['data'])->map(function ($stat) use ($users) {
             $user = $users->get($stat['user_id']);
+
             return [
-                'user'          => $user ? (new UserResource($user))->resolve() : null,
+                'user' => $user ? (new UserResource($user))->resolve() : null,
                 'total_matches' => $stat['total_matches'],
-                'wins'          => $stat['wins'],
-                'losses'        => $stat['losses'],
-                'win_rate'      => $stat['win_rate'],
-                'loss_rate'     => $stat['loss_rate'],
+                'wins' => $stat['wins'],
+                'losses' => $stat['losses'],
+                'win_rate' => $stat['win_rate'],
+                'loss_rate' => $stat['loss_rate'],
             ];
-        })->filter(fn($item) => $item['user'] !== null)->values();
+        })->filter(fn ($item) => $item['user'] !== null)->values();
 
         $total = $result['total'];
         $lastPage = (int) ceil($total / $perPage);

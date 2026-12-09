@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources;
 
-use App\Http\Resources\CompetitionLocationResource;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -10,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class QuickMatchResource extends JsonResource
 {
     protected ?array $preResolvedTeamA = null;
+
     protected ?array $preResolvedTeamB = null;
 
     public function withResolvedTeam(?array $teamA, ?array $teamB): static
@@ -17,6 +17,7 @@ class QuickMatchResource extends JsonResource
         $clone = clone $this;
         $clone->preResolvedTeamA = $teamA;
         $clone->preResolvedTeamB = $teamB;
+
         return $clone;
     }
 

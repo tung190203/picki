@@ -32,7 +32,7 @@ class AdminClubManagementController extends Controller
             'keyword' => $validated['keyword'] ?? null,
             'status' => $validated['status'] ?? null,
             'is_verified' => $validated['is_verified'] ?? null,
-        ], fn($v) => $v !== null);
+        ], fn ($v) => $v !== null);
 
         $data = $this->clubService->search(
             $validated['page'] ?? 1,
@@ -57,6 +57,7 @@ class AdminClubManagementController extends Controller
     {
         try {
             $data = $this->clubService->getOne($id);
+
             return ResponseHelper::single($data);
         } catch (ModelNotFoundException) {
             return ResponseHelper::error('Club not found.', 404);

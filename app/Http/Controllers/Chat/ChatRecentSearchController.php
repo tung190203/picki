@@ -99,4 +99,3 @@ class ChatRecentSearchController extends Controller
         return ResponseHelper::success($items, 'Tìm kiếm người dùng thành công');
     }
 }
-

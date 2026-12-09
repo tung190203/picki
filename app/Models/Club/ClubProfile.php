@@ -48,6 +48,7 @@ class ClubProfile extends Model
         if (empty($value)) {
             return null;
         }
+
         return str_starts_with($value, 'http') ? $value : asset('storage/' . $value);
     }
 
@@ -68,6 +69,7 @@ class ClubProfile extends Model
         if (empty($value)) {
             return null;
         }
+
         return str_starts_with($value, 'http') ? $value : asset('storage/' . $value);
     }
 
@@ -88,6 +90,7 @@ class ClubProfile extends Model
         if (empty($value)) {
             return null;
         }
+
         return str_starts_with($value, 'http') ? $value : asset('storage/' . $value);
     }
 

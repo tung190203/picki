@@ -2,19 +2,19 @@
 
 namespace App\Http\Resources\Search;
 
+use App\Http\Resources\UserSportResource;
 use App\Models\User;
 use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\UserSportResource;
 
 class SearchPlayerResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
         $scores = $this->whenLoaded('sports',
-            fn() => $this->sports->firstWhere('sport_id', 1)?->scores ?? collect(),
-            fn() => collect()
+            fn () => $this->sports->firstWhere('sport_id', 1)?->scores ?? collect(),
+            fn () => collect()
         );
 
         $vnduprScore = $scores->firstWhere('score_type', 'vndupr_score');
@@ -32,31 +32,30 @@ class SearchPlayerResource extends JsonResource
             : ($request->user() ? $request->user()->isFollowing($this->resource) : false);
 
         return [
-            'id'          => $this->id,
-            'full_name'   => $this->full_name,
-            'avatar_url'  => $this->avatar_url,
-            'gender'      => $this->gender,
+            'id' => $this->id,
+            'full_name' => $this->full_name,
+            'avatar_url' => $this->avatar_url,
+            'gender' => $this->gender,
             'gender_text' => $this->gender_text ?? null,
-            'age_group'   => $this->age_group ?? null,
-            'visibility'  => $this->visibility,
-            'address'     => $this->address ?? null,
-            'is_online'  => (bool) $this->is_online,
+            'age_group' => $this->age_group ?? null,
+            'visibility' => $this->visibility,
+            'address' => $this->address ?? null,
+            'is_online' => (bool) $this->is_online,
             'primary_badge' => app(BadgeService::class)->getPrimaryBadge($this->id),
-            'vn_rank'    => $this->vn_rank ?? null,
+            'vn_rank' => $this->vn_rank ?? null,
             'vndupr_score' => $vnduprScore?->score_value !== null
                 ? number_format((float) $vnduprScore->score_value, 3, '.', '')
                 : null,
-            'win_rate'   => $stats['win_rate'] ?? 0.0,
+            'win_rate' => $stats['win_rate'] ?? 0.0,
             'total_matches' => $stats['total_matches'] ?? 0,
-            'distance'    => is_numeric($this->distance) ? round((float) $this->distance, 1) : null,
-            'latitude'    => $this->latitude ?? null,
-            'longitude'   => $this->longitude ?? null,
-            'sports'      => $this->whenLoaded('sports', fn() =>
-                UserSportResource::collection($this->sports)
+            'distance' => is_numeric($this->distance) ? round((float) $this->distance, 1) : null,
+            'latitude' => $this->latitude ?? null,
+            'longitude' => $this->longitude ?? null,
+            'sports' => $this->whenLoaded('sports', fn () => UserSportResource::collection($this->sports)
             ),
-            'clubs'       => $this->whenLoaded('clubs', fn() => $this->clubs->map(fn($c) => [
-                'id'       => $c->id,
-                'name'     => $c->name,
+            'clubs' => $this->whenLoaded('clubs', fn () => $this->clubs->map(fn ($c) => [
+                'id' => $c->id,
+                'name' => $c->name,
                 'logo_url' => $c->logo_url,
             ])),
             'is_follow' => $isFollow,

@@ -208,6 +208,7 @@ class GiantSlayerBadgeRule implements BadgeRuleInterface
                     $count++;
                 }
             }
+
             return $count > 0 ? ($sum / $count) : 0.0;
         };
 

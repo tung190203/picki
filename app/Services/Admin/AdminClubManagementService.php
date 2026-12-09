@@ -25,12 +25,12 @@ class AdminClubManagementService
                 'creator',
                 'adminMember.user',
                 'activeMembers',
-                'tournaments' => fn($q) => $q
+                'tournaments' => fn ($q) => $q
                     ->where('status', Tournament::OPEN)
-                    ->where(fn($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
-                'miniTournaments' => fn($q) => $q
+                    ->where(fn ($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
+                'miniTournaments' => fn ($q) => $q
                     ->where('status', MiniTournament::STATUS_OPEN)
-                    ->where(fn($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
+                    ->where(fn ($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
                 'notifications',
             ])
             ->filterForAdmin($filters)
@@ -50,12 +50,12 @@ class AdminClubManagementService
                 'creator',
                 'adminMember.user',
                 'activeMembers',
-                'tournaments' => fn($q) => $q
+                'tournaments' => fn ($q) => $q
                     ->where('status', Tournament::OPEN)
-                    ->where(fn($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
-                'miniTournaments' => fn($q) => $q
+                    ->where(fn ($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
+                'miniTournaments' => fn ($q) => $q
                     ->where('status', MiniTournament::STATUS_OPEN)
-                    ->where(fn($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
+                    ->where(fn ($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
                 'notifications',
             ])
             ->find($id);

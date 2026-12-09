@@ -2,8 +2,6 @@
 
 namespace App\Services\Tournament\Scheduler;
 
-use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
-use App\Services\Tournament\Scheduler\RoundBuilder;
 use App\Services\Tournament\BipartiteRoundRobinService;
 use InvalidArgumentException;
 
@@ -21,8 +19,8 @@ class RankPairingScheduler
     /**
      * Generate a rank pairing schedule for doubles format.
      *
-     * @param array $aIds Array of MiniParticipant IDs (group A)
-     * @param array $bIds Array of MiniParticipant IDs (group B)
+     * @param  array  $aIds  Array of MiniParticipant IDs (group A)
+     * @param  array  $bIds  Array of MiniParticipant IDs (group B)
      * @return array{rounds: array, summary: array}
      */
     public function generate(array $aIds, array $bIds): array
@@ -43,7 +41,7 @@ class RankPairingScheduler
 
         $rounds = [];
         $allMatches = [];
-        $oppHistory = new OpponentHistoryTracker();
+        $oppHistory = new OpponentHistoryTracker;
         $byeCount = [];
 
         foreach ($bipartite['rounds'] as $roundIdx => $bRound) {

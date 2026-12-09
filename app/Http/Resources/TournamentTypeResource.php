@@ -38,7 +38,7 @@ class TournamentTypeResource extends JsonResource
             'total_teams' => $this->total_teams,
             'total_matches_per_team' => $this->total_matches_per_team,
             'groups' => $this->whenLoaded('groups', function () {
-                return $this->groups->map(fn($g) => [
+                return $this->groups->map(fn ($g) => [
                     'id' => $g->id,
                     'name' => $g->name,
                 ]);
@@ -53,6 +53,7 @@ class TournamentTypeResource extends JsonResource
         }
         $first = (isset($rules[0]) && is_array($rules[0])) ? $rules[0] : [];
         $topLevel = array_filter($rules, fn ($key) => !is_int($key), ARRAY_FILTER_USE_KEY);
+
         return array_merge($first, $topLevel);
     }
 
@@ -63,6 +64,7 @@ class TournamentTypeResource extends JsonResource
         if (empty($item)) {
             return [];
         }
+
         return [$item];
     }
 
@@ -74,6 +76,7 @@ class TournamentTypeResource extends JsonResource
         if (isset($config[0])) {
             return $config;
         }
+
         return [$config];
     }
 }

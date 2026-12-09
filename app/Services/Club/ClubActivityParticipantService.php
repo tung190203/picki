@@ -3,15 +3,15 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubActivityParticipantStatus;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubActivityStatus;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
 use App\Enums\PaymentMethod;
+use App\Exceptions\BusinessException;
 use App\Jobs\SendPushJob;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubActivityParticipant;
@@ -23,7 +23,6 @@ use App\Notifications\ClubActivityJoinApprovedNotification;
 use App\Notifications\ClubActivityJoinRejectedNotification;
 use App\Notifications\ClubActivityJoinRequestNotification;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ClubActivityParticipantService
@@ -442,7 +441,7 @@ class ClubActivityParticipantService
                             'source_id' => $activity->id,
                             'payment_method' => PaymentMethod::BankTransfer,
                             'status' => ClubWalletTransactionStatus::Pending,
-                            'description' => "Phạt rút khỏi sự kiện: {$activity->title} (rút sau 4 tiếng - phí phạt " . number_format($penaltyAmount, 0, ',', '.') . " VND)",
+                            'description' => "Phạt rút khỏi sự kiện: {$activity->title} (rút sau 4 tiếng - phí phạt " . number_format($penaltyAmount, 0, ',', '.') . ' VND)',
                             'created_by' => $participant->user_id,
                         ]);
                     }
@@ -454,7 +453,7 @@ class ClubActivityParticipantService
 
             $message = $isBefore4Hours
                 ? 'Đã rút khỏi sự kiện. Khoản thu đã được hủy.'
-                : "Đã rút khỏi sự kiện. Khoản thu đã được hủy và tạo khoản thu phạt (" . number_format($activity->penalty_amount ?? 0, 0, ',', '.') . " VND) do rút sau 4 tiếng.";
+                : 'Đã rút khỏi sự kiện. Khoản thu đã được hủy và tạo khoản thu phạt (' . number_format($activity->penalty_amount ?? 0, 0, ',', '.') . ' VND) do rút sau 4 tiếng.';
 
             return [
                 'participant' => $participant,
@@ -617,5 +616,4 @@ class ClubActivityParticipantService
             ],
         ];
     }
-
 }

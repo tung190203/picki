@@ -187,6 +187,7 @@ class ClubGuestProfileController extends Controller
                 $updates['full_name'] = $data['guest_name'];
             }
             $user->updateQuietly($updates);
+
             return $user;
         }
 

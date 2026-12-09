@@ -21,6 +21,7 @@ class Message extends Model
     ];
 
     const PER_PAGE = 20;
+
     public function sender()
     {
         return $this->belongsTo(User::class, 'sender_id');
@@ -30,5 +31,4 @@ class Message extends Model
     {
         return $this->belongsTo(User::class, 'receiver_id');
     }
-
 }

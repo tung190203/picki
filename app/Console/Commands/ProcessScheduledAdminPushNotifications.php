@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
 class ProcessScheduledAdminPushNotifications extends Command
 {
     protected $signature = 'admin-push-notifications:process-scheduled';
+
     protected $description = 'Dispatch jobs for scheduled admin push notification campaigns that are due';
 
     public function handle(): int

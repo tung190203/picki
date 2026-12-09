@@ -25,7 +25,7 @@ return new class extends Migration
                 Schema::table($table, function (Blueprint $t) use ($uniqueVirtual) {
                     $t->dropUnique($uniqueVirtual);
                 });
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // ignore nếu index không tồn tại (DB khác / production cũ)
             }
 

@@ -13,8 +13,7 @@ class ClubFundContributionRejectedNotification extends ClubNotificationBase
         public ClubFundCollection $collection,
         public ClubFundContribution $contribution,
         public ?string $rejectionReason = null
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

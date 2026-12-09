@@ -10,7 +10,7 @@ enum ClubActivityFeeSplitType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Equal => 'Chia đều',
             self::Fixed => 'Cố định',
             self::Fund => 'Quỹ bao',
@@ -19,7 +19,7 @@ enum ClubActivityFeeSplitType: string
 
     public function description(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Equal => 'Tổng chi phí chia đều cho số người tham gia',
             self::Fixed => 'Mỗi người đóng một khoản cố định',
             self::Fund => 'Quỹ tự động thanh toán, không thu phí từ người tham gia',

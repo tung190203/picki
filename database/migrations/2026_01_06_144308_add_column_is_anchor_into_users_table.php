@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table("users", function (Blueprint $table) {
-            $table->boolean("is_anchor")->default(false)->after("last_login");
+        Schema::table('users', function (Blueprint $table) {
+            $table->boolean('is_anchor')->default(false)->after('last_login');
             $table->unsignedBigInteger('total_matches_has_anchor')->default(0)->after('is_anchor');
         });
     }
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table("users", function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table) {
             $table->dropColumn(['is_anchor', 'total_matches_has_anchor']);
         });
     }

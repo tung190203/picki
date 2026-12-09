@@ -24,7 +24,9 @@ class CleanupEmptyTournaments extends Command
     protected $description = 'Xóa các giải đấu và mini-tournament không có người tham gia hợp lệ khi đã quá thời gian bắt đầu';
 
     private const CLEANUP_REASON = 'Không có người tham gia hợp lệ khi đã quá thời gian bắt đầu.';
+
     private const MAX_EMPTY_RECURRING_OCCURRENCES = 10;
+
     private const SERIES_CANCEL_REASON = 'Chuỗi kèo lặp bị huỷ do có quá 10 kèo không có người tham gia.';
 
     /**
@@ -44,12 +46,14 @@ class CleanupEmptyTournaments extends Command
         }
 
         $miniCount = $this->cleanupMiniTournaments($remaining);
+
         return $this->finishRun($limit, $tournamentCount, $miniCount);
     }
 
     private function finishRun(int $limit, int $tournaments, int $mini): int
     {
         $this->info("Đã xóa {$tournaments} giải đấu và {$mini} mini-tournament (giới hạn {$limit}/run).");
+
         return Command::SUCCESS;
     }
 
@@ -85,6 +89,7 @@ class CleanupEmptyTournaments extends Command
                     $this->processTournament($tournament) && $count++;
                     $remaining--;
                 }
+
                 return null; // tiếp tục
             });
 
@@ -131,6 +136,7 @@ class CleanupEmptyTournaments extends Command
                 'id' => $tournament->id,
                 'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
@@ -174,6 +180,7 @@ class CleanupEmptyTournaments extends Command
                     }
                     $remaining--;
                 }
+
                 return null;
             });
 
@@ -330,6 +337,7 @@ class CleanupEmptyTournaments extends Command
                 'id' => $miniTournament->id,
                 'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }

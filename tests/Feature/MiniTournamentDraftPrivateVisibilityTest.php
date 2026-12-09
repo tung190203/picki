@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\MiniMatch;

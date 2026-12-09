@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('matches', function(Blueprint $table) {
+        Schema::table('matches', function (Blueprint $table) {
             $table->boolean('home_team_confirm')->default(false);
             $table->boolean('away_team_confirm')->default((false));
         });
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('matches', function(Blueprint $table) {
+        Schema::table('matches', function (Blueprint $table) {
             $table->dropColumn(['home_team_id', 'away_team_id']);
         });
     }

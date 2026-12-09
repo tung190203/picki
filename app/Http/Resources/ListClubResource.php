@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ListClubResource extends JsonResource
 {
     use ResolvesClubMemberCount;
+
     /**
      * Transform the resource into an array.
      *
@@ -33,8 +34,8 @@ class ListClubResource extends JsonResource
                 : false,
             'skill_level' => $this->whenLoaded('members', function () {
                 $scores = $this->members
-                    ->map(fn($member) => $this->getMemberVnduprScore($member))
-                    ->filter(fn($score) => $score !== null);
+                    ->map(fn ($member) => $this->getMemberVnduprScore($member))
+                    ->filter(fn ($score) => $score !== null);
 
                 if ($scores->isEmpty()) {
                     return null;
@@ -73,6 +74,7 @@ class ListClubResource extends JsonResource
                 }
             }
         }
+
         return $score;
     }
 }

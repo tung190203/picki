@@ -20,9 +20,7 @@ class TournamentScoreUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(public int $tournamentId, public Matches $match)
-    {
-    }
+    public function __construct(public int $tournamentId, public Matches $match) {}
 
     public function broadcastOn(): array
     {
@@ -139,6 +137,7 @@ class TournamentScoreUpdated implements ShouldBroadcastNow
         if ($match->live_status === Matches::LIVE_STATUS_FINISHED) {
             return false;
         }
+
         // Hai đội đã xác nhận => kết quả chốt, không còn "đang đá".
         return !($match->home_team_confirm && $match->away_team_confirm);
     }

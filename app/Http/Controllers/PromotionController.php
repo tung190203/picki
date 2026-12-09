@@ -2,18 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Services\PromotionService;
-use App\Exceptions\BusinessException;
-use Illuminate\Http\Request;
 use Exception;
+use Illuminate\Http\Request;
 
 class PromotionController extends Controller
 {
     public function __construct(
         protected PromotionService $promotionService
-    ) {
-    }
+    ) {}
 
     public function recipients(Request $request)
     {

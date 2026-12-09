@@ -166,20 +166,20 @@ class ChatRecentSearchService
                                         ->where('status', 'active');
                                 });
                             })
-                            ->orWhereHas('participants', function ($tp) use ($authUserId) {
-                                $tp->whereIn('tournament_id', function ($tq) use ($authUserId) {
-                                    $tq->select('tournament_id')
-                                        ->from('participants')
-                                        ->where('user_id', $authUserId);
+                                ->orWhereHas('participants', function ($tp) use ($authUserId) {
+                                    $tp->whereIn('tournament_id', function ($tq) use ($authUserId) {
+                                        $tq->select('tournament_id')
+                                            ->from('participants')
+                                            ->where('user_id', $authUserId);
+                                    });
+                                })
+                                ->orWhereHas('miniParticipants', function ($mp) use ($authUserId) {
+                                    $mp->whereIn('mini_tournament_id', function ($mq) use ($authUserId) {
+                                        $mq->select('mini_tournament_id')
+                                            ->from('mini_participants')
+                                            ->where('user_id', $authUserId);
+                                    });
                                 });
-                            })
-                            ->orWhereHas('miniParticipants', function ($mp) use ($authUserId) {
-                                $mp->whereIn('mini_tournament_id', function ($mq) use ($authUserId) {
-                                    $mq->select('mini_tournament_id')
-                                        ->from('mini_participants')
-                                        ->where('user_id', $authUserId);
-                                });
-                            });
                         });
                 });
         });
@@ -293,4 +293,3 @@ class ChatRecentSearchService
         return $item;
     }
 }
-

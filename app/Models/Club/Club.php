@@ -63,6 +63,7 @@ class Club extends Model
         if (empty($value)) {
             return null;
         }
+
         return str_starts_with($value, 'http') ? $value : asset('storage/' . $value);
     }
 
@@ -246,6 +247,7 @@ class Club extends Model
         if (!$userId) {
             return false;
         }
+
         return $this->followers()
             ->where('user_id', $userId)
             ->exists();
@@ -273,7 +275,7 @@ class Club extends Model
             ->orderBy('club_competition_locations.id');
     }
 
-    ///** Lịch sinh hoạt định kỳ — đã chuyển thành text field clubs.recurring_schedule_text */
+    // /** Lịch sinh hoạt định kỳ — đã chuyển thành text field clubs.recurring_schedule_text */
 
     /** Top admin = member with highest role priority: Admin > Manager > Secretary > Treasurer > Member. */
     public function adminMember()
@@ -301,18 +303,18 @@ class Club extends Model
         return $query
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where(function ($sub) use ($filters) {
+                fn ($q) => $q->where(function ($sub) use ($filters) {
                     $sub->where('name', 'like', '%' . $filters['keyword'] . '%')
                         ->orWhere('address', 'like', '%' . $filters['keyword'] . '%');
                 })
             )
             ->when(
                 isset($filters['status']),
-                fn($q) => $q->where('status', $filters['status'])
+                fn ($q) => $q->where('status', $filters['status'])
             )
             ->when(
                 isset($filters['is_verified']),
-                fn($q) => $q->where('is_verified', filter_var($filters['is_verified'], FILTER_VALIDATE_BOOLEAN))
+                fn ($q) => $q->where('is_verified', filter_var($filters['is_verified'], FILTER_VALIDATE_BOOLEAN))
             );
     }
 
@@ -328,36 +330,36 @@ class Club extends Model
                     // Sắp xếp theo tổng thành viên (user thật + user ảo) để khớp
                     // với `quantity_members` hiển thị ra FE.
                     'virtualMembers',
-                    'miniTournaments as active_matches_count' => fn($q) => $q
+                    'miniTournaments as active_matches_count' => fn ($q) => $q
                         ->whereIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_OPEN])
-                        ->where(fn($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
+                        ->where(fn ($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
                 ])
                 ->orderByRaw('CASE WHEN active_matches_count > 0 THEN 0 ELSE 1 END ASC')
                 ->orderByRaw('(active_members_count + virtual_members_count) ' . $sortDir),
             'active_matches_count' => $query
                 ->withCount([
-                    'miniTournaments as active_matches_count' => fn($q) => $q
+                    'miniTournaments as active_matches_count' => fn ($q) => $q
                         ->whereIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_OPEN])
-                        ->where(fn($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
+                        ->where(fn ($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
                 ])
                 ->orderBy('active_matches_count', $sortDir),
             'active_tournaments_count' => $query
                 ->withCount([
-                    'tournaments as active_tournaments_count' => fn($q) => $q
+                    'tournaments as active_tournaments_count' => fn ($q) => $q
                         ->whereIn('status', [Tournament::DRAFT, Tournament::OPEN])
-                        ->where(fn($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
+                        ->where(fn ($sub) => $sub->whereNull('end_date')->orWhere('end_date', '>=', now())),
                 ])
                 ->orderBy('active_tournaments_count', $sortDir),
             default => $query
                 ->withCount([
-                    'miniTournaments as active_matches_count' => fn($q) => $q
+                    'miniTournaments as active_matches_count' => fn ($q) => $q
                         ->whereIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_OPEN])
-                        ->where(fn($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
+                        ->where(fn ($sub) => $sub->whereNull('end_time')->orWhere('end_time', '>=', now())),
                 ])
                 ->withCount([
-                    'tournaments as active_tournaments_count' => fn($q) => $q
+                    'tournaments as active_tournaments_count' => fn ($q) => $q
                         ->whereIn('status', [Tournament::DRAFT, Tournament::OPEN])
-                        ->where(fn($sub) => $sub->whereNull('end_date')->orWhereDate('end_date', '>=', now())),
+                        ->where(fn ($sub) => $sub->whereNull('end_date')->orWhereDate('end_date', '>=', now())),
                 ])
                 ->orderByRaw('CASE WHEN active_matches_count > 0 OR active_tournaments_count > 0 THEN 0 ELSE 1 END ASC')
                 ->orderBy('created_at', $sortDir),
@@ -372,7 +374,7 @@ class Club extends Model
             'members.user.vnduprScores',
             'members.reviewer',
             'mainWallet',
-            'activeMembers.user.vnduprScores'
+            'activeMembers.user.vnduprScores',
         ]);
     }
 
@@ -389,11 +391,11 @@ class Club extends Model
             ->withCount('activeMembers')
             ->withCount('virtualMembers')
             ->withCount([
-                'miniTournaments as active_matches_count' => fn($q) => $q
+                'miniTournaments as active_matches_count' => fn ($q) => $q
                     ->whereIn('status', [MiniTournament::STATUS_DRAFT, MiniTournament::STATUS_OPEN]),
             ])
             ->withCount([
-                'tournaments as active_tournaments_count' => fn($q) => $q
+                'tournaments as active_tournaments_count' => fn ($q) => $q
                     ->whereIn('status', [Tournament::DRAFT, Tournament::OPEN]),
             ])
             // TOTAL counts (all history, not just active)
@@ -402,8 +404,8 @@ class Club extends Model
             ->when($userId, function ($q) use ($userId) {
                 // Count notifications where user has unread recipients
                 $q->withCount([
-                    'notifications as announcements_count' => fn($q) => $q
-                        ->whereHas('recipients', fn($r) => $r
+                    'notifications as announcements_count' => fn ($q) => $q
+                        ->whereHas('recipients', fn ($r) => $r
                             ->where('user_id', $userId)
                             ->where('is_read', false)),
                 ]);
@@ -419,6 +421,7 @@ class Club extends Model
                 }
             });
         }
+
         return $query;
     }
 
@@ -443,6 +446,7 @@ class Club extends Model
         if (!$existing) {
             return true;
         }
+
         return in_array($existing->membership_status, [
             ClubMembershipStatus::Rejected,
             ClubMembershipStatus::Left,
@@ -486,7 +490,9 @@ class Club extends Model
         }
 
         $member = $this->activeMembers()->where('user_id', $userId)->first();
-        if (!$member) return false;
+        if (!$member) {
+            return false;
+        }
 
         return in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary]);
     }
@@ -495,7 +501,9 @@ class Club extends Model
     public function canEditFooter($userId): bool
     {
         $member = $this->activeMembers()->where('user_id', $userId)->first();
-        if (!$member) return false;
+        if (!$member) {
+            return false;
+        }
 
         return in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Secretary]);
     }
@@ -503,7 +511,9 @@ class Club extends Model
     public function canManageFinance($userId)
     {
         $member = $this->activeMembers()->where('user_id', $userId)->first();
-        if (!$member) return false;
+        if (!$member) {
+            return false;
+        }
 
         return in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary, ClubMemberRole::Treasurer]);
     }
@@ -538,9 +548,6 @@ class Club extends Model
      * - Supports LIMIT via third parameter
      * - Orders by distance and supports cursor pagination
      *
-     * @param  float  $lat
-     * @param  float  $lng
-     * @param  float  $radiusKm
      * @param  int|null  $limit  Max clubs to return (null = no limit)
      * @param  int  $bboxBuffer  Extra degrees to add to bounding box (default 0.5° ≈ 55km)
      */
@@ -554,11 +561,11 @@ class Club extends Model
         $minLng = $lng - $kmToDegLng - $bboxBuffer;
         $maxLng = $lng + $kmToDegLng + $bboxBuffer;
 
-        $haversine = "(6371 * acos(cos(radians(?))
+        $haversine = '(6371 * acos(cos(radians(?))
                 * cos(radians(latitude))
                 * cos(radians(longitude) - radians(?))
                 + sin(radians(?))
-                * sin(radians(latitude))))";
+                * sin(radians(latitude))))';
 
         $query
             ->whereBetween('latitude', [$minLat, $maxLat])
@@ -586,7 +593,7 @@ class Club extends Model
         }
 
         return $query
-            ->selectRaw("
+            ->selectRaw('
                 (
                     6371 * acos(
                         cos(radians(?))
@@ -596,7 +603,7 @@ class Club extends Model
                         * sin(radians(latitude))
                     )
                 ) AS distance
-            ", [$lat, $lng, $lat])
+            ', [$lat, $lng, $lat])
             ->orderByRaw('latitude IS NULL OR longitude IS NULL')
             ->orderBy('distance', 'asc');
     }
@@ -606,7 +613,7 @@ class Club extends Model
         return $query
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where(function ($sub) use ($filters) {
+                fn ($q) => $q->where(function ($sub) use ($filters) {
                     $keyword = $filters['keyword'];
                     $sub->where('name', 'like', '%' . $keyword . '%')
                         // Tìm theo tên người tạo CLB (clubs.created_by → users.full_name)
@@ -620,11 +627,11 @@ class Club extends Model
             )
             ->when(
                 !empty($filters['location_id']),
-                fn($q) => $q->where('location_id', $filters['location_id'])
+                fn ($q) => $q->where('location_id', $filters['location_id'])
             )
             ->when(
                 isset($filters['joined_only']) && $filters['joined_only'] === true,
-                fn($q) => $q->whereHas('members', fn($m) => $m
+                fn ($q) => $q->whereHas('members', fn ($m) => $m
                     ->where('user_id', auth()->id())
                     ->where('membership_status', ClubMembershipStatus::Joined->value)
                 )
@@ -687,11 +694,11 @@ class Club extends Model
         }
 
         return match ($timeFilter) {
-            'mine' => $query->whereHas('members', fn($m) => $m
+            'mine' => $query->whereHas('members', fn ($m) => $m
                 ->where('user_id', $userId)
                 ->where('membership_status', ClubMembershipStatus::Joined->value)
             ),
-            'joined' => $query->whereHas('members', fn($m) => $m
+            'joined' => $query->whereHas('members', fn ($m) => $m
                 ->where('user_id', $userId)
                 ->where('membership_status', ClubMembershipStatus::Joined->value)
             ),
@@ -707,6 +714,7 @@ class Club extends Model
         if ($isSuperAdmin) {
             return $q;
         }
+
         return $q->where('is_public', true);
     }
 }

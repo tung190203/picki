@@ -13,7 +13,7 @@ class TeamPairingServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new TeamPairingService();
+        $this->service = new TeamPairingService;
     }
 
     private function makeTeams(array $groupNames): Collection
@@ -200,4 +200,3 @@ class TeamPairingServiceTest extends TestCase
         $this->assertCount(4, $result->pluck('_from_group')->unique());
     }
 }
-

@@ -48,7 +48,9 @@ use Throwable;
 class TournamentController extends Controller
 {
     protected $imageService;
+
     protected $tournamentTypeController;
+
     protected $tournamentService;
 
     /**
@@ -189,6 +191,7 @@ class TournamentController extends Controller
         if (!$tournament->hasOrganizerOrStaff($userId)) {
             return ResponseHelper::error('Bạn không có quyền thực hiện thao tác này', 403);
         }
+
         return null;
     }
 
@@ -274,7 +277,7 @@ class TournamentController extends Controller
                 'createdBy',
                 'sport',
                 'competitionLocation',
-                'club' => fn($q) => $q->withCount('members'),
+                'club' => fn ($q) => $q->withCount('members'),
             ])->find($tournament->id);
             TournamentCreated::dispatch($tournament);
             DashboardStatUpdated::dispatch('tournaments_this_month', 1, 'incremented');
@@ -622,8 +625,8 @@ class TournamentController extends Controller
      * Route: GET /api/tournaments/{id}/bracket
      * Alias: GET /api/tournament-detail/{id}/bracket (backward compatible)
      *
-     * @param int $id Tournament ID
-     * @return \Illuminate\Http\JsonResponse
+     * @param  int  $id  Tournament ID
+     * @return JsonResponse
      */
     public function getBracket($id)
     {
@@ -773,6 +776,7 @@ class TournamentController extends Controller
         foreach ($participants as $participant) {
             if ($participant->checked_in_at) {
                 $skippedIds[] = $participant->id;
+
                 continue;
             }
 
@@ -980,10 +984,12 @@ class TournamentController extends Controller
         foreach ($participants as $participant) {
             if ($participant->is_absent) {
                 $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_absent'];
+
                 continue;
             }
             if ($participant->checked_in_at) {
                 $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_checked_in'];
+
                 continue;
             }
 

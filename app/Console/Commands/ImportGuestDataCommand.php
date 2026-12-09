@@ -3,15 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Models\Participant;
+use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tournament;
 use App\Models\TournamentParticipantPayment;
 use App\Models\User;
+use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Models\Team;
-use Exception;
 
 class ImportGuestDataCommand extends Command
 {
@@ -35,6 +35,7 @@ class ImportGuestDataCommand extends Command
 
         if (!file_exists($filePath)) {
             $this->error('File not found: ' . $filePath);
+
             return Command::FAILURE;
         }
 
@@ -43,6 +44,7 @@ class ImportGuestDataCommand extends Command
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             $this->error('Invalid JSON file: ' . json_last_error_msg());
+
             return Command::FAILURE;
         }
 
@@ -160,17 +162,19 @@ class ImportGuestDataCommand extends Command
 
         if ($dryRun) {
             $this->info('  [DRY RUN] Would import ' . count($users) . ' users');
+
             return ['created' => count($users), 'updated' => 0, 'skipped' => 0, 'conflicts' => 0];
         }
 
         // Get fillable fields from model
-        $fillable = (new User())->getFillable();
+        $fillable = (new User)->getFillable();
         $fillable[] = 'id'; // ID is fillable for import
 
         foreach ($users as $userData) {
             $id = $userData['id'] ?? null;
             if (!$id) {
                 $skipped++;
+
                 continue;
             }
 
@@ -184,10 +188,10 @@ class ImportGuestDataCommand extends Command
                         || ($existing->email === ($filteredData['email'] ?? null));
 
                     if ($isSameUser) {
-                        $this->info("    [SKIP] User ID $id already exists (same identity: " . ($existing->phone ?: $existing->email) . ")");
+                        $this->info("    [SKIP] User ID $id already exists (same identity: " . ($existing->phone ?: $existing->email) . ')');
                         $skipped++;
                     } else {
-                        $this->warn("    [CONFLICT] User ID $id exists with different data (existing: " . ($existing->phone ?: $existing->email) . ", incoming: " . ($filteredData['phone'] ?? $filteredData['email'] ?? 'unknown') . ")");
+                        $this->warn("    [CONFLICT] User ID $id exists with different data (existing: " . ($existing->phone ?: $existing->email) . ', incoming: ' . ($filteredData['phone'] ?? $filteredData['email'] ?? 'unknown') . ')');
                         $conflicts++;
                     }
                 } else {
@@ -204,6 +208,7 @@ class ImportGuestDataCommand extends Command
         }
 
         $this->info("  Users: $created created, $updated updated, $skipped skipped, $conflicts conflicts");
+
         return ['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'conflicts' => $conflicts];
     }
 
@@ -215,16 +220,18 @@ class ImportGuestDataCommand extends Command
 
         if ($dryRun) {
             $this->info('  [DRY RUN] Would import ' . count($teams) . ' teams');
+
             return ['created' => count($teams), 'updated' => 0, 'skipped' => 0];
         }
 
-        $fillable = (new Team())->getFillable();
+        $fillable = (new Team)->getFillable();
         $fillable[] = 'id';
 
         foreach ($teams as $teamData) {
             $id = $teamData['id'] ?? null;
             if (!$id) {
                 $skipped++;
+
                 continue;
             }
 
@@ -248,6 +255,7 @@ class ImportGuestDataCommand extends Command
         }
 
         $this->info("  Teams: $created created, $updated updated, $skipped skipped");
+
         return ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
     }
 
@@ -259,16 +267,18 @@ class ImportGuestDataCommand extends Command
 
         if ($dryRun) {
             $this->info('  [DRY RUN] Would import ' . count($participants) . ' participants');
+
             return ['created' => count($participants), 'updated' => 0, 'skipped' => 0];
         }
 
-        $fillable = (new Participant())->getFillable();
+        $fillable = (new Participant)->getFillable();
         $fillable[] = 'id';
 
         foreach ($participants as $participantData) {
             $id = $participantData['id'] ?? null;
             if (!$id) {
                 $skipped++;
+
                 continue;
             }
 
@@ -299,6 +309,7 @@ class ImportGuestDataCommand extends Command
         }
 
         $this->info("  Participants: $created created, $updated updated, $skipped skipped");
+
         return ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
     }
 
@@ -310,16 +321,18 @@ class ImportGuestDataCommand extends Command
 
         if ($dryRun) {
             $this->info('  [DRY RUN] Would import ' . count($payments) . ' payments');
+
             return ['created' => count($payments), 'updated' => 0, 'skipped' => 0];
         }
 
-        $fillable = (new TournamentParticipantPayment())->getFillable();
+        $fillable = (new TournamentParticipantPayment)->getFillable();
         $fillable[] = 'id';
 
         foreach ($payments as $paymentData) {
             $id = $paymentData['id'] ?? null;
             if (!$id) {
                 $skipped++;
+
                 continue;
             }
 
@@ -330,6 +343,7 @@ class ImportGuestDataCommand extends Command
             if ($userId && !User::find($userId)) {
                 $this->warn("    [SKIP] Payment ID $id: user_id $userId not found in system");
                 $skipped++;
+
                 continue;
             }
 
@@ -357,6 +371,7 @@ class ImportGuestDataCommand extends Command
         }
 
         $this->info("  Payments: $created created, $updated updated, $skipped skipped");
+
         return ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
     }
 
@@ -368,16 +383,18 @@ class ImportGuestDataCommand extends Command
 
         if ($dryRun) {
             $this->info('  [DRY RUN] Would import ' . count($teamMembers) . ' team members');
+
             return ['created' => count($teamMembers), 'updated' => 0, 'skipped' => 0];
         }
 
-        $fillable = (new TeamMember())->getFillable();
+        $fillable = (new TeamMember)->getFillable();
         $fillable[] = 'id';
 
         foreach ($teamMembers as $memberData) {
             $id = $memberData['id'] ?? null;
             if (!$id) {
                 $skipped++;
+
                 continue;
             }
 
@@ -388,6 +405,7 @@ class ImportGuestDataCommand extends Command
             if ($userId && !User::find($userId)) {
                 $this->warn("    [SKIP] Team member ID $id: user_id $userId not found in system");
                 $skipped++;
+
                 continue;
             }
 
@@ -396,6 +414,7 @@ class ImportGuestDataCommand extends Command
             if ($teamId && !Team::find($teamId)) {
                 $this->warn("    [SKIP] Team ID $teamId not found, skipping team member ID $id");
                 $skipped++;
+
                 continue;
             }
 
@@ -423,6 +442,7 @@ class ImportGuestDataCommand extends Command
         }
 
         $this->info("  Team Members: $created created, $updated updated, $skipped skipped");
+
         return ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
     }
 }

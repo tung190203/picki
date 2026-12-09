@@ -14,7 +14,9 @@ class MiniTournamentCreated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public MiniTournament $miniTournament;
+
     public string $action = 'created';
+
     public string $eventType = 'mini_tournament';
 
     public function __construct(MiniTournament $miniTournament)

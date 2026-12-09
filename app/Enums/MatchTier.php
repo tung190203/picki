@@ -5,7 +5,7 @@ namespace App\Enums;
 /**
  * @deprecated Use PlayerTier instead.
  * This enum is kept for backward compatibility with existing data.
- * 
+ *
  * MatchTier uses A/B while PlayerTier uses purple/red/yellow/green.
  */
 enum MatchTier: string
@@ -15,7 +15,7 @@ enum MatchTier: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::A => 'Hạng A',
             self::B => 'Hạng B',
         };
@@ -32,7 +32,7 @@ enum MatchTier: string
 
     public static function fromRatingDetailed(float $rating): self
     {
-        return match(true) {
+        return match (true) {
             $rating >= 2.0 => self::A,
             default => self::B,
         };

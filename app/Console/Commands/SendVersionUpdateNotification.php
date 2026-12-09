@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 class SendVersionUpdateNotification extends Command
 {
     protected $signature = 'system:send-version-notification {version}';
+
     protected $description = 'Gửi thông báo cập nhật phiên bản cho app mobile (chạy 1 lần)';
 
     public function handle(): int
@@ -37,7 +38,8 @@ class SendVersionUpdateNotification extends Command
         }
 
         if ($notification->sent_at !== null) {
-            $this->warn("Thông báo đã được gửi trước đó, bỏ qua.");
+            $this->warn('Thông báo đã được gửi trước đó, bỏ qua.');
+
             return Command::SUCCESS;
         }
 
@@ -48,7 +50,7 @@ class SendVersionUpdateNotification extends Command
         if ($notification->sent_at) {
             $this->info("Đã gửi thông báo version {$version} thành công!");
         } else {
-            $this->error("Gửi thông báo thất bại.");
+            $this->error('Gửi thông báo thất bại.');
         }
 
         return Command::SUCCESS;

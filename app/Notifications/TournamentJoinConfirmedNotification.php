@@ -5,8 +5,8 @@ namespace App\Notifications;
 use App\Models\Participant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\BroadcastMessage;
+use Illuminate\Notifications\Notification;
 
 class TournamentJoinConfirmedNotification extends Notification implements ShouldQueue
 {
@@ -54,7 +54,6 @@ class TournamentJoinConfirmedNotification extends Notification implements Should
             'created_at' => now()->toDateTimeString(),
         ]);
     }
-
 
     /**
      * Get the array representation of the notification.

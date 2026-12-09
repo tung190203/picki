@@ -2,36 +2,36 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
         // Clubs geo index
-        if (! $this->indexExists('clubs', 'idx_clubs_geo')) {
+        if (!$this->indexExists('clubs', 'idx_clubs_geo')) {
             Schema::table('clubs', function (Blueprint $table) {
                 $table->index(['latitude', 'longitude'], 'idx_clubs_geo');
             });
         }
 
         // Competition locations geo index
-        if (! $this->indexExists('competition_locations', 'idx_comp_locations_geo')) {
+        if (!$this->indexExists('competition_locations', 'idx_comp_locations_geo')) {
             Schema::table('competition_locations', function (Blueprint $table) {
                 $table->index(['latitude', 'longitude'], 'idx_comp_locations_geo');
             });
         }
 
         // Users: last active + visibility index
-        if (! $this->indexExists('users', 'idx_users_active_visibility')) {
+        if (!$this->indexExists('users', 'idx_users_active_visibility')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->index(['last_active_at', 'visibility'], 'idx_users_active_visibility');
             });
         }
 
         // visibility index — may already exist with auto-generated name
-        if (! $this->indexExists('users', 'idx_users_visibility') && ! $this->indexExists('users', 'users_visibility_index')) {
+        if (!$this->indexExists('users', 'idx_users_visibility') && !$this->indexExists('users', 'users_visibility_index')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->index('visibility', 'idx_users_visibility');
             });
@@ -60,7 +60,7 @@ return new class extends Migration
     {
         try {
             return count(DB::select("SHOW INDEX FROM `{$table}` WHERE Key_name = '{$indexName}'")) > 0;
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return false;
         }
     }

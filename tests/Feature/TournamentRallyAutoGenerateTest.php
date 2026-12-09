@@ -2,15 +2,28 @@
 
 namespace Tests\Feature;
 
+use App\Events\MatchScorePublicUpdated;
+use App\Events\SuperAdmin\TournamentMatchUpdated;
+use App\Events\TournamentAdvanced;
+use App\Events\TournamentCompleted;
+use App\Events\TournamentScoreUpdated;
 use App\Models\CompetitionLocation;
+use App\Models\Group;
+use App\Models\Matches;
+use App\Models\MatchResult;
 use App\Models\Participant;
 use App\Models\Sport;
 use App\Models\Team;
+use App\Models\TeamRanking;
 use App\Models\Tournament;
+use App\Models\TournamentCourt;
+use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use App\Models\User;
+use App\Services\MatchStageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class TournamentRallyAutoGenerateTest extends TestCase
@@ -151,9 +164,9 @@ class TournamentRallyAutoGenerateTest extends TestCase
             ->postJson("/api/tournament-types/{$type->id}/auto-generate-matches")
             ->assertStatus(200);
 
-        $stageService = app(\App\Services\MatchStageService::class);
+        $stageService = app(MatchStageService::class);
 
-        $completeRallyMatch = function (\App\Models\Matches $match, bool $homeWins) use ($stageService, $creator): void {
+        $completeRallyMatch = function (Matches $match, bool $homeWins) use ($stageService, $creator): void {
             $stages = [
                 ['stage_no' => 1, 'cumulative_score_a' => $homeWins ? 10 : 7,  'cumulative_score_b' => $homeWins ? 7 : 10],
                 ['stage_no' => 2, 'cumulative_score_a' => $homeWins ? 20 : 14, 'cumulative_score_b' => $homeWins ? 14 : 20],
@@ -295,7 +308,7 @@ class TournamentRallyAutoGenerateTest extends TestCase
         $lastPendingMatch = $rrMatches->last();
         foreach ($rrMatches->slice(0, 5) as $m) {
             $m->update([
-                'status' => \App\Models\Matches::STATUS_COMPLETED,
+                'status' => Matches::STATUS_COMPLETED,
                 'winner_id' => $m->home_team_id,
             ]);
         }
@@ -316,7 +329,7 @@ class TournamentRallyAutoGenerateTest extends TestCase
 
         // Hoàn thành nốt trận cuối (6/6) → tất cả lại về is_final = false
         $lastPendingMatch->update([
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $lastPendingMatch->home_team_id,
         ]);
 
@@ -340,46 +353,46 @@ class TournamentRallyAutoGenerateTest extends TestCase
 
         // Tạo 65 trận trong giải (60 trận chưa đá / đã xong, 2 trận đang đá, 1 trận vừa confirm làm trigger)
         for ($i = 0; $i < 60; $i++) {
-            \App\Models\Matches::create([
+            Matches::create([
                 'tournament_type_id' => $type->id,
                 'round' => 1,
                 'leg' => 1,
                 'home_team_id' => $teams[0]->id,
                 'away_team_id' => $teams[1]->id,
-                'status' => $i % 2 === 0 ? \App\Models\Matches::STATUS_PENDING : \App\Models\Matches::STATUS_COMPLETED,
+                'status' => $i % 2 === 0 ? Matches::STATUS_PENDING : Matches::STATUS_COMPLETED,
                 'is_bye' => false,
             ]);
         }
 
-        $liveMatch = \App\Models\Matches::create([
+        $liveMatch = Matches::create([
             'tournament_type_id' => $type->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[2]->id,
             'away_team_id' => $teams[3]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
-            'live_status' => \App\Models\Matches::LIVE_STATUS_PLAYING,
+            'status' => Matches::STATUS_PENDING,
+            'live_status' => Matches::LIVE_STATUS_PLAYING,
             'started_at' => now(),
             'home_team_confirm' => 0,
             'away_team_confirm' => 0,
             'is_bye' => false,
         ]);
 
-        $triggerJustFinished = \App\Models\Matches::create([
+        $triggerJustFinished = Matches::create([
             'tournament_type_id' => $type->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[4]->id,
             'away_team_id' => $teams[5]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
-            'live_status' => \App\Models\Matches::LIVE_STATUS_FINISHED,
+            'status' => Matches::STATUS_COMPLETED,
+            'live_status' => Matches::LIVE_STATUS_FINISHED,
             'started_at' => now()->subMinutes(10),
             'home_team_confirm' => 1,
             'away_team_confirm' => 1,
             'is_bye' => false,
         ]);
 
-        $event = new \App\Events\TournamentScoreUpdated($tournament->id, $triggerJustFinished);
+        $event = new TournamentScoreUpdated($tournament->id, $triggerJustFinished);
         $payload = $event->broadcastWith();
         $bytes = strlen(json_encode($payload));
 
@@ -396,32 +409,32 @@ class TournamentRallyAutoGenerateTest extends TestCase
      */
     public function test_match_detail_and_confirm_result_include_is_final(): void
     {
-        \Illuminate\Support\Facades\Event::fake([
-            \App\Events\SuperAdmin\TournamentMatchUpdated::class,
-            \App\Events\MatchScorePublicUpdated::class,
-            \App\Events\TournamentScoreUpdated::class,
-            \App\Events\TournamentAdvanced::class,
-            \App\Events\TournamentCompleted::class,
+        Event::fake([
+            TournamentMatchUpdated::class,
+            MatchScorePublicUpdated::class,
+            TournamentScoreUpdated::class,
+            TournamentAdvanced::class,
+            TournamentCompleted::class,
         ]);
 
         // 1. Mixed: pool -> false, bán kết -> false, tranh hạng 3 -> false, chung kết -> true
         [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
-        $group = \App\Models\Group::create([
+        $group = Group::create([
             'tournament_type_id' => $mixedType->id,
             'name' => 'Bảng A',
         ]);
 
-        $poolMatch = \App\Models\Matches::create([
+        $poolMatch = Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => $group->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[1]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
-        $semiMatch = \App\Models\Matches::create([
+        $semiMatch = Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 1,
@@ -429,10 +442,10 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'bracket_type' => 'main',
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[1]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
-        $thirdPlaceMatch = \App\Models\Matches::create([
+        $thirdPlaceMatch = Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 2,
@@ -441,10 +454,10 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'is_third_place' => true,
             'home_team_id' => $teams[2]->id,
             'away_team_id' => $teams[3]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
-        $finalMatch = \App\Models\Matches::create([
+        $finalMatch = Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 2,
@@ -453,7 +466,7 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'is_third_place' => false,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[4]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
 
@@ -467,9 +480,9 @@ class TournamentRallyAutoGenerateTest extends TestCase
             ->assertStatus(200)->assertJsonPath('data.is_final', true);
 
         // 2. Round Robin (2 trận): trận 1 confirm -> is_final = false; trận 2 detail & confirm -> is_final = true
-        $rrType = \App\Models\TournamentType::create([
+        $rrType = TournamentType::create([
             'tournament_id' => $tournament->id,
-            'format' => \App\Models\TournamentType::FORMAT_ROUND_ROBIN,
+            'format' => TournamentType::FORMAT_ROUND_ROBIN,
             'num_legs' => 1,
             'match_rules' => [[
                 'sets_per_match' => 1,
@@ -479,27 +492,27 @@ class TournamentRallyAutoGenerateTest extends TestCase
             ]],
         ]);
 
-        $rr1 = \App\Models\Matches::create([
+        $rr1 = Matches::create([
             'tournament_type_id' => $rrType->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[1]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
-        $rr2 = \App\Models\Matches::create([
+        $rr2 = Matches::create([
             'tournament_type_id' => $rrType->id,
             'round' => 2,
             'leg' => 1,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[2]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
+            'status' => Matches::STATUS_PENDING,
             'is_bye' => false,
         ]);
 
         foreach ([[$rr1, $teams[0]->id, $teams[1]->id], [$rr2, $teams[0]->id, $teams[2]->id]] as [$m, $hId, $aId]) {
-            \App\Models\MatchResult::create([
+            MatchResult::create([
                 'match_id' => $m->id,
                 'team_id' => $hId,
                 'set_number' => 1,
@@ -508,7 +521,7 @@ class TournamentRallyAutoGenerateTest extends TestCase
                 'opponent_score' => 5,
                 'won_match' => true,
             ]);
-            \App\Models\MatchResult::create([
+            MatchResult::create([
                 'match_id' => $m->id,
                 'team_id' => $aId,
                 'set_number' => 1,
@@ -540,14 +553,14 @@ class TournamentRallyAutoGenerateTest extends TestCase
     public function test_leaderboard_last_round_matches_actual_knockout_rounds(): void
     {
         [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
-        $group = \App\Models\Group::create([
+        $group = Group::create([
             'tournament_type_id' => $mixedType->id,
             'name' => 'Bảng A',
         ]);
 
         // Tạo TeamRanking cho 6 đội (4 đội vào knockout + 2 đội dừng ở vòng bảng)
         for ($i = 0; $i < 6; $i++) {
-            \App\Models\TeamRanking::create([
+            TeamRanking::create([
                 'tournament_type_id' => $mixedType->id,
                 'group_id' => $group->id,
                 'team_id' => $teams[$i]->id,
@@ -556,20 +569,20 @@ class TournamentRallyAutoGenerateTest extends TestCase
         }
 
         // Vòng bảng (round = 1, group_id != null) — đội 4 & 5 chỉ đá vòng bảng
-        \App\Models\Matches::create([
+        Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => $group->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[4]->id,
             'away_team_id' => $teams[5]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $teams[4]->id,
             'is_bye' => false,
         ]);
 
         // Bán kết (round = 2, group_id = null): team 0 vs team 2, team 1 vs team 3
-        \App\Models\Matches::create([
+        Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 2,
@@ -577,11 +590,11 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'bracket_type' => 'main',
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[2]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $teams[0]->id,
             'is_bye' => false,
         ]);
-        \App\Models\Matches::create([
+        Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 2,
@@ -589,13 +602,13 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'bracket_type' => 'main',
             'home_team_id' => $teams[1]->id,
             'away_team_id' => $teams[3]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $teams[1]->id,
             'is_bye' => false,
         ]);
 
         // Chung kết (round = 3): team 0 thắng team 1
-        \App\Models\Matches::create([
+        Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 3,
@@ -604,13 +617,13 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'is_third_place' => false,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[1]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $teams[0]->id,
             'is_bye' => false,
         ]);
 
         // Tranh hạng ba (round = 3, is_third_place = true): team 2 thắng team 3
-        \App\Models\Matches::create([
+        Matches::create([
             'tournament_type_id' => $mixedType->id,
             'group_id' => null,
             'round' => 3,
@@ -619,7 +632,7 @@ class TournamentRallyAutoGenerateTest extends TestCase
             'is_third_place' => true,
             'home_team_id' => $teams[2]->id,
             'away_team_id' => $teams[3]->id,
-            'status' => \App\Models\Matches::STATUS_COMPLETED,
+            'status' => Matches::STATUS_COMPLETED,
             'winner_id' => $teams[2]->id,
             'is_bye' => false,
         ]);
@@ -645,35 +658,35 @@ class TournamentRallyAutoGenerateTest extends TestCase
      */
     public function test_update_match_saves_court_and_referee_for_admin_btc_only(): void
     {
-        \Illuminate\Support\Facades\Event::fake([
-            \App\Events\SuperAdmin\TournamentMatchUpdated::class,
-            \App\Events\MatchScorePublicUpdated::class,
-            \App\Events\TournamentScoreUpdated::class,
+        Event::fake([
+            TournamentMatchUpdated::class,
+            MatchScorePublicUpdated::class,
+            TournamentScoreUpdated::class,
         ]);
 
         [$creator, $tournament, $mixedType, $teams] = $this->makeRallyMixedTournament();
-        $referee = \App\Models\User::factory()->create(['role' => \App\Models\User::PLAYER, 'is_super_admin' => false]);
-        $tournament->staff()->attach($referee->id, ['role' => \App\Models\TournamentStaff::ROLE_REFEREE]);
+        $referee = User::factory()->create(['role' => User::PLAYER, 'is_super_admin' => false]);
+        $tournament->staff()->attach($referee->id, ['role' => TournamentStaff::ROLE_REFEREE]);
 
-        $court1 = \App\Models\TournamentCourt::create([
+        $court1 = TournamentCourt::create([
             'tournament_id' => $tournament->id,
             'name' => 'Sân 1',
             'sort_order' => 1,
         ]);
-        $court2 = \App\Models\TournamentCourt::create([
+        $court2 = TournamentCourt::create([
             'tournament_id' => $tournament->id,
             'name' => 'Sân 2',
             'sort_order' => 2,
         ]);
 
-        $match = \App\Models\Matches::create([
+        $match = Matches::create([
             'tournament_type_id' => $mixedType->id,
             'round' => 1,
             'leg' => 1,
             'home_team_id' => $teams[0]->id,
             'away_team_id' => $teams[1]->id,
-            'status' => \App\Models\Matches::STATUS_PENDING,
-            'live_status' => \App\Models\Matches::LIVE_STATUS_WAITING,
+            'status' => Matches::STATUS_PENDING,
+            'live_status' => Matches::LIVE_STATUS_WAITING,
             'is_bye' => false,
         ]);
 

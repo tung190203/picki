@@ -18,20 +18,21 @@ use Illuminate\Support\Facades\DB;
 class UserSuggestService
 {
     private const GROUP_LIMIT = 15;
+
     private const NEARBY_RADIUS_KM = 10.0;
 
     /**
-     * @param int $userId User hiện tại đang login
-     * @param float|null $lat Vĩ độ của user (nếu có)
-     * @param float|null $lng Kinh độ của user (nếu có)
+     * @param  int  $userId  User hiện tại đang login
+     * @param  float|null  $lat  Vĩ độ của user (nếu có)
+     * @param  float|null  $lng  Kinh độ của user (nếu có)
      * @return Collection<EloquentCollection> Collection chứa 3 EloquentCollection (played_tournament, same_club, nearby)
      */
     public function suggest(int $userId, ?float $lat, ?float $lng): array
     {
         $result = [
-            'played_tournament' => new EloquentCollection(),
-            'same_club' => new EloquentCollection(),
-            'nearby' => new EloquentCollection(),
+            'played_tournament' => new EloquentCollection,
+            'same_club' => new EloquentCollection,
+            'nearby' => new EloquentCollection,
         ];
         $seen = [];
 
@@ -198,7 +199,7 @@ class UserSuggestService
         $userScores = $allCounts;
 
         // Sort theo tổng matches (desc) và lấy top N
-        uasort($userScores, fn($a, $b) => (
+        uasort($userScores, fn ($a, $b) => (
             ($b['matches_together'] + $b['mini_tournaments_together'] + $b['tournaments_together'])
             <=> ($a['matches_together'] + $a['mini_tournaments_together'] + $a['tournaments_together'])
         ));
@@ -234,7 +235,7 @@ class UserSuggestService
         }
 
         // Sort lại theo thứ tự đã tính
-        $sorted = new EloquentCollection();
+        $sorted = new EloquentCollection;
         foreach ($topUserIds as $uid) {
             $user = $users->firstWhere('id', $uid);
             if ($user) {
@@ -305,7 +306,7 @@ class UserSuggestService
         }
 
         // Sort theo clubs_together desc
-        return $users->sortByDesc(fn($u) => $u->preloaded_relation->clubs_together)->values();
+        return $users->sortByDesc(fn ($u) => $u->preloaded_relation->clubs_together)->values();
     }
 
     /**
@@ -320,11 +321,11 @@ class UserSuggestService
         $minLng = $lng - $kmToDegLng - 0.5;
         $maxLng = $lng + $kmToDegLng + 0.5;
 
-        $haversine = "(6371 * acos(cos(radians(?))
+        $haversine = '(6371 * acos(cos(radians(?))
                 * cos(radians(latitude))
                 * cos(radians(longitude) - radians(?))
                 + sin(radians(?))
-                * sin(radians(latitude))))";
+                * sin(radians(latitude))))';
 
         $rows = DB::table('users')
             ->whereBetween('latitude', [$minLat, $maxLat])
@@ -352,7 +353,7 @@ class UserSuggestService
             ->whereIn('id', $userIds)
             ->get();
 
-        $result = new EloquentCollection();
+        $result = new EloquentCollection;
         foreach ($userIds as $id) {
             $user = $users->firstWhere('id', $id);
             if ($user) {
@@ -383,7 +384,7 @@ class UserSuggestService
             return [];
         }
 
-        $userIds = array_filter($userIds, fn($id) => $id != $userId);
+        $userIds = array_filter($userIds, fn ($id) => $id != $userId);
 
         // Quick matches
         $quick = DB::table('match_histories as mh')
@@ -412,10 +413,10 @@ class UserSuggestService
         $miniSolo = DB::table('mini_participants as mp1')
             ->join('mini_matches as mm', function ($j) {
                 $j->on('mp1.mini_tournament_id', '=', 'mm.mini_tournament_id')
-                    ->on(fn($q) => $q->whereColumn('mp1.id', '=', 'mm.participant1_id')
+                    ->on(fn ($q) => $q->whereColumn('mp1.id', '=', 'mm.participant1_id')
                         ->orWhereColumn('mp1.id', '=', 'mm.participant2_id'));
             })
-            ->join('mini_participants as mp2', fn($j) => $j->on('mp2.mini_tournament_id', '=', 'mp1.mini_tournament_id')
+            ->join('mini_participants as mp2', fn ($j) => $j->on('mp2.mini_tournament_id', '=', 'mp1.mini_tournament_id')
                 ->where('mp2.user_id', '!=', $userId))
             ->where('mp1.user_id', $userId)
             ->whereIn('mp2.user_id', $userIds)
@@ -427,7 +428,7 @@ class UserSuggestService
         // Tournament
         $tour = DB::table('team_members as tm1')
             ->join('teams as t1', 'tm1.team_id', '=', 't1.id')
-            ->join('teams as t2', fn($j) => $j->on('t1.tournament_id', '=', 't2.tournament_id')
+            ->join('teams as t2', fn ($j) => $j->on('t1.tournament_id', '=', 't2.tournament_id')
                 ->on('t1.id', '!=', 't2.id'))
             ->join('team_members as tm2', 't2.id', '=', 'tm2.team_id')
             ->where('tm1.user_id', $userId)
@@ -534,12 +535,12 @@ class UserSuggestService
      */
     private function computeDistances(array $result, float $lat, float $lng): void
     {
-        $haversine = "(6371 * acos(
+        $haversine = '(6371 * acos(
             LEAST(1.0, GREATEST(-1.0,
                 cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?))
                 + sin(radians(?)) * sin(radians(latitude))
             ))
-        ))";
+        ))';
 
         $allIds = $result['played_tournament']->pluck('id')
             ->merge($result['same_club']->pluck('id'))
@@ -558,7 +559,7 @@ class UserSuggestService
             ->selectRaw("$haversine AS distance", [$lat, $lng, $lat])
             ->get()
             ->keyBy('id')
-            ->map(fn($r) => round((float) $r->distance, 3));
+            ->map(fn ($r) => round((float) $r->distance, 3));
 
         $setDist = function ($user) use ($distances) {
             $user->distance = $distances[$user->id] ?? null;

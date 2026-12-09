@@ -8,21 +8,23 @@ use Illuminate\Support\Facades\DB;
 class MergeDuplicateLocations extends Command
 {
     protected $signature = 'locations:merge-duplicates {--dry-run : Show what would be merged without making changes}';
+
     protected $description = 'Merge duplicate locations in the database';
 
     public function handle(): int
     {
         $dryRun = $this->option('dry-run');
-        
+
         // Define duplicate mappings: source_id => target_id
         // Key = location name without prefix, Value = correct location_id
         $duplicates = [
-             'ha-noi' => 1,      
-             'ho-chi-minh' => 28,
+            'ha-noi' => 1,
+            'ho-chi-minh' => 28,
         ];
 
         if (empty($duplicates)) {
             $this->info('No duplicate mappings defined. Edit the command file to add mappings.');
+
             return Command::SUCCESS;
         }
 
@@ -37,16 +39,18 @@ class MergeDuplicateLocations extends Command
 
         foreach ($duplicates as $sourceSlug => $targetId) {
             $source = DB::table('locations')->where('slug', $sourceSlug)->first();
-            
+
             if (!$source) {
                 $this->warn("Location with slug '{$sourceSlug}' not found, skipping.");
+
                 continue;
             }
 
             $target = DB::table('locations')->where('id', $targetId)->first();
-            
+
             if (!$target) {
                 $this->error("Target location ID {$targetId} not found, skipping.");
+
                 continue;
             }
 
@@ -56,7 +60,7 @@ class MergeDuplicateLocations extends Command
                 $count = DB::table($table)->where($column, $source->id)->count();
                 if ($count > 0) {
                     $this->line("  - {$table}: {$count} records");
-                    
+
                     if (!$dryRun) {
                         DB::table($table)->where($column, $source->id)->update([$column => $targetId]);
                     }

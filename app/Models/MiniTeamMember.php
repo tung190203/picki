@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class MiniTeamMember extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'mini_team_id',
         'user_id',
@@ -15,10 +16,12 @@ class MiniTeamMember extends Model
         'guest_name',
         'guest_avatar',
     ];
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id')->withTrashed();
     }
+
     public function miniTeam()
     {
         return $this->belongsTo(MiniTeam::class, 'mini_team_id');
@@ -40,6 +43,7 @@ class MiniTeamMember extends Model
         } else {
             $query->whereNull('user_id')->where('guest_name', $this->guest_name);
         }
+
         return $query->first();
     }
 }

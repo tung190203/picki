@@ -30,5 +30,5 @@ class Group extends Model
             ->withPivot('order')
             ->withTimestamps()
             ->orderBy('group_team.order');
-    }    
+    }
 }

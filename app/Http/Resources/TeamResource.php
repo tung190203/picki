@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources;
 
-use App\Support\TournamentTeamMemberHydrator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,6 +13,7 @@ class TeamResource extends JsonResource
     {
         $clone = clone $this;
         $clone->tournamentId = $tournamentId;
+
         return $clone;
     }
 
@@ -32,7 +32,9 @@ class TeamResource extends JsonResource
             ]);
         }
         foreach (($this->resource?->guestMembers ?? collect()) as $tm) {
-            if (!$tm->participant) continue;
+            if (!$tm->participant) {
+                continue;
+            }
             $members->push([
                 '__source' => 'guest',
                 'model' => $tm->participant,
@@ -80,7 +82,7 @@ class TeamResource extends JsonResource
             'tournament_id' => $this->tournament_id,
             'tournament_type_id' => $this->tournament_type_id,
             'avatar' => $this->avatar,
-            'members' => collect($resources)->map(fn($r) => $r->toArray($request))->values(),
+            'members' => collect($resources)->map(fn ($r) => $r->toArray($request))->values(),
             'total_vndupr' => $totalVndupr,
         ];
     }

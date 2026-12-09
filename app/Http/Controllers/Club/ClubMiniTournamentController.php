@@ -32,8 +32,6 @@ use App\Services\EventEditGuardService;
 use App\Services\ImageOptimizationService;
 use App\Services\MiniTournamentService;
 use App\Services\RoundRobinSchedulerService;
-use App\Services\UserSportMatchCounter;
-use App\Support\MiniTeamNameBuilder;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -46,8 +44,7 @@ class ClubMiniTournamentController extends Controller
         protected MiniTournamentService $tournamentService,
         protected ClubFundContributionService $fundContributionService,
         protected ClubExpenseService $expenseService,
-    ) {
-    }
+    ) {}
 
     public function store(StoreMiniTournamentRequest $request, int $clubId)
     {
@@ -101,7 +98,7 @@ class ClubMiniTournamentController extends Controller
         $miniTournament = $this->tournamentService->createTournament($data, $userId);
         // Dùng syncWithoutDetaching để tránh lỗi trùng khi recurring tạo occurrence
         $miniTournament->staff()->syncWithoutDetaching([
-            $userId => ['role' => MiniTournamentStaff::ROLE_ORGANIZER]
+            $userId => ['role' => MiniTournamentStaff::ROLE_ORGANIZER],
         ]);
 
         // === use_club_fund = true: tạo khoản chi từ quỹ CLB ===
@@ -112,8 +109,9 @@ class ClubMiniTournamentController extends Controller
                 $currentBalance = (float) ($club->mainWallet?->balance ?? 0);
                 if ($currentBalance < $feeAmount) {
                     $miniTournament->delete();
+
                     return ResponseHelper::error(
-                        "Số dư quỹ CLB hiện tại (" . number_format($currentBalance) . "đ) không đủ để chi trả phí kèo (" . number_format($feeAmount) . "đ). Vui lòng nạp thêm quỹ.",
+                        'Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount) . 'đ). Vui lòng nạp thêm quỹ.',
                         422
                     );
                 }
@@ -372,15 +370,16 @@ class ClubMiniTournamentController extends Controller
 
             try {
                 $updated = $this->tournamentService->updateTournamentAsNewSeries($miniTournament, $data, $userId);
-            return ResponseHelper::success(
-                new MiniTournamentResource($updated->loadFullRelations()),
-                'Cập nhật chuỗi kèo đấu thành công'
-            );
-        } catch (BusinessException $e) {
-            return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (Exception $e) {
-            return ResponseHelper::error('Có lỗi xảy ra khi cập nhật chuỗi kèo đấu', 400);
-        }
+
+                return ResponseHelper::success(
+                    new MiniTournamentResource($updated->loadFullRelations()),
+                    'Cập nhật chuỗi kèo đấu thành công'
+                );
+            } catch (BusinessException $e) {
+                return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
+            } catch (Exception $e) {
+                return ResponseHelper::error('Có lỗi xảy ra khi cập nhật chuỗi kèo đấu', 400);
+            }
         }
 
         unset($data['edit_scope']);
@@ -499,7 +498,7 @@ class ClubMiniTournamentController extends Controller
 
         $clubMember = $club->activeMembers()->where('user_id', $userId)->first();
         $isClubStaff = $clubMember && in_array($clubMember->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true);
-        $isTournamentOrganizer = $miniTournament->staff->contains(fn($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_ORGANIZER);
+        $isTournamentOrganizer = $miniTournament->staff->contains(fn ($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_ORGANIZER);
 
         if (!$isClubStaff && !$isTournamentOrganizer) {
             return ResponseHelper::error('Bạn không có quyền đánh dấu check-in cho kèo này', 403);
@@ -557,7 +556,7 @@ class ClubMiniTournamentController extends Controller
 
         $clubMember = $club->activeMembers()->where('user_id', $userId)->first();
         $isClubStaff = $clubMember && in_array($clubMember->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true);
-        $isTournamentOrganizer = $miniTournament->staff->contains(fn($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_ORGANIZER);
+        $isTournamentOrganizer = $miniTournament->staff->contains(fn ($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_ORGANIZER);
 
         if (!$isClubStaff && !$isTournamentOrganizer) {
             return ResponseHelper::error('Bạn không có quyền đánh dấu vắng mặt cho kèo này', 403);
@@ -645,6 +644,7 @@ class ClubMiniTournamentController extends Controller
         try {
             $count = $this->tournamentService->cancelRecurrenceSeriesForClub($club, (string) $miniTournamentId, $userId);
             ClubActivityController::forgetClubContentCache($club->id);
+
             return ResponseHelper::success(
                 ['deleted_count' => $count],
                 'Đã xóa các kèo hợp lệ trong chuỗi lặp lại',

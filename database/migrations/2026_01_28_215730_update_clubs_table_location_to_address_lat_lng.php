@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('latitude', 10, 7)->nullable()->after('address');
             $table->decimal('longitude', 10, 7)->nullable()->after('latitude');
         });
-        
+
         // Xóa cột location cũ
         Schema::table('clubs', function (Blueprint $table) {
             $table->dropColumn('location');
@@ -31,7 +31,7 @@ return new class extends Migration
         Schema::table('clubs', function (Blueprint $table) {
             $table->string('location')->nullable()->after('name');
         });
-        
+
         Schema::table('clubs', function (Blueprint $table) {
             $table->dropColumn(['address', 'latitude', 'longitude']);
         });

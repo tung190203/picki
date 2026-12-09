@@ -15,7 +15,7 @@ enum ClubWalletTransactionSourceType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::MonthlyFee => 'Phí hàng tháng',
             self::FundCollection => 'Đợt thu quỹ',
             self::Expense => 'Chi phí',

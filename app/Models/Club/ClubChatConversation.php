@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ClubChatConversation extends Model
 {
     protected $table = 'club_chat_conversations';
+
     protected $fillable = ['club_id', 'name', 'last_message_id'];
 
     public function club()

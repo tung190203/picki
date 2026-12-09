@@ -23,9 +23,7 @@ use Illuminate\Validation\Rule;
 
 class QuickMatchController extends Controller
 {
-    public function __construct(protected ImageOptimizationService $imageService)
-    {
-    }
+    public function __construct(protected ImageOptimizationService $imageService) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -74,7 +72,7 @@ class QuickMatchController extends Controller
 
         $quickMatch = DB::transaction(function () use ($validated, $creator, $isSuperAdmin, $isRefereeScoring, $matchType, $avatarPath) {
             $score = $validated['score'] ?? null;
-            $winner = $score ? (new QuickMatch())->determineWinner($score) : null;
+            $winner = $score ? (new QuickMatch)->determineWinner($score) : null;
             $status = $isSuperAdmin || $isRefereeScoring
                 ? QuickMatch::STATUS_COMPLETED
                 : QuickMatch::STATUS_PENDING;
@@ -309,7 +307,7 @@ class QuickMatchController extends Controller
             ->take(15 * count($allMemberIds))
             ->get()
             ->groupBy('user_id')
-            ->map(fn($col) => $col->sortBy('id')->values());
+            ->map(fn ($col) => $col->sortBy('id')->values());
 
         $calcAvgRating = function (array $memberIds) use ($userSportRecords, $scoreMap) {
             $total = 0;
@@ -324,6 +322,7 @@ class QuickMatchController extends Controller
                     }
                 }
             }
+
             return $count > 0 ? $total / $count : 0;
         };
 

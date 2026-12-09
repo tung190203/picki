@@ -15,16 +15,17 @@ use App\Models\MiniTournament;
 use App\Models\Tournament;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 
 class CompetitionLocationController extends Controller
 {
     private const VALIDATION_RULE = 'nullable';
+
     /**
      * Lọc và lấy danh sách địa điểm thi đấu (trình lọc sân bóng)
      *
-     * @param Request $request
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function index(Request $request)
     {
@@ -74,8 +75,8 @@ class CompetitionLocationController extends Controller
             'radius',
             'number_of_yards',
             'yard_type',
-            'facility_id'
-        ])->some(fn($key) => $request->filled($key));
+            'facility_id',
+        ])->some(fn ($key) => $request->filled($key));
 
         if (
             !$hasFilter &&
@@ -113,7 +114,7 @@ class CompetitionLocationController extends Controller
         $yardTypes = CompetitionLocationYard::select('yard_type')
             ->distinct()
             ->get()
-            ->map(fn($yard) => [
+            ->map(fn ($yard) => [
                 'id' => $yard->yard_type,
                 'name' => $yard->yard_type_name,
             ]);
@@ -153,7 +154,7 @@ class CompetitionLocationController extends Controller
             $miniQuery = MiniTournament::query()
                 ->where('competition_location_id', $location->id)
                 ->with(['creator:id,full_name,avatar_url', 'club:id,name'])
-                ->withCount(['participants as participants_count' => fn($q) => $q->where('is_confirmed', true)]);
+                ->withCount(['participants as participants_count' => fn ($q) => $q->where('is_confirmed', true)]);
 
             if ($dayStart && $dayEnd) {
                 CompetitionLocation::dateOverlapMiniConstraint($miniQuery, $dayStart, $dayEnd);
@@ -174,7 +175,7 @@ class CompetitionLocationController extends Controller
                 'has_fee',
                 'fee_amount',
                 'created_by',
-            ])->map(fn($t) => [
+            ])->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'type' => 'mini_tournament',
@@ -201,9 +202,9 @@ class CompetitionLocationController extends Controller
                 ->with([
                     'creator:id,full_name,avatar_url',
                     'club:id,name',
-                    'teams' => fn($q) => $q->select(['id', 'tournament_id'])->withCount(['members', 'guestMembers']),
+                    'teams' => fn ($q) => $q->select(['id', 'tournament_id'])->withCount(['members', 'guestMembers']),
                 ])
-                ->withCount(['participants as participants_count' => fn($q) => $q->where('is_confirmed', true)]);
+                ->withCount(['participants as participants_count' => fn ($q) => $q->where('is_confirmed', true)]);
 
             if ($dayStart && $dayEnd) {
                 CompetitionLocation::dateOverlapTournamentConstraint($tourQuery, $dayStart, $dayEnd);
@@ -223,7 +224,7 @@ class CompetitionLocationController extends Controller
                 'player_per_team',
                 'poster_url',
                 'created_by',
-            ])->map(fn($t) => [
+            ])->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
                 'type' => 'tournament',
@@ -235,7 +236,7 @@ class CompetitionLocationController extends Controller
                 'participants_count' => (int) ($t->participants_count ?? 0),
                 'max_team' => $t->max_team,
                 'participated_team' => $t->teams
-                    ->filter(fn($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)
+                    ->filter(fn ($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)
                     ->count(),
                 'club' => $t->club ? [
                     'id' => $t->club->id,
@@ -264,14 +265,14 @@ class CompetitionLocationController extends Controller
 
         $clubs = Club::query()
             ->where('status', ClubStatus::Active)
-            ->whereHas('homeCourts', fn($q) => $q->where('competition_locations.id', $location->id))
+            ->whereHas('homeCourts', fn ($q) => $q->where('competition_locations.id', $location->id))
             ->with(['profile:id,club_id,cover_image_url', 'creator:id,full_name,avatar_url'])
             ->withCount(['activeMembers as members_count'])
             ->orderByDesc('is_verified')
             ->orderByDesc('members_count')
             ->get();
 
-        $items = $clubs->map(fn(Club $club) => [
+        $items = $clubs->map(fn (Club $club) => [
             'id' => $club->id,
             'name' => $club->name,
             'logo_url' => $club->logo_url,

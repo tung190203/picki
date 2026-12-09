@@ -3,12 +3,10 @@
 namespace App\Http\Resources;
 
 use App\Models\Sport;
-use App\Models\User;
 use App\Services\BadgeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\ClubResource;
 
 class UserResource extends JsonResource
 {
@@ -19,6 +17,7 @@ class UserResource extends JsonResource
         if (self::$_cachedPickleballSport === null) {
             self::$_cachedPickleballSport = Sport::where('slug', 'pickleball')->first();
         }
+
         return self::$_cachedPickleballSport;
     }
 
@@ -76,10 +75,10 @@ class UserResource extends JsonResource
             'following_count' => (int) ($this->following_count ?? 0),
             'last_login' => $this->last_login?->toISOString(),
             'is_online' => $this->isOnline(),
-            'is_super_admin' => (bool)$this->is_super_admin,
+            'is_super_admin' => (bool) $this->is_super_admin,
             'primary_badge' => $this->getBatchBadge('primary_badge'),
-            'is_banned' => (bool)$this->is_banned,
-            'is_guest' => (bool)$this->is_guest,
+            'is_banned' => (bool) $this->is_banned,
+            'is_guest' => (bool) $this->is_guest,
             'has_advanced_mini_tournament' => (bool) ($this->has_advanced_mini_tournament ?? $this->hasAdvancedMiniTournament()),
             'latest_used_qr' => $this->latest_used_qr,
             'created_at' => $this->created_at?->toISOString(),
@@ -109,6 +108,7 @@ class UserResource extends JsonResource
             return $badgeService->getPrimaryBadge($this->id);
         }
         $badges = $badgeService->getUserBadges($this->id);
+
         return $badges[$key] ?? null;
     }
 }

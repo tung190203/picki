@@ -93,6 +93,7 @@ class LeaderboardQualifierService
     public function countQualifiedMatches(int $userId, int $sportId): int
     {
         $counts = $this->countQualifiedMatchesForBatch([$userId], $sportId);
+
         return (int) ($counts[$userId] ?? 0);
     }
 
@@ -251,6 +252,7 @@ class LeaderboardQualifierService
                 $qualifiedFromMatches = $this->userIdsWithEnoughQualifiedMatches($sportId, $rankingMatches);
 
                 $ids = array_unique(array_merge($badgeUserIds, $legacyUserIds, $qualifiedFromMatches));
+
                 return array_map('intval', $ids);
             }
         );
@@ -260,6 +262,7 @@ class LeaderboardQualifierService
     {
         if ($sportId !== null) {
             SQLCacheKeyAlias::forget("leaderboard_qualified_user_ids:{$sportId}");
+
             return;
         }
         // Forget pickleball (default). Other sports reuse via TTL anyway.
@@ -333,7 +336,7 @@ class LeaderboardQualifierService
             return DB::table('team_members')
                 ->whereIn('team_id', array_filter([$match->home_team_id, $match->away_team_id]))
                 ->pluck('user_id')
-                ->map(fn($id) => (int) $id)
+                ->map(fn ($id) => (int) $id)
                 ->all();
         }
 
@@ -344,7 +347,7 @@ class LeaderboardQualifierService
             $ids = DB::table('mini_team_members')
                 ->whereIn('mini_team_id', array_filter([$match->team1_id, $match->team2_id]))
                 ->pluck('user_id')
-                ->map(fn($id) => (int) $id)
+                ->map(fn ($id) => (int) $id)
                 ->all();
         }
 
@@ -352,7 +355,7 @@ class LeaderboardQualifierService
             $participantIds = DB::table('mini_participants')
                 ->whereIn('id', array_filter([$match->participant1_id, $match->participant2_id]))
                 ->pluck('user_id')
-                ->map(fn($id) => (int) $id)
+                ->map(fn ($id) => (int) $id)
                 ->all();
             $ids = array_merge($ids, $participantIds);
         }

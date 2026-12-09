@@ -8,14 +8,14 @@ use App\Http\Resources\Chat\ChatMessageResource;
 use App\Http\Resources\Chat\ConversationResource;
 use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
-use App\Services\Chat\ConversationService;
-use Exception;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Services\Chat\GroupChatSyncService;
 use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
+use App\Services\Chat\ConversationService;
+use App\Services\Chat\GroupChatSyncService;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ConversationController extends Controller
 {
@@ -37,6 +37,7 @@ class ConversationController extends Controller
 
         try {
             $conversation = $this->conversationService->getOrCreateDmConversation($currentUserId, $receiverId);
+
             return ResponseHelper::success(
                 new ConversationResource($conversation),
                 'Lấy cuộc trò chuyện thành công'
@@ -192,6 +193,7 @@ class ConversationController extends Controller
             );
         } catch (Exception $e) {
             $code = str_contains($e->getMessage(), '10/10 tin nhắn') ? 429 : 400;
+
             return ResponseHelper::error($e->getMessage(), $code);
         }
     }

@@ -18,7 +18,7 @@ class FacilityResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
-            'pivot' => $this->pivot
+            'pivot' => $this->pivot,
         ];
     }
 }

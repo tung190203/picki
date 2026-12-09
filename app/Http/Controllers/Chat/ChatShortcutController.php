@@ -9,9 +9,9 @@ use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Services\User\UserSuggestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Services\User\UserSuggestService;
 
 class ChatShortcutController extends Controller
 {
@@ -126,8 +126,10 @@ class ChatShortcutController extends Controller
                         ($rel->tournaments_together ?? 0) > 0 ||
                         ($rel->clubs_together ?? 0) > 0
                     );
+
                     return $hasRelation || in_array($u->category ?? '', ['played_tournament', 'same_club'], true);
                 }
+
                 return true;
             })
             ->values();
@@ -166,20 +168,20 @@ class ChatShortcutController extends Controller
                                                 ->where('status', 'active');
                                         });
                                     })
-                                    ->orWhereHas('participants', function ($tp) use ($userId) {
-                                        $tp->whereIn('tournament_id', function ($tq) use ($userId) {
-                                            $tq->select('tournament_id')
-                                                ->from('participants')
-                                                ->where('user_id', $userId);
+                                        ->orWhereHas('participants', function ($tp) use ($userId) {
+                                            $tp->whereIn('tournament_id', function ($tq) use ($userId) {
+                                                $tq->select('tournament_id')
+                                                    ->from('participants')
+                                                    ->where('user_id', $userId);
+                                            });
+                                        })
+                                        ->orWhereHas('miniParticipants', function ($mp) use ($userId) {
+                                            $mp->whereIn('mini_tournament_id', function ($mq) use ($userId) {
+                                                $mq->select('mini_tournament_id')
+                                                    ->from('mini_participants')
+                                                    ->where('user_id', $userId);
+                                            });
                                         });
-                                    })
-                                    ->orWhereHas('miniParticipants', function ($mp) use ($userId) {
-                                        $mp->whereIn('mini_tournament_id', function ($mq) use ($userId) {
-                                            $mq->select('mini_tournament_id')
-                                                ->from('mini_participants')
-                                                ->where('user_id', $userId);
-                                        });
-                                    });
                                 });
                         });
                 })

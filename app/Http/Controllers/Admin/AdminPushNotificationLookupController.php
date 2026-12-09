@@ -36,7 +36,7 @@ class AdminPushNotificationLookupController extends Controller
         $paginated = $query->paginate($limit, ['id', 'name', 'avatar', 'logo_url'], 'page', $page);
 
         return ResponseHelper::paginated(
-            $paginated->getCollection()->map(fn($club) => [
+            $paginated->getCollection()->map(fn ($club) => [
                 'id' => $club->id,
                 'name' => $club->name,
                 'logo_url' => $club->logo_url ?? $club->avatar,
@@ -82,7 +82,7 @@ class AdminPushNotificationLookupController extends Controller
         $paginated = $query->paginate($limit, ['id', 'full_name', 'avatar_url', 'phone', 'email', 'is_online'], 'page', $page);
 
         return ResponseHelper::paginated(
-            $paginated->getCollection()->map(fn($user) => [
+            $paginated->getCollection()->map(fn ($user) => [
                 'id' => $user->id,
                 'name' => $user->full_name,
                 'avatar_url' => $user->avatar_url,

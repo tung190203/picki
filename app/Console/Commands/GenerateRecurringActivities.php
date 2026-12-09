@@ -2,12 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\ClubActivityParticipantStatus;
 use App\Enums\ClubActivityStatus;
 use App\Models\Club\ClubActivity;
-use Illuminate\Console\Command;
-use Carbon\Carbon;
-use App\Enums\ClubActivityParticipantStatus;
 use App\Models\Club\ClubActivityParticipant;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class GenerateRecurringActivities extends Command
@@ -29,6 +29,7 @@ class GenerateRecurringActivities extends Command
 
         if ($recurringActivities->isEmpty()) {
             $this->info('Không có recurring activity nào đã completed');
+
             return 0;
         }
 
@@ -64,7 +65,7 @@ class GenerateRecurringActivities extends Command
             ->whereIn('status', [
                 ClubActivityStatus::Scheduled,
                 ClubActivityStatus::Ongoing,
-                ClubActivityStatus::Completed
+                ClubActivityStatus::Completed,
             ])
             ->orderBy('start_time', 'desc')
             ->first();

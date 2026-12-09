@@ -6,7 +6,6 @@ use App\Models\Matches;
 use App\Models\PoolAdvancementRule;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -191,8 +190,7 @@ class KnockoutRebuildService
      *   - Resurrection bracket (bracket_type='sub')
      *   - next_match_id, next_position của matches round=2
      *
-     * @param TournamentType $type
-     * @param array<int, array{group_id: int|string, rank: int|string, position: int|string}> $manualPairings
+     * @param  array<int, array{group_id: int|string, rank: int|string, position: int|string}>  $manualPairings
      * @return array{reassigned_pairs: int, virtual_resolved: int}
      */
     public function rebuildKnockoutMainBracket(TournamentType $type, array $manualPairings): array
@@ -263,7 +261,9 @@ class KnockoutRebuildService
         $assignedTeamIds = [];
         foreach ($normalizedPairings as $entry) {
             $tid = $entry['team_id'];
-            if ($tid === null) continue;
+            if ($tid === null) {
+                continue;
+            }
             if (isset($assignedTeamIds[$tid])) {
                 throw new InvalidArgumentException(sprintf(
                     'Team ID %d (%s) được gán vào nhiều hơn 1 slot trong vòng 2. Mỗi đội chỉ có thể xuất hiện 1 lần. Hãy kiểm tra lại ghép cặp.',
@@ -292,7 +292,10 @@ class KnockoutRebuildService
 
             if (!$matchPair) {
                 $slotIndex++;
-                if ($slotIndex % 2 === 0) $pairIndex++;
+                if ($slotIndex % 2 === 0) {
+                    $pairIndex++;
+                }
+
                 continue;
             }
 
@@ -305,7 +308,10 @@ class KnockoutRebuildService
             if ($teamId === null) {
                 // Không resolve được team → skip, để null
                 $slotIndex++;
-                if ($slotIndex % 2 === 0) $pairIndex++;
+                if ($slotIndex % 2 === 0) {
+                    $pairIndex++;
+                }
+
                 continue;
             }
 
@@ -365,6 +371,7 @@ class KnockoutRebuildService
         if (preg_match('/^Bảng\s+(.+)$/u', $groupName, $m)) {
             return $m[1];
         }
+
         return $groupName;
     }
 
@@ -379,8 +386,8 @@ class KnockoutRebuildService
      *
      * Caller chỉ cần tính pickLimit rồi chọn top N từ Collection đã được rank.
      *
-     * @param string $candidateType 'runner_up' hoặc 'third_place'
-     * @param string $labelPrefix VD: "Nhì tốt nhất" hoặc "Ba tốt nhất"
+     * @param  string  $candidateType  'runner_up' hoặc 'third_place'
+     * @param  string  $labelPrefix  VD: "Nhì tốt nhất" hoặc "Ba tốt nhất"
      * @return array<int, array>
      */
     private function resolveVirtualCandidates(TournamentType $type, string $candidateType, string $labelPrefix): array
@@ -469,6 +476,7 @@ class KnockoutRebuildService
             return 0;
         }
         $normalized = max(2, $totalFromPool);
+
         return (int) pow(2, (int) ceil(log($normalized, 2)));
     }
 
@@ -526,7 +534,7 @@ class KnockoutRebuildService
         }
 
         $rules = collect($config['ranking'] ?? [1, 4, 5])
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
 
         // ✅ Fallback: Tự động thêm POINTS_WON (4) + HEAD_TO_HEAD (5) nếu thiếu
@@ -648,9 +656,8 @@ class KnockoutRebuildService
      *   - group_id = 0 + rank = 2 → lấy virtual runners theo thứ tự xuất hiện
      *   - group_id = 0 + rank = 3 → lấy virtual thirds theo thứ tự xuất hiện
      *
-     * @param array $manualPairings
-     * @param array<string, array{team_id: int|null, team_name: string|null}> $realTeamByGroupRank
-     * @param array{rank_2: array<int, array{team_id: int|null, team_name: string|null}>, rank_3: array<int, array{team_id: int|null, team_name: string|null}>} $virtualTeamByRank
+     * @param  array<string, array{team_id: int|null, team_name: string|null}>  $realTeamByGroupRank
+     * @param  array{rank_2: array<int, array{team_id: int|null, team_name: string|null}>, rank_3: array<int, array{team_id: int|null, team_name: string|null}>}  $virtualTeamByRank
      * @return array<int, array{team_id: int|null, is_virtual: bool, team_name: string|null}>
      */
     private function normalizeManualPairings(array $manualPairings, array $realTeamByGroupRank, array $virtualTeamByRank): array
@@ -684,6 +691,7 @@ class KnockoutRebuildService
             if ($posCmp !== 0) {
                 return $posCmp;
             }
+
             return ($a['rank'] ?? 1) <=> ($b['rank'] ?? 1);
         });
 
@@ -703,6 +711,7 @@ class KnockoutRebuildService
                 $virtualKey = $rank === 2 ? 'rank_2' : ($rank === 3 ? 'rank_3' : null);
                 if ($virtualKey === null) {
                     $result[] = ['team_id' => null, 'is_virtual' => true, 'team_name' => null];
+
                     continue;
                 }
 

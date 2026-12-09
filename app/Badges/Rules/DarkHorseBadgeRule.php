@@ -76,11 +76,11 @@ class DarkHorseBadgeRule implements BadgeRuleInterface
                 }
             }
             $avgRating = $count > 0 ? ($sum / $count) : 0;
-            
+
             $teamRatings[] = [
                 'team_id' => $team->id,
                 'avg_rating' => $avgRating,
-                'team' => $team
+                'team' => $team,
             ];
         }
 
@@ -111,19 +111,19 @@ class DarkHorseBadgeRule implements BadgeRuleInterface
         $championRatingRank = 1;
         $currentRank = 1;
         $lastRating = null;
-        
+
         $isDarkHorse = false;
-        
+
         foreach ($teamRatings as $index => $tr) {
             if ($lastRating !== null && $tr['avg_rating'] < $lastRating) {
                 $currentRank = $index + 1;
             }
-            
+
             if ($tr['team_id'] == $championTeamId) {
                 $championRatingRank = $currentRank;
                 break;
             }
-            
+
             $lastRating = $tr['avg_rating'];
         }
 
@@ -131,17 +131,21 @@ class DarkHorseBadgeRule implements BadgeRuleInterface
         if ($championRatingRank > 8) {
             /** @var BadgeService $badgeService */
             $badgeService = app(BadgeService::class);
-            
+
             $creatorExists = User::withTrashed()->find($tournament->created_by);
             $createdBy = $creatorExists ? $tournament->created_by : null;
 
             $championTeam = Team::with('members')->find($championTeamId);
             if ($championTeam) {
                 foreach ($championTeam->members as $member) {
-                    if (!$member->id) continue;
-                    
+                    if (!$member->id) {
+                        continue;
+                    }
+
                     $user = User::withTrashed()->find($member->id);
-                    if (!$user) continue;
+                    if (!$user) {
+                        continue;
+                    }
 
                     $badgeService->awardBadge((int) $member->id, $this->badgeCode(), $createdBy);
                 }

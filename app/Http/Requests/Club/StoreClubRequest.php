@@ -17,7 +17,7 @@ class StoreClubRequest extends FormRequest
     {
         if ($this->has('is_public')) {
             $this->merge([
-                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             ]);
         }
     }

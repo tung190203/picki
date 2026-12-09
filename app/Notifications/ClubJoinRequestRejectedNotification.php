@@ -9,8 +9,7 @@ class ClubJoinRequestRejectedNotification extends ClubNotificationBase
     public function __construct(
         public Club $club,
         public ?string $rejectionReason = null
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

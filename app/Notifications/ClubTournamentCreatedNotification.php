@@ -12,6 +12,7 @@ class ClubTournamentCreatedNotification extends Notification implements ShouldQu
     use Queueable;
 
     public const TYPE_MINI_TOURNAMENT = 'mini_tournament';
+
     public const TYPE_TOURNAMENT = 'tournament';
 
     public function __construct(

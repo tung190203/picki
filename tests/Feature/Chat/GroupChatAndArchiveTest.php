@@ -7,7 +7,6 @@ use App\Models\Chat\ConversationParticipant;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\MiniTournament;
-use App\Models\MiniParticipant;
 use App\Models\User;
 use App\Services\Chat\GroupChatSyncService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -18,8 +17,11 @@ class GroupChatAndArchiveTest extends TestCase
     use DatabaseTransactions;
 
     protected GroupChatSyncService $syncService;
+
     protected User $user1;
+
     protected User $user2;
+
     protected User $virtualUser;
 
     protected function setUp(): void

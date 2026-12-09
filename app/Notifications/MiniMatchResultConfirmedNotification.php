@@ -11,6 +11,7 @@ use Illuminate\Notifications\Notification;
 class MiniMatchResultConfirmedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     protected $match;
 
     public function __construct(MiniMatch $match)

@@ -4,10 +4,8 @@ namespace Tests\Feature\Chat;
 
 use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
-use App\Models\Club\Club;
-use App\Models\Club\ClubMember;
-use App\Models\MiniTournament;
 use App\Models\MiniParticipant;
+use App\Models\MiniTournament;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -17,7 +15,9 @@ class ChatCardEmbedTest extends TestCase
     use DatabaseTransactions;
 
     protected User $userA;
+
     protected User $userB;
+
     protected Conversation $conversation;
 
     protected function setUp(): void

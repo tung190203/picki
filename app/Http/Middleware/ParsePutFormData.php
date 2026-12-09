@@ -4,8 +4,8 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\UploadedFile;
+use Symfony\Component\HttpFoundation\Response;
 
 class ParsePutFormData
 {
@@ -14,7 +14,7 @@ class ParsePutFormData
      *
      * Parse PUT/PATCH request body with multipart/form-data
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -98,7 +98,7 @@ class ParsePutFormData
                         'type' => $headers['content-type'] ?? 'application/octet-stream',
                         'tmp_name' => $tmpPath,
                         'error' => 0,
-                        'size' => filesize($tmpPath)
+                        'size' => filesize($tmpPath),
                     ];
                 }
             } else {

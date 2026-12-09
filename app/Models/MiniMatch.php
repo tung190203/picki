@@ -36,8 +36,11 @@ class MiniMatch extends Model
 
     // 4 statuses: pending -> going_on -> waiting_confirm -> completed
     const STATUS_PENDING = 'pending';
+
     const STATUS_GOING_ON = 'going_on';
+
     const STATUS_WAITING_CONFIRM = 'waiting_confirm';
+
     const STATUS_COMPLETED = 'completed';
 
     protected $casts = [
@@ -52,6 +55,7 @@ class MiniMatch extends Model
     {
         return $this->belongsTo(MiniParticipant::class, 'participant1_id');
     }
+
     public function participant2()
     {
         return $this->belongsTo(MiniParticipant::class, 'participant2_id');
@@ -59,22 +63,24 @@ class MiniMatch extends Model
 
     public function team1()
     {
-        return $this->belongsTo(MiniTeam::class,'team1_id');
-    }
-    public function team2()
-    {
-        return $this->belongsTo(MiniTeam::class,'team2_id');
+        return $this->belongsTo(MiniTeam::class, 'team1_id');
     }
 
-    public function teamWin() 
+    public function team2()
     {
-        return $this->belongsTo(MiniTeam::class,'team_win_id');
+        return $this->belongsTo(MiniTeam::class, 'team2_id');
+    }
+
+    public function teamWin()
+    {
+        return $this->belongsTo(MiniTeam::class, 'team_win_id');
     }
 
     public function participantWin()
     {
         return $this->belongsTo(MiniParticipant::class, 'participant_win_id');
     }
+
     public function results()
     {
         return $this->hasMany(MiniMatchResult::class, 'mini_match_id');
@@ -96,6 +102,7 @@ class MiniMatch extends Model
         if ($this->is_bye) {
             return true;
         }
+
         return $this->status !== self::STATUS_COMPLETED;
     }
 
@@ -119,6 +126,7 @@ class MiniMatch extends Model
             'miniTournament.club',
         ]);
     }
+
     public function scopeLoadFullRelations()
     {
         return $this->load([
@@ -146,21 +154,21 @@ class MiniMatch extends Model
         return $query
             ->when(
                 !empty($filters['sport_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'miniTournament.sport',
-                    fn($sq) => $sq->where('sports.id', $filters['sport_id'])
+                    fn ($sq) => $sq->where('sports.id', $filters['sport_id'])
                 )
             )
             ->when(
                 !empty($filters['location_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'miniTournament.competitionLocation',
-                    fn($lq) => $lq->where('location_id', $filters['location_id'])
+                    fn ($lq) => $lq->where('location_id', $filters['location_id'])
                 )
             )
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where('name', 'like', '%' . $filters['keyword'] . '%')
+                fn ($q) => $q->where('name', 'like', '%' . $filters['keyword'] . '%')
                     ->orWhereHas('miniTournament', function ($sub) use ($filters) {
                         $sub->where('name', 'like', '%' . $filters['keyword'] . '%')
                             ->orWhereHas('competitionLocation', function ($locSub) use ($filters) {
@@ -168,7 +176,7 @@ class MiniMatch extends Model
                                     ->orWhere('address', 'like', '%' . $filters['keyword'] . '%')
                                     ->orWhereHas(
                                         'location',
-                                        fn($lq) => $lq->where('name', 'like', '%' . $filters['keyword'] . '%')
+                                        fn ($lq) => $lq->where('name', 'like', '%' . $filters['keyword'] . '%')
                                     );
                             });
                     })
@@ -180,13 +188,13 @@ class MiniMatch extends Model
                         foreach ($filters['type'] as $type) {
                             if ($type === 'single') {
                                 $subQuery->orWhere(function ($sub) {
-                                    $sub->whereHas('participant1', fn($p1) => $p1->whereNotNull('user_id')->whereNull('team_id'))
-                                        ->orWhereHas('participant2', fn($p2) => $p2->whereNotNull('user_id')->whereNull('team_id'));
+                                    $sub->whereHas('participant1', fn ($p1) => $p1->whereNotNull('user_id')->whereNull('team_id'))
+                                        ->orWhereHas('participant2', fn ($p2) => $p2->whereNotNull('user_id')->whereNull('team_id'));
                                 });
                             } elseif ($type === 'double') {
                                 $subQuery->orWhere(function ($sub) {
-                                    $sub->whereHas('participant1', fn($p1) => $p1->whereNotNull('team_id')->whereNull('user_id'))
-                                        ->orWhereHas('participant2', fn($p2) => $p2->whereNotNull('team_id')->whereNull('user_id'));
+                                    $sub->whereHas('participant1', fn ($p1) => $p1->whereNotNull('team_id')->whereNull('user_id'))
+                                        ->orWhereHas('participant2', fn ($p2) => $p2->whereNotNull('team_id')->whereNull('user_id'));
                                 });
                             }
                         }
@@ -214,7 +222,7 @@ class MiniMatch extends Model
                     $q->where(function ($subQuery) use ($filters) {
                         foreach ($filters['fee'] as $feeType) {
                             if ($feeType === 'free') {
-                                $subQuery->orWhereHas('miniTournament', fn($tq) => $tq->where('fee_amount', 0));
+                                $subQuery->orWhereHas('miniTournament', fn ($tq) => $tq->where('fee_amount', 0));
                             } elseif ($feeType === 'paid') {
                                 $subQuery->orWhereHas('miniTournament', function ($tq) use ($filters) {
                                     $tq->whereBetween('fee_amount', [$filters['min_price'], $filters['max_price']]);

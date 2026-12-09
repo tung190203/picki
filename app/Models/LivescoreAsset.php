@@ -11,6 +11,7 @@ class LivescoreAsset extends Model
     use HasFactory;
 
     public const KIND_BG = 'bg';
+
     public const KIND_SPONSOR_LOGO = 'sponsor_logo';
 
     protected $fillable = [

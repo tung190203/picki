@@ -86,6 +86,7 @@ class MiniTournamentStaffController extends Controller
         );
 
         $roleText = MiniTournamentStaff::getRoleText($role);
+
         return ResponseHelper::success(null, "Thêm {$roleText} thành công", 201);
     }
 
@@ -115,6 +116,7 @@ class MiniTournamentStaffController extends Controller
         $staff->delete();
 
         $roleText = MiniTournamentStaff::getRoleText($staff->role);
+
         return ResponseHelper::success(null, "Xoá {$roleText} thành công");
     }
 
@@ -167,6 +169,7 @@ class MiniTournamentStaffController extends Controller
 
         $oldRoleText = MiniTournamentStaff::getRoleText($staff->getOriginal('role'));
         $newRoleText = MiniTournamentStaff::getRoleText($newRole);
+
         return ResponseHelper::success(null, "Chuyển từ {$oldRoleText} sang {$newRoleText} thành công");
     }
 }

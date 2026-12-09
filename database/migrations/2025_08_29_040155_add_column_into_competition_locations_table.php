@@ -37,7 +37,7 @@ return new class extends Migration
                 'closing_time',
                 'note_booking',
                 'website',
-                'avatar_url'
+                'avatar_url',
             ]);
         });
     }

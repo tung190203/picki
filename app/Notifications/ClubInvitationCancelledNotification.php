@@ -9,8 +9,7 @@ class ClubInvitationCancelledNotification extends ClubNotificationBase
     public function __construct(
         public Club $club,
         public string $inviterName
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

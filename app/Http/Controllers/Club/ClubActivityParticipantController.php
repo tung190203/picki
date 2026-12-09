@@ -2,27 +2,26 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Enums\ClubActivityParticipantStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Requests\Club\CheckInRequest;
 use App\Http\Requests\Club\GetParticipantsRequest;
 use App\Http\Requests\Club\InviteParticipantsRequest;
 use App\Http\Requests\Club\UpdateParticipantRequest;
 use App\Http\Resources\Club\ClubActivityParticipantResource;
-use App\Enums\ClubActivityParticipantStatus;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubActivityParticipant;
 use App\Services\Club\ClubActivityParticipantService;
-use Illuminate\Support\Facades\Cache;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 
 class ClubActivityParticipantController extends Controller
 {
     public function __construct(
         protected ClubActivityParticipantService $participantService
-    ) {
-    }
+    ) {}
 
     public function index(GetParticipantsRequest $request, $clubId, $activityId)
     {
@@ -152,6 +151,7 @@ class ClubActivityParticipantController extends Controller
         try {
             $this->participantService->deleteParticipant($participant, $userId);
             Cache::increment('club_content_version:' . $clubId);
+
             return ResponseHelper::success('Xóa người tham gia thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -300,9 +300,11 @@ class ClubActivityParticipantController extends Controller
         try {
             $this->participantService->cancelRequest($participant, $userId);
             Cache::increment('club_content_version:' . $clubId);
+
             return ResponseHelper::success('Đã hủy yêu cầu tham gia');
         } catch (Exception $e) {
             $statusCode = str_contains($e->getMessage(), 'pending') ? 422 : 403;
+
             return ResponseHelper::error($e->getMessage(), $statusCode);
         }
     }

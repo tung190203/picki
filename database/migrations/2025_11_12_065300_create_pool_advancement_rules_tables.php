@@ -19,7 +19,7 @@ return new class extends Migration
             $table->foreignId('next_match_id')->constrained('matches')->onDelete('cascade');
             $table->string('next_position');
             $table->timestamps();
-            
+
             $table->index(['tournament_type_id', 'group_id', 'rank']);
         });
     }

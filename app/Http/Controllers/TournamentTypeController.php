@@ -29,6 +29,7 @@ use App\Services\TournamentType\StandingsService;
 use App\Services\TournamentType\TeamPairingService;
 use App\Services\TournamentType\TournamentRankService;
 use App\Support\TournamentTeamMemberHydrator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +86,7 @@ class TournamentTypeController extends Controller
         $isKnockoutOnly = $this->isKnockoutOnlyRequest($validated);
 
         $tournament = Tournament::withFullRelations()->find($validated['tournament_id']);
-        if($tournament->teams()->count() < 2) {
+        if ($tournament->teams()->count() < 2) {
             return ResponseHelper::error('Cần có ít nhất 2 đội tham gia để tạo thể thức', 422);
         }
 
@@ -147,6 +148,7 @@ class TournamentTypeController extends Controller
 
             if (TournamentType::where('tournament_id', $validated['tournament_id'])->exists()) {
                 DB::rollBack();
+
                 return ResponseHelper::error(
                     'Giải đấu này đã có thể thức thi đấu. Vui lòng cập nhật thể thức hiện có thay vì tạo mới.',
                     409
@@ -179,6 +181,7 @@ class TournamentTypeController extends Controller
                 );
                 $this->handleKnockoutOnlyUpdate($type, $knockoutConfig);
                 DB::commit();
+
                 return ResponseHelper::success(new TournamentTypeResource($type->fresh()), 'Tạo ghép cặp nhánh đấu thành công');
             }
 
@@ -199,6 +202,7 @@ class TournamentTypeController extends Controller
                 $type->match_rules = $this->normalizeMatchRules($tournament, $type->match_rules ?? []);
             } catch (ValidationException $e) {
                 DB::rollBack();
+
                 return ResponseHelper::error($e->errors()['match_rules'][0] ?? 'Invalid stage points', 422);
             }
             $type->save();
@@ -264,6 +268,7 @@ class TournamentTypeController extends Controller
 
             DB::commit();
             TournamentRealtimeService::bracketChanged($type, 'matches_generated');
+
             return ResponseHelper::success(new TournamentTypeResource($type), 'Tạo thể thức thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -274,6 +279,7 @@ class TournamentTypeController extends Controller
                 'file' => $e->getFile() . ':' . $e->getLine(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi tạo thể thức giải đấu', 500);
         }
     }
@@ -308,6 +314,7 @@ class TournamentTypeController extends Controller
 
             DB::commit();
             TournamentRealtimeService::bracketChanged($tournamentType, 'matches_generated');
+
             return ResponseHelper::success(
                 new TournamentTypeResource($tournamentType->fresh()),
                 'Tự động tạo lịch thi đấu thành công'
@@ -322,6 +329,7 @@ class TournamentTypeController extends Controller
                 'file' => $e->getFile() . ':' . $e->getLine(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi xếp bảng tự động', 500);
         }
     }
@@ -334,7 +342,7 @@ class TournamentTypeController extends Controller
         $config = $type->format_specific_config ?? [];
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : [];
         $poolConfig = $mainConfig['pool_stage'] ?? [];
-        $numGroups = max(1, (int)($poolConfig['number_competing_teams'] ?? 2));
+        $numGroups = max(1, (int) ($poolConfig['number_competing_teams'] ?? 2));
 
         // Xóa groups cũ nếu có
         $type->groups()->delete();
@@ -342,7 +350,7 @@ class TournamentTypeController extends Controller
         // Tạo groups mới
         for ($i = 0; $i < $numGroups; $i++) {
             $type->groups()->create([
-                'name' => 'Bảng ' . chr(65 + $i) // A, B, C, D...
+                'name' => 'Bảng ' . chr(65 + $i), // A, B, C, D...
             ]);
         }
     }
@@ -370,6 +378,7 @@ class TournamentTypeController extends Controller
         if ($runtimeEval['applied']) {
             // Rule thực sự apply → sync với applied=true
             $this->crossGroupRankingService->syncDescription($tournament, $runtimeEval, $rawConfig);
+
             return;
         }
 
@@ -453,25 +462,27 @@ class TournamentTypeController extends Controller
             $configArray = $validated['format_specific_config'];
             $mainConfig = is_array($configArray) && isset($configArray[0]) ? $configArray[0] : $configArray;
             $knockoutConfig = $mainConfig['knockout_stage'] ?? [];
-            
+
             // Validate pairing mode
             $newPairingMode = $knockoutConfig['pairing_mode'] ?? null;
             if ($newPairingMode && !in_array($newPairingMode, ['sequential', 'symmetric', 'group_separation', 'manual'])) {
                 return ResponseHelper::error('Invalid pairing mode', 422);
             }
-            
+
             // Check locked matches
             if ($this->hasLockedMatches($tournamentType)) {
                 return ResponseHelper::error('Không thể thay đổi. Đã có trận đấu hoàn thành.', 400);
             }
-            
+
             DB::beginTransaction();
             try {
                 $this->handleKnockoutOnlyUpdate($tournamentType, $knockoutConfig);
                 DB::commit();
+
                 return ResponseHelper::success(new TournamentTypeResource($tournamentType->fresh()), 'Cập nhật ghép cặp nhánh đấu thành công');
             } catch (Throwable $e) {
                 DB::rollBack();
+
                 return ResponseHelper::error('Có lỗi xảy ra: ' . $e->getMessage(), 500);
             }
         }
@@ -517,6 +528,7 @@ class TournamentTypeController extends Controller
                     );
                 } catch (ValidationException $e) {
                     DB::rollBack();
+
                     return ResponseHelper::error($e->errors()['match_rules'][0] ?? 'Invalid stage points', 422);
                 }
             }
@@ -582,7 +594,7 @@ class TournamentTypeController extends Controller
             $savedConfig = $tournamentType->format_specific_config ?? [];
             $savedMainConfig = is_array($savedConfig) && isset($savedConfig[0]) ? $savedConfig[0] : $savedConfig;
             $savedPoolConfig = $savedMainConfig['pool_stage'] ?? [];
-            $newNumGroups = max(1, (int)($savedPoolConfig['number_competing_teams'] ?? 2));
+            $newNumGroups = max(1, (int) ($savedPoolConfig['number_competing_teams'] ?? 2));
 
             // ✅ Kiểm tra thay đổi pairing_mode HOẶC manual_pairings
             $savedKnockoutConfig = $savedMainConfig['knockout_stage'] ?? [];
@@ -615,6 +627,7 @@ class TournamentTypeController extends Controller
             $this->syncCrossGroupRanking($tournamentType->tournament, $tournamentType, $tournamentType->format_specific_config ?? []);
 
             DB::commit();
+
             return ResponseHelper::success(new TournamentTypeResource($tournamentType->fresh()), 'Cập nhật thể thức thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -624,6 +637,7 @@ class TournamentTypeController extends Controller
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật thể thức giải đấu: ' . $e->getMessage(), 500);
         }
     }
@@ -691,7 +705,9 @@ class TournamentTypeController extends Controller
     private function generateRoundRobin(TournamentType $type, $teams, $numLegs)
     {
         $teamCount = count($teams);
-        if ($teamCount < 2) return;
+        if ($teamCount < 2) {
+            return;
+        }
         $scheduleTeams = collect($teams)->pluck('id')->toArray();
         $isOdd = $teamCount % 2 !== 0;
         if ($isOdd) {
@@ -750,7 +766,9 @@ class TournamentTypeController extends Controller
     private function generateElimination(TournamentType $type, $teams, $config, $numLegs)
     {
         $teamCount = count($teams);
-        if ($teamCount < 2) return;
+        if ($teamCount < 2) {
+            return;
+        }
 
         // ✅ FIX: Xử lý config dạng array hoặc object linh hoạt hơn
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : $config;
@@ -769,7 +787,7 @@ class TournamentTypeController extends Controller
                 case TournamentType::SEED_LEVEL:
                     $sportId = $type->tournament->sport_id ?? null;
                     $allUserIds = collect($teams)
-                        ->flatMap(fn($team) => collect($team->members)->pluck('user_id'))
+                        ->flatMap(fn ($team) => collect($team->members)->pluck('user_id'))
                         ->filter()->unique()->values()->all();
                     if (!$sportId || empty($allUserIds)) {
                         $teams = $teams->shuffle()->values();
@@ -782,25 +800,31 @@ class TournamentTypeController extends Controller
                         ->where('uss.score_type', 'vndupr_score')
                         ->whereIn('us.user_id', $allUserIds)
                         ->pluck('uss.score_value', 'us.user_id')
-                        ->map(fn($v) => (float)$v)
+                        ->map(fn ($v) => (float) $v)
                         ->toArray();
 
                     $teams = $teams->map(function ($team) use ($userScores) {
                         $userIds = collect($team->members)->pluck('user_id')->filter();
-                        $scores = $userIds->map(fn($uid) => $userScores[$uid] ?? 0)->toArray();
+                        $scores = $userIds->map(fn ($uid) => $userScores[$uid] ?? 0)->toArray();
                         $team->_seed_meta = ['level' => count($scores) ? array_sum($scores) / count($scores) : 0];
+
                         return $team;
-                    })->sortByDesc(fn($t) => $t->_seed_meta['level'])->values();
+                    })->sortByDesc(fn ($t) => $t->_seed_meta['level'])->values();
                     break;
 
                 case TournamentType::SEED_SAME_CLUB_AVOID:
-                    $byClub = $teams->groupBy(fn($t) => $t->club_id ?? 'no_club');
+                    $byClub = $teams->groupBy(fn ($t) => $t->club_id ?? 'no_club');
                     $interleaved = collect();
                     while ($byClub->isNotEmpty()) {
                         foreach ($byClub as $club => $arr) {
-                            if ($arr->isNotEmpty()) $interleaved->push($arr->shift());
-                            if ($arr->isEmpty()) $byClub->forget($club);
-                            else $byClub->put($club, $arr);
+                            if ($arr->isNotEmpty()) {
+                                $interleaved->push($arr->shift());
+                            }
+                            if ($arr->isEmpty()) {
+                                $byClub->forget($club);
+                            } else {
+                                $byClub->put($club, $arr);
+                            }
                         }
                     }
                     $teams = $interleaved->values();
@@ -843,17 +867,17 @@ class TournamentTypeController extends Controller
                         'away_team_id' => $isReturn ? ($home->id ?? null) : ($away->id ?? null),
                         'round' => $round,
                         'leg' => $leg,
-                        'is_bye' => false
+                        'is_bye' => false,
                     ]);
                     $pairMatchIds[] = $match->id;
                 }
 
-                $roundPairs[] = (object)[
+                $roundPairs[] = (object) [
                     'match_ids' => $pairMatchIds,
                     'home' => $home,
-                    'away' => $away
+                    'away' => $away,
                 ];
-                $nextRoundTeams[] = (object)['id' => null, '_from_pair_index' => count($roundPairs) - 1];
+                $nextRoundTeams[] = (object) ['id' => null, '_from_pair_index' => count($roundPairs) - 1];
             }
 
             // xử lý đội bye (đội lẻ)
@@ -862,7 +886,7 @@ class TournamentTypeController extends Controller
                 for ($leg = 1; $leg <= $numLegs; $leg++) {
                     $matchData = [
                         'tournament_type_id' => $type->id,
-                        'name_of_match' => "Trận đấu số " . ($matchNumber + 1),
+                        'name_of_match' => 'Trận đấu số ' . ($matchNumber + 1),
                         'home_team_id' => $byeTeam->id ?? null,
                         'away_team_id' => null,
                         'round' => $round,
@@ -884,11 +908,11 @@ class TournamentTypeController extends Controller
                     $pairMatchIds[] = $match->id;
                 }
 
-                $roundPairs[] = (object)['match_ids' => $pairMatchIds, 'home' => $byeTeam, 'away' => null];
+                $roundPairs[] = (object) ['match_ids' => $pairMatchIds, 'home' => $byeTeam, 'away' => null];
 
                 if ($byeSelectionOrder && $round > 1) {
                     // Nếu là trận placeholder, đội thắng (có thể là best loser) sẽ đi tiếp
-                    $nextRoundTeams[] = (object)['id' => null, '_from_pair_index' => count($roundPairs) - 1];
+                    $nextRoundTeams[] = (object) ['id' => null, '_from_pair_index' => count($roundPairs) - 1];
                 } else {
                     // Nếu là bye, đội đó mặc định đi tiếp
                     $nextRoundTeams[] = $byeTeam;
@@ -918,11 +942,13 @@ class TournamentTypeController extends Controller
 
                     foreach ($pair->match_ids as $mId) {
                         $match = Matches::find($mId);
-                        if (!$match) continue;
+                        if (!$match) {
+                            continue;
+                        }
 
                         $match->update([
                             'next_match_id' => $targetMatchId,
-                            'next_position' => $nextPos
+                            'next_position' => $nextPos,
                         ]);
 
                         // ✅ Propagate byes recursively
@@ -933,14 +959,16 @@ class TournamentTypeController extends Controller
 
                         while ($currentM && $currentM->status === Matches::STATUS_COMPLETED && $currentTId && $targetMId) {
                             $targetM = Matches::find($targetMId);
-                            if (!$targetM) break;
+                            if (!$targetM) {
+                                break;
+                            }
 
                             $targetM->update(["{$tPos}_team_id" => $currentTId]);
 
                             if ($targetM->is_bye) {
                                 $targetM->update([
                                     'status' => Matches::STATUS_COMPLETED,
-                                    'winner_id' => $currentTId
+                                    'winner_id' => $currentTId,
                                 ]);
 
                                 // Move to the next round's target
@@ -983,7 +1011,7 @@ class TournamentTypeController extends Controller
                         'leg' => $leg,
                         'is_third_place' => true,
                         'status' => 'pending',
-                        'name_of_match' => "Tranh hạng Ba",
+                        'name_of_match' => 'Tranh hạng Ba',
                     ]);
 
                     if ($leg === 1) {
@@ -1007,6 +1035,7 @@ class TournamentTypeController extends Controller
             }
         }
     }
+
     private function generateMixed(TournamentType $type, $teams, $config, $numLegs, bool $preserveKnockout = false)
     {
         // DEBUG LOG
@@ -1015,13 +1044,13 @@ class TournamentTypeController extends Controller
             'preserveKnockout' => $preserveKnockout,
             'teamsCount' => $teams->count(),
         ]);
-        
+
         // Kiểm tra knockout stage đã tồn tại chưa
         $existingKnockoutMatches = $type->matches()->where('round', '>', 1)->exists();
 
         // ✅ KIỂM TRA: Có groups với teams assigned không?
         $groups = $type->groups()->with('teams.members')->get();
-        $hasAssignedTeams = $groups->isNotEmpty() && $groups->some(fn($g) => $g->teams->isNotEmpty());
+        $hasAssignedTeams = $groups->isNotEmpty() && $groups->some(fn ($g) => $g->teams->isNotEmpty());
 
         // DEBUG LOG
         Log::info('generateMixed - existing conditions', [
@@ -1034,6 +1063,7 @@ class TournamentTypeController extends Controller
         if ($existingKnockoutMatches && $preserveKnockout && !$hasAssignedTeams) {
             // Chỉ tạo pool matches (round = 1) - knockout đã có sẵn sẽ được giữ lại
             $this->generateMixedPoolOnly($type, $teams, $config, $numLegs);
+
             return;
         }
 
@@ -1043,24 +1073,26 @@ class TournamentTypeController extends Controller
         $poolConfig = $mainConfig['pool_stage'] ?? [];
         $knockoutConfig = $mainConfig['knockout_stage'] ?? [];
 
-        $numAdvancing = max(1, (int)($poolConfig['num_advancing_teams'] ?? 1));
+        $numAdvancing = max(1, (int) ($poolConfig['num_advancing_teams'] ?? 1));
         $advancedToNext = filter_var($mainConfig['advanced_to_next_round'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $hasThirdPlace = filter_var($mainConfig['has_third_place_match'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         // ✅ LẤY PAIRING MODE TỪ CONFIG (MẶC ĐỊNH: SEQUENTIAL)
         $pairingMode = $knockoutConfig['pairing_mode'] ?? null;  // Không set default ở đây
         $manualPairings = $knockoutConfig['manual_pairings'] ?? null;
-        
+
         // ✅ KIỂM TRA: Có groups với teams assigned không? (Đã kiểm tra ở trên)
         if ($hasAssignedTeams) {
             // ✅ TRƯỜNG HỢP 1: ĐÃ ASSIGN TEAMS VÀO BẢNG
-            $chunks = $groups->map(fn($g) => $g->teams)->filter(fn($chunk) => $chunk->count() > 0);
+            $chunks = $groups->map(fn ($g) => $g->teams)->filter(fn ($chunk) => $chunk->count() > 0);
         } else {
             // ✅ TRƯỜNG HỢP 2: AUTO GENERATE - CHIA ĐỘI TỰ ĐỘNG (LOGIC CŨ)
             $teamCount = $teams->count();
-            if ($teamCount < 2) return;
+            if ($teamCount < 2) {
+                return;
+            }
 
-            $numGroups = max(1, (int)($poolConfig['number_competing_teams'] ?? 2));
+            $numGroups = max(1, (int) ($poolConfig['number_competing_teams'] ?? 2));
             $baseTeamsPerGroup = floor($teamCount / $numGroups);
             $remainder = $teamCount % $numGroups;
 
@@ -1085,7 +1117,7 @@ class TournamentTypeController extends Controller
                 }
             }
 
-            $chunks = $chunks->filter(fn($chunk) => $chunk->count() > 0)->values();
+            $chunks = $chunks->filter(fn ($chunk) => $chunk->count() > 0)->values();
         }
         $advancingByRank = collect();
         $resurrectionByRank = collect();
@@ -1119,13 +1151,14 @@ class TournamentTypeController extends Controller
                 if (!isset($advancingByRank[0])) {
                     $advancingByRank[0] = collect();
                 }
-                $advancingByRank[0]->push((object)[
+                $advancingByRank[0]->push((object) [
                     'team_id' => $chunk[0]->id,
                     '_bye_match' => $byeMatch,
                     '_group_id' => null,
                     '_group_index' => $index + 1,
                     '_rank' => 1,
                 ]);
+
                 continue;
             }
 
@@ -1195,7 +1228,7 @@ class TournamentTypeController extends Controller
                     $advancingByRank[$k] = collect();
                 }
 
-                $advancingByRank[$k]->push((object)[
+                $advancingByRank[$k]->push((object) [
                     'team_id' => null,
                     '_from_group' => $group->id,
                     '_group_index' => $index + 1,  // Frontend dùng 1-based index (1=A, 2=B, 3=C, 4=D)
@@ -1212,7 +1245,7 @@ class TournamentTypeController extends Controller
                         $resurrectionByRank[$resRank] = collect();
                     }
 
-                    $resurrectionByRank[$resRank]->push((object)[
+                    $resurrectionByRank[$resRank]->push((object) [
                         'team_id' => null,
                         '_from_group' => $group->id,
                         '_group_index' => $index + 1,
@@ -1241,7 +1274,7 @@ class TournamentTypeController extends Controller
                     $advancingByRank[1] = collect();
                 }
                 for ($v = 0; $v < $virtualSlotsNeeded; $v++) {
-                    $advancingByRank[1]->push((object)[
+                    $advancingByRank[1]->push((object) [
                         'team_id' => null,
                         '_from_group' => null,
                         '_virtual' => true,
@@ -1293,7 +1326,7 @@ class TournamentTypeController extends Controller
         // ✅ CHỈ CHO PHÉP BEST LOSER KHI CẦN THIẾT
         if ($willHaveBye && !$advancedToNext) {
             // Padding thêm 1 placeholder rỗng để tránh lỗi
-            $advancing->push((object)[
+            $advancing->push((object) [
                 'team_id' => null,
                 '_placeholder' => true,
             ]);
@@ -1318,7 +1351,7 @@ class TournamentTypeController extends Controller
         if ($hasResurrection && $resurrectionByRank->isNotEmpty()) {
             $resAdvancing = $this->teamPairingService->arrangeAdvancingTeams($resurrectionByRank, $pairingMode, null);
             if (($resAdvancing->count() % 2 !== 0) && !$advancedToNext) {
-                $resAdvancing->push((object)[
+                $resAdvancing->push((object) [
                     'team_id' => null,
                     '_placeholder' => true,
                 ]);
@@ -1348,19 +1381,21 @@ class TournamentTypeController extends Controller
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : [];
         $poolConfig = $mainConfig['pool_stage'] ?? [];
 
-        $numAdvancing = max(1, (int)($poolConfig['num_advancing_teams'] ?? 1));
+        $numAdvancing = max(1, (int) ($poolConfig['num_advancing_teams'] ?? 1));
 
         // Lấy groups và teams đã assigned
         $groups = $type->groups()->with('teams.members')->get();
-        $hasAssignedTeams = $groups->isNotEmpty() && $groups->some(fn($g) => $g->teams->isNotEmpty());
+        $hasAssignedTeams = $groups->isNotEmpty() && $groups->some(fn ($g) => $g->teams->isNotEmpty());
 
         if ($hasAssignedTeams) {
-            $chunks = $groups->map(fn($g) => $g->teams)->filter(fn($chunk) => $chunk->count() > 0);
+            $chunks = $groups->map(fn ($g) => $g->teams)->filter(fn ($chunk) => $chunk->count() > 0);
         } else {
             $teamCount = $teams->count();
-            if ($teamCount < 2) return;
+            if ($teamCount < 2) {
+                return;
+            }
 
-            $numGroups = max(1, (int)($poolConfig['number_competing_teams'] ?? 2));
+            $numGroups = max(1, (int) ($poolConfig['number_competing_teams'] ?? 2));
             $baseTeamsPerGroup = floor($teamCount / $numGroups);
             $remainder = $teamCount % $numGroups;
 
@@ -1382,7 +1417,7 @@ class TournamentTypeController extends Controller
                     $offset += $groupSize;
                 }
             }
-            $chunks = $chunks->filter(fn($chunk) => $chunk->count() > 0)->values();
+            $chunks = $chunks->filter(fn ($chunk) => $chunk->count() > 0)->values();
         }
 
         // Đếm số pool matches hiện có để tiếp tục numbering
@@ -1412,6 +1447,7 @@ class TournamentTypeController extends Controller
                     'status' => 'pending',
                     'name_of_match' => "Trận đấu số {$matchNumber}",
                 ]);
+
                 continue;
             }
 
@@ -1475,19 +1511,19 @@ class TournamentTypeController extends Controller
     private function generateKnockoutStage(TournamentType $type, $teams, $hasThirdPlace, $advancedToNext = false, $numLegs = 1, &$matchNumber = 0, string $bracketType = 'main')
     {
         $teamList = is_array($teams) ? collect($teams) : $teams->values();
-        
+
         // DEBUG LOG
         Log::info('generateKnockoutStage called', [
             'teamCount' => $teamList->count(),
             'hasThirdPlace' => $hasThirdPlace,
             'advancedToNext' => $advancedToNext,
             'bracketType' => $bracketType,
-            'teams' => $teamList->map(fn($t) => [
+            'teams' => $teamList->map(fn ($t) => [
                 'team_id' => $t->team_id ?? null,
                 'placeholder' => $t->_placeholder ?? false,
             ])->toArray(),
         ]);
-        
+
         $roundIndex = 2;
         $rounds = collect();
 
@@ -1530,7 +1566,7 @@ class TournamentTypeController extends Controller
 
                 $matchIds->push($firstMatchId);
 
-                $nextRoundTeams->push((object)[
+                $nextRoundTeams->push((object) [
                     'team_id' => null,
                     '_from_match' => $firstMatchId,
                 ]);
@@ -1566,7 +1602,7 @@ class TournamentTypeController extends Controller
                     // ✅ QUAN TRỌNG: Thêm bye match vào matchIds để nó được link
                     $matchIds->push($firstByeMatchId);
 
-                    $nextRoundTeams->push((object)[
+                    $nextRoundTeams->push((object) [
                         'team_id' => null,
                         '_from_match' => $firstByeMatchId,
                     ]);
@@ -1609,7 +1645,7 @@ class TournamentTypeController extends Controller
                     ]);
 
                     // Thêm vào nextRoundTeams để xử lý tiếp vòng sau
-                    $nextRoundTeams->push((object)[
+                    $nextRoundTeams->push((object) [
                         'team_id' => null, // placeholder - đội sẽ được xác định từ trận bye
                         '_bye_match' => $byeMatch,
                         '_next_match_id' => $nextByeAdvancementMatch->id,
@@ -1637,14 +1673,20 @@ class TournamentTypeController extends Controller
 
             foreach ($currMatchIds as $idx => $matchId) {
                 $match = $type->matches()->find($matchId);
-                if (!$match) continue;
+                if (!$match) {
+                    continue;
+                }
 
                 // Bỏ qua match đã được link tại thời điểm tạo (ví dụ: trận bye simple đã tự link đến trận vòng sau)
-                if ($match->next_match_id) continue;
+                if ($match->next_match_id) {
+                    continue;
+                }
 
                 $targetIdx = intdiv($idx, 2);
                 $targetId = $nextMatchIds->get($targetIdx);
-                if (!$targetId) continue;
+                if (!$targetId) {
+                    continue;
+                }
 
                 $position = ($idx % 2 === 0) ? 'home' : 'away';
 
@@ -1737,6 +1779,7 @@ class TournamentTypeController extends Controller
             $matchPair = $matchPairs->get($pairIndex);
             if (!$matchPair) {
                 $knockoutIndex++;
+
                 continue;
             }
             if (property_exists($placeholder, '_virtual') && $placeholder->_virtual) {
@@ -1766,6 +1809,7 @@ class TournamentTypeController extends Controller
                 }
 
                 $knockoutIndex++;
+
                 continue;
             }
             if (property_exists($placeholder, '_from_group') && $placeholder->_from_group !== null) {
@@ -1813,6 +1857,7 @@ class TournamentTypeController extends Controller
             $knockoutIndex++;
         }
     }
+
     /**
      * Apply pool advancement sau khi hoàn thành vòng bảng
      * Gọi method này từ service khi tất cả matches của pool đã completed
@@ -1869,7 +1914,9 @@ class TournamentTypeController extends Controller
                 // ✅ Cập nhật TẤT CẢ các legs của đội này
                 foreach ($rulesForRank as $rule) {
                     $targetMatch = Matches::find($rule->next_match_id);
-                    if (!$targetMatch) continue;
+                    if (!$targetMatch) {
+                        continue;
+                    }
 
                     $targetMatch->update([
                         $rule->next_position . '_team_id' => $advancingTeamId,
@@ -1932,8 +1979,11 @@ class TournamentTypeController extends Controller
             ->get()
             ->filter(function ($rule) {
                 $m = Matches::find($rule->next_match_id);
-                if (!$m) return false;
+                if (!$m) {
+                    return false;
+                }
                 $field = $rule->next_position . '_team_id';
+
                 return $m->{$field} === null;
             });
 
@@ -1965,7 +2015,7 @@ class TournamentTypeController extends Controller
         }
 
         $rules = collect($config['ranking'] ?? [1, 4, 5])
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
 
         // ✅ Fallback: Tự động thêm POINTS_WON (4) + HEAD_TO_HEAD (5) nếu thiếu
@@ -1979,17 +2029,17 @@ class TournamentTypeController extends Controller
 
         return $rules;
     }
+
     private function getTeamId($placeholder)
     {
         return $this->matchGenerator->getTeamId($placeholder);
     }
-     /**
+
+    /**
      * Lấy toàn bộ bracket cho tournament type
      * Trả về cấu trúc phân theo round để hiển thị bracket chart
      *
-     * @param Request $request
-     * @param TournamentType $tournamentType
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function getBracket(Request $request, TournamentType $tournamentType)
     {
@@ -2030,7 +2080,7 @@ class TournamentTypeController extends Controller
         if ($refereeId) {
             $query->where(function ($q) use ($refereeId) {
                 $q->where('referee_id', $refereeId)
-                  ->orWhere('leg_referee_id', $refereeId);
+                    ->orWhere('leg_referee_id', $refereeId);
             });
         }
 
@@ -2045,34 +2095,36 @@ class TournamentTypeController extends Controller
         // (tính trên toàn bộ trận thực của giải để không bị sai khi filter theo court/referee_id).
         $allTournamentMatches = ($refereeId || ($court !== null && $court !== ''))
             ? $type->matches()->where('is_bye', false)->get(['round', 'home_team_id', 'away_team_id', 'status'])
-            : $allMatches->filter(fn($m) => !($m->is_bye ?? false));
+            : $allMatches->filter(fn ($m) => !($m->is_bye ?? false));
 
         $pendingPairKeys = $allTournamentMatches
             ->groupBy(function ($match) {
                 $teams = [(int) $match->home_team_id, (int) $match->away_team_id];
                 sort($teams);
+
                 return $match->round . ':' . implode('_', $teams);
             })
-            ->filter(fn($legs) => $legs->contains(fn($l) => $l->status !== 'completed'))
+            ->filter(fn ($legs) => $legs->contains(fn ($l) => $l->status !== 'completed'))
             ->keys()
             ->values();
 
         $lastRemainingPairKey = $pendingPairKeys->count() === 1 ? $pendingPairKeys->first() : null;
 
         // 1. Nhóm theo Round trước để tạo cấu trúc giống Bracket của Elimination
-        $rounds = $allMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $totalRounds, $tournamentId, $lastRemainingPairKey) {
+        $rounds = $allMatches->groupBy('round')->map(function ($roundMatches, $round) use ($lastRemainingPairKey) {
 
             // 2. Trong mỗi Round, nhóm các Leg thành 1 cặp đấu
             $groupedMatches = $roundMatches->groupBy(function ($match) {
                 $teams = [(int) $match->home_team_id, (int) $match->away_team_id];
                 sort($teams);
+
                 return implode('_', $teams);
             })->values();
 
             return [
                 'round' => $round,
-                'round_name' => "Vòng " . $round, // Hoặc dùng hàm getRoundName nếu muốn
-                'matches' => $groupedMatches->map(function ($legs) use($round, $totalRounds, $tournamentId, $lastRemainingPairKey) {
+                'round_name' => 'Vòng ' . $round, // Hoặc dùng hàm getRoundName nếu muốn
+                'matches' => $groupedMatches->map(function ($legs) use ($round, $lastRemainingPairKey) {
                     $leg1 = $legs->firstWhere('leg', 1) ?? $legs->first();
                     $baseHomeId = $leg1->home_team_id;
                     $baseAwayId = $leg1->away_team_id;
@@ -2114,9 +2166,9 @@ class TournamentTypeController extends Controller
                                 ? ($leg->referee ? ['id' => $leg->referee->id, 'name' => $leg->referee->full_name] : null)
                                 : ($leg->legReferee ? ['id' => $leg->legReferee->id, 'name' => $leg->legReferee->full_name] : null),
                             // Group sets để Modal CreateMatch hiển thị đúng
-                            'sets' => $leg->results->groupBy('set_number')->map(function($setGroup) use ($leg) {
-                                return $setGroup->map(fn($s) => ['team_id' => $s->team_id, 'score' => $s->score])->values();
-                            })
+                            'sets' => $leg->results->groupBy('set_number')->map(function ($setGroup) {
+                                return $setGroup->map(fn ($s) => ['team_id' => $s->team_id, 'score' => $s->score])->values();
+                            }),
                         ];
                     })->values();
 
@@ -2132,9 +2184,9 @@ class TournamentTypeController extends Controller
                             'away' => $awayTotal,
                         ],
                         'winner_team_id' => $homeTotal > $awayTotal ? $baseHomeId : ($awayTotal > $homeTotal ? $baseAwayId : null),
-                        'status' => $legs->every(fn($l) => $l->status === 'completed') ? 'completed' : 'pending',
+                        'status' => $legs->every(fn ($l) => $l->status === 'completed') ? 'completed' : 'pending',
                     ];
-                })->values()
+                })->values(),
             ];
         })->values();
 
@@ -2166,7 +2218,7 @@ class TournamentTypeController extends Controller
         if ($refereeId) {
             $query->where(function ($q) use ($refereeId) {
                 $q->where('referee_id', $refereeId)
-                  ->orWhere('leg_referee_id', $refereeId);
+                    ->orWhere('leg_referee_id', $refereeId);
             });
         }
 
@@ -2187,17 +2239,17 @@ class TournamentTypeController extends Controller
             ? $type->matches()->where(function ($q) {
                 $q->where('is_third_place', false)->orWhereNull('is_third_place');
             })->get(['round', 'bracket_type'])
-            : $matches->filter(fn($m) => !($m->is_third_place ?? false));
+            : $matches->filter(fn ($m) => !($m->is_third_place ?? false));
 
         $finalRound = $allNonThirdMatches->max('round') ?? 1;
 
         $finalRoundsByBranch = $allNonThirdMatches
-            ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-            ->map(fn($branchMatches) => $branchMatches->max('round') ?? 1);
+            ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+            ->map(fn ($branchMatches) => $branchMatches->max('round') ?? 1);
 
         $bracket = $matches
             ->groupBy('round')
-            ->map(function ($roundMatches, $round) use ($type, $finalRound, $finalRoundsByBranch, $tournamentId, $nextMatchesById) {
+            ->map(function ($roundMatches, $round) use ($type, $finalRound, $finalRoundsByBranch, $nextMatchesById) {
 
                 // ✅ SỬA: Group 2 leg thành 1 match - Dùng match_pair_id hoặc logic ổn định + phân biệt bracket_type
                 $grouped = $roundMatches->groupBy(function ($match) {
@@ -2225,6 +2277,7 @@ class TournamentTypeController extends Controller
                     // TH3: Fallback - gom theo min ID của 2 leg
                     // Leg 1 & 2 thường có ID liên tiếp
                     $baseId = floor($match->id / 2) * 2;
+
                     return $bType . '_match_' . $baseId;
                 })->values();
 
@@ -2232,22 +2285,23 @@ class TournamentTypeController extends Controller
                 $maxPairsInSingleBranch = $grouped
                     ->groupBy(function ($matchGroup) {
                         $first = $matchGroup->first();
+
                         return $first->bracket_type ?? 'main';
                     })
-                    ->map(fn($branchGroups) => $branchGroups->count())
+                    ->map(fn ($branchGroups) => $branchGroups->count())
                     ->max() ?? $grouped->count();
 
                 $roundName = $this->getRoundName($round, $maxPairsInSingleBranch, $type->format);
 
                 // ✅ NẾU TẤT CẢ MATCHES TRONG ROUND LÀ THIRD PLACE
-                if ($roundMatches->every(fn($m) => $m->is_third_place ?? false)) {
+                if ($roundMatches->every(fn ($m) => $m->is_third_place ?? false)) {
                     $roundName = 'Tranh hạng Ba';
                 }
 
                 return [
                     'round' => $round,
                     'round_name' => $roundName,
-                    'matches' => $grouped->map(function ($matchGroup) use ($round, $finalRound, $finalRoundsByBranch, $tournamentId, $nextMatchesById) {
+                    'matches' => $grouped->map(function ($matchGroup) use ($round, $finalRound, $finalRoundsByBranch, $nextMatchesById) {
 
                         $first = $matchGroup->first();
                         $homeTeamId = $first->home_team_id;
@@ -2281,8 +2335,8 @@ class TournamentTypeController extends Controller
                                 'id' => $leg->id,
                                 'leg' => $leg->leg,
                                 'court' => $leg->court ?? $leg->tournamentCourt?->sort_order,
-                            'court_id' => $leg->court_id,
-                            'court_name' => $leg->tournamentCourt?->name,
+                                'court_id' => $leg->court_id,
+                                'court_name' => $leg->tournamentCourt?->name,
                                 'home_score' => $details['home_score_calculated'],
                                 'away_score' => $details['away_score_calculated'],
                                 'status' => $leg->status,
@@ -2339,7 +2393,7 @@ class TournamentTypeController extends Controller
         if ($refereeId) {
             $poolQuery->where(function ($q) use ($refereeId) {
                 $q->where('referee_id', $refereeId)
-                  ->orWhere('leg_referee_id', $refereeId);
+                    ->orWhere('leg_referee_id', $refereeId);
             });
         }
 
@@ -2353,7 +2407,7 @@ class TournamentTypeController extends Controller
             ->get();
 
         $hasFilter = (bool) $refereeId || ($court !== null && $court !== '');
-        $poolStage = $this->resolvePoolMatchGroups($type, $poolMatches, !$hasFilter)->map(function ($entry) use ($tournamentId, $type) {
+        $poolStage = $this->resolvePoolMatchGroups($type, $poolMatches, !$hasFilter)->map(function ($entry) use ($type) {
             $groupMatches = $entry['matches'];
             $actualGroupId = $entry['group_id'];
             $groupName = $entry['group_name'];
@@ -2385,6 +2439,7 @@ class TournamentTypeController extends Controller
             // Cần chuẩn hoá về shape phẳng để applyManualToGroup xử lý đúng.
             $standingsNormalized = $standingsRaw->map(function ($row) {
                 $teamId = $row['team']['id'] ?? null;
+
                 return [
                     'team_id' => $teamId !== null ? (int) $teamId : null,
                     'team_name' => $row['team']['name'] ?? null,
@@ -2399,7 +2454,7 @@ class TournamentTypeController extends Controller
                     // giữ raw để re-gắn sau
                     '_raw' => $row,
                 ];
-            })->filter(fn($r) => $r['team_id'] !== null)->values();
+            })->filter(fn ($r) => $r['team_id'] !== null)->values();
 
             $standingsApplied = $actualGroupId !== null
                 ? $this->manualTiebreakerService->applyManualToGroup(
@@ -2414,13 +2469,14 @@ class TournamentTypeController extends Controller
             $standingsFinal = $standingsApplied->values()->map(function ($row, $idx) {
                 $raw = $row['_raw'];
                 $raw['rank'] = $idx + 1;
+
                 return $raw;
             });
 
             return [
                 'group_id' => $actualGroupId,
                 'group_name' => $groupName,
-                'matches' => $grouped->map(function ($matchGroup) use ($tournamentId) {
+                'matches' => $grouped->map(function ($matchGroup) {
                     $first = $matchGroup->first();
                     $homeTeamId = $first->home_team_id;
                     $awayTeamId = $first->away_team_id;
@@ -2437,8 +2493,11 @@ class TournamentTypeController extends Controller
                         $details = $this->bracketService->calculateLegDetails($leg);
 
                         if ($leg->status === 'completed') {
-                            if ($details['winner_team_id'] === $homeTeamId) $homeTotal += 3;
-                            elseif ($details['winner_team_id'] === $awayTeamId) $awayTotal += 3;
+                            if ($details['winner_team_id'] === $homeTeamId) {
+                                $homeTotal += 3;
+                            } elseif ($details['winner_team_id'] === $awayTeamId) {
+                                $awayTotal += 3;
+                            }
                         }
 
                         return [
@@ -2470,8 +2529,7 @@ class TournamentTypeController extends Controller
                             'home' => $homeTotal,
                             'away' => $awayTotal,
                         ],
-                        'winner_team_id' =>
-                            $homeTotal > $awayTotal ? $homeTeamId :
+                        'winner_team_id' => $homeTotal > $awayTotal ? $homeTeamId :
                             ($awayTotal > $homeTotal ? $awayTeamId : null),
                         'status' => $matchGroup->every(fn ($l) => $l->status === 'completed') ? 'completed' : 'pending',
                     ];
@@ -2496,7 +2554,7 @@ class TournamentTypeController extends Controller
         if ($refereeId) {
             $knockoutQuery->where(function ($q) use ($refereeId) {
                 $q->where('referee_id', $refereeId)
-                  ->orWhere('leg_referee_id', $refereeId);
+                    ->orWhere('leg_referee_id', $refereeId);
             });
         }
 
@@ -2505,12 +2563,12 @@ class TournamentTypeController extends Controller
         }
 
         $knockoutMatches = $knockoutQuery->get();
-        
+
         // DEBUG LOG
         Log::info('getMixedBracket - knockout matches query', [
             'typeId' => $type->id,
             'knockoutMatchCount' => $knockoutMatches->count(),
-            'roundRange' => $knockoutMatches->count() > 0 
+            'roundRange' => $knockoutMatches->count() > 0
                 ? [$knockoutMatches->min('round'), $knockoutMatches->max('round')]
                 : 'no matches',
         ]);
@@ -2530,20 +2588,19 @@ class TournamentTypeController extends Controller
                     $q->where('is_third_place', false)->orWhereNull('is_third_place');
                 })
                 ->get(['round', 'bracket_type'])
-            : $knockoutMatches->filter(fn($m) => !($m->is_third_place ?? false));
+            : $knockoutMatches->filter(fn ($m) => !($m->is_third_place ?? false));
 
         $finalKnockoutRound = $allNonThirdKnockoutMatches->max('round') ?? 2;
 
         $finalKnockoutRoundsByBranch = $allNonThirdKnockoutMatches
-            ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-            ->map(fn($branchMatches) => $branchMatches->max('round') ?? 2);
+            ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+            ->map(fn ($branchMatches) => $branchMatches->max('round') ?? 2);
 
         $knockoutStage = $knockoutMatches->groupBy('round')->map(function ($roundMatches, $round) use (
             $type,
             $advancementRules,
             $finalKnockoutRound,
             $finalKnockoutRoundsByBranch,
-            $tournamentId,
             $knockoutNextMatchesById
         ) {
             $numLegs = max(1, (int) ($type->num_legs ?? 1));
@@ -2552,13 +2609,13 @@ class TournamentTypeController extends Controller
 
             // Tính max pairs trong 1 branch (main hoặc sub) để xác định tên round chính xác khi có resurrection bracket
             $maxPairsInSingleBranch = $sortedMatches
-                ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-                ->map(fn($branchMatches) => $branchMatches->chunk($numLegs)->count())
+                ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+                ->map(fn ($branchMatches) => $branchMatches->chunk($numLegs)->count())
                 ->max() ?? $matchGroups->count();
 
             $roundName = $this->getRoundName($round, $maxPairsInSingleBranch, $type->format);
 
-            if ($roundMatches->every(fn($m) => $m->is_third_place ?? false)) {
+            if ($roundMatches->every(fn ($m) => $m->is_third_place ?? false)) {
                 $roundName = 'Tranh hạng Ba';
             }
 
@@ -2570,7 +2627,6 @@ class TournamentTypeController extends Controller
                     $round,
                     $finalKnockoutRound,
                     $finalKnockoutRoundsByBranch,
-                    $tournamentId,
                     $knockoutNextMatchesById
                 ) {
                     $first = $matchGroup->first();
@@ -2587,8 +2643,12 @@ class TournamentTypeController extends Controller
                     foreach ($rulesForThisMatch as $rule) {
                         $text = $this->buildAdvancementPlaceholder($rule);
 
-                        if ($rule->next_position === 'home') $homePlaceholder = $text;
-                        if ($rule->next_position === 'away') $awayPlaceholder = $text;
+                        if ($rule->next_position === 'home') {
+                            $homePlaceholder = $text;
+                        }
+                        if ($rule->next_position === 'away') {
+                            $awayPlaceholder = $text;
+                        }
                     }
 
                     // 👉 RULE BỊ LẺ (chỉ 1 rule trên 2 slot) ⇒ sinh "Nhì tốt nhất #1"
@@ -2623,8 +2683,11 @@ class TournamentTypeController extends Controller
                         $details = $this->bracketService->calculateLegDetails($leg);
 
                         if ($leg->status === 'completed') {
-                            if ($details['winner_team_id'] === $homeTeamId) $homeTotal += 3;
-                            elseif ($details['winner_team_id'] === $awayTeamId) $awayTotal += 3;
+                            if ($details['winner_team_id'] === $homeTeamId) {
+                                $homeTotal += 3;
+                            } elseif ($details['winner_team_id'] === $awayTeamId) {
+                                $awayTotal += 3;
+                            }
                         }
 
                         return [
@@ -2668,7 +2731,7 @@ class TournamentTypeController extends Controller
         return ResponseHelper::success([
             'format' => TournamentType::FORMAT_MIXED,
             'format_type_text' => 'mixed',
-            'has_resurrection_bracket' => (bool)($type->has_resurrection_bracket ?? ($type->format_specific_config[0]['has_resurrection_bracket'] ?? false)),
+            'has_resurrection_bracket' => (bool) ($type->has_resurrection_bracket ?? ($type->format_specific_config[0]['has_resurrection_bracket'] ?? false)),
             'main_bracket_name' => $type->main_bracket_name ?? ($type->format_specific_config[0]['main_bracket_name'] ?? 'Giải chính'),
             'sub_bracket_name' => $type->sub_bracket_name ?? ($type->format_specific_config[0]['sub_bracket_name'] ?? 'Giải Tái sinh'),
             'pool_stage' => $poolStage,
@@ -2679,7 +2742,7 @@ class TournamentTypeController extends Controller
 
     private function getRankText(int $rank): string
     {
-        return match($rank) {
+        return match ($rank) {
             1 => 'Nhất',
             2 => 'Nhì',
             3 => 'Ba',
@@ -2694,21 +2757,20 @@ class TournamentTypeController extends Controller
      * - Real rule (group_id NOT null + is_virtual=false): "Nhất Bảng A", "Nhì Bảng A", ...
      * - Virtual rule (group_id null + is_virtual=true): "Nhì tốt nhất #1", "Ba tốt nhất #2", ...
      *   (dùng để chỉ rõ cho FE biết đây là slot cross-group, hiển thị ở vòng 2)
-     *
-     * @param PoolAdvancementRule $rule
-     * @return string
      */
     private function buildAdvancementPlaceholder(PoolAdvancementRule $rule): string
     {
         if ($rule->is_virtual) {
             $rankText = $this->getRankText((int) $rule->rank);
             $index = (int) ($rule->virtual_index ?? 0);
+
             return $index > 0
                 ? "{$rankText} tốt nhất #{$index}"
                 : "{$rankText} tốt nhất";
         }
         $rankText = $this->getRankText((int) $rule->rank);
         $groupName = $rule->group?->name ?? '';
+
         return trim($rankText . ' ' . $groupName);
     }
 
@@ -2760,6 +2822,7 @@ class TournamentTypeController extends Controller
             if ($match->away_team_id && isset($teamToGroupId[$match->away_team_id])) {
                 return $teamToGroupId[$match->away_team_id];
             }
+
             return '';
         });
 
@@ -2822,7 +2885,7 @@ class TournamentTypeController extends Controller
             ->orderBy('leg')
             ->get();
 
-        $poolStage = $this->resolvePoolMatchGroups($type, $poolMatches, true)->map(function ($entry) use ($tournamentId, $type) {
+        $poolStage = $this->resolvePoolMatchGroups($type, $poolMatches, true)->map(function ($entry) use ($type) {
             $groupMatches = $entry['matches'];
             $actualGroupId = $entry['group_id'];
             $groupName = $entry['group_name'];
@@ -2840,6 +2903,7 @@ class TournamentTypeController extends Controller
                 if (!$match->home_team_id && !$match->away_team_id) {
                     return 'match_' . $match->id;
                 }
+
                 return collect([$match->home_team_id, $match->away_team_id])->sort()->implode('_');
             })->values();
 
@@ -2849,6 +2913,7 @@ class TournamentTypeController extends Controller
             // ✅ Áp dụng manual tiebreaker (nếu BTC đã bốc thăm)
             $standingsNormalized = $standingsRaw->map(function ($row) {
                 $teamId = $row['team']['id'] ?? null;
+
                 return [
                     'team_id' => $teamId !== null ? (int) $teamId : null,
                     'team_name' => $row['team']['name'] ?? null,
@@ -2862,7 +2927,7 @@ class TournamentTypeController extends Controller
                     'points_for' => (int) ($row['points_for'] ?? 0),
                     '_raw' => $row,
                 ];
-            })->filter(fn($r) => $r['team_id'] !== null)->values();
+            })->filter(fn ($r) => $r['team_id'] !== null)->values();
 
             $standingsApplied = $actualGroupId !== null
                 ? $this->manualTiebreakerService->applyManualToGroup(
@@ -2876,10 +2941,11 @@ class TournamentTypeController extends Controller
             $standingsFinalNew = $standingsApplied->values()->map(function ($row, $idx) {
                 $raw = $row['_raw'];
                 $raw['rank'] = $idx + 1;
+
                 return $raw;
             });
 
-            $matchesData = $grouped->map(function ($matchGroup) use ($tournamentId) {
+            $matchesData = $grouped->map(function ($matchGroup) {
                 $first = $matchGroup->first();
                 $homeTeamId = $first->home_team_id;
                 $awayTeamId = $first->away_team_id;
@@ -2891,15 +2957,18 @@ class TournamentTypeController extends Controller
                 $firstLeg = $matchGroup->first();
 
                 // Tính status từ tất cả legs
-                $status = $matchGroup->every(fn($l) => $l->status === 'completed') ? 'completed' :
-                         ($matchGroup->some(fn($l) => $l->status === 'pending') ? 'pending' : 'cancelled');
+                $status = $matchGroup->every(fn ($l) => $l->status === 'completed') ? 'completed' :
+                         ($matchGroup->some(fn ($l) => $l->status === 'pending') ? 'pending' : 'cancelled');
 
                 // Tính tổng score từ các legs
                 $matchGroup->each(function ($leg) use (&$homeTotal, &$awayTotal, $homeTeamId, $awayTeamId) {
                     $details = $this->bracketService->calculateLegDetails($leg);
                     if ($leg->status === 'completed') {
-                        if ($details['winner_team_id'] === $homeTeamId) $homeTotal += 3;
-                        elseif ($details['winner_team_id'] === $awayTeamId) $awayTotal += 3;
+                        if ($details['winner_team_id'] === $homeTeamId) {
+                            $homeTotal += 3;
+                        } elseif ($details['winner_team_id'] === $awayTeamId) {
+                            $awayTotal += 3;
+                        }
                     }
                 });
 
@@ -2949,25 +3018,25 @@ class TournamentTypeController extends Controller
             : collect();
 
         $finalKnockoutRound = $knockoutMatches
-            ->filter(fn($m) => !($m->is_third_place ?? false))
+            ->filter(fn ($m) => !($m->is_third_place ?? false))
             ->max('round') ?? 2;
 
-        $allKnockoutRounds = $knockoutMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $advancementRules, $finalKnockoutRound, $tournamentId, $knockoutNextMatchesById) {
+        $allKnockoutRounds = $knockoutMatches->groupBy('round')->map(function ($roundMatches, $round) use ($type, $advancementRules, $knockoutNextMatchesById) {
             $numLegs = max(1, (int) ($type->num_legs ?? 1));
             $sortedMatches = $roundMatches->sortBy('id')->values();
             $matchGroups = $sortedMatches->chunk($numLegs);
 
             $maxPairsInSingleBranch = $sortedMatches
-                ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-                ->map(fn($branchMatches) => $branchMatches->chunk($numLegs)->count())
+                ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+                ->map(fn ($branchMatches) => $branchMatches->chunk($numLegs)->count())
                 ->max() ?? $matchGroups->count();
 
             $roundName = $this->getRoundName($round, $maxPairsInSingleBranch, $type->format);
-            if ($roundMatches->every(fn($m) => $m->is_third_place ?? false)) {
+            if ($roundMatches->every(fn ($m) => $m->is_third_place ?? false)) {
                 $roundName = 'Tranh hạng Ba';
             }
 
-            $matchesData = $matchGroups->map(function ($matchGroup) use ($advancementRules, $round, $finalKnockoutRound, $tournamentId, $knockoutNextMatchesById) {
+            $matchesData = $matchGroups->map(function ($matchGroup) use ($advancementRules, $knockoutNextMatchesById) {
                 $first = $matchGroup->first();
                 $homeTeamId = $first->home_team_id;
                 $awayTeamId = $first->away_team_id;
@@ -2979,8 +3048,12 @@ class TournamentTypeController extends Controller
                 foreach ($rulesForThisMatch as $rule) {
                     $text = $this->buildAdvancementPlaceholder($rule);
 
-                    if ($rule->next_position === 'home') $homePlaceholder = $text;
-                    if ($rule->next_position === 'away') $awayPlaceholder = $text;
+                    if ($rule->next_position === 'home') {
+                        $homePlaceholder = $text;
+                    }
+                    if ($rule->next_position === 'away') {
+                        $awayPlaceholder = $text;
+                    }
                 }
 
                 if ($rulesForThisMatch->count() === 1) {
@@ -2999,14 +3072,17 @@ class TournamentTypeController extends Controller
                 $awayTotal = 0;
 
                 $firstLeg = $matchGroup->first();
-                $status = $matchGroup->every(fn($l) => $l->status === 'completed') ? 'completed' :
-                         ($matchGroup->some(fn($l) => $l->status === 'pending') ? 'pending' : 'cancelled');
+                $status = $matchGroup->every(fn ($l) => $l->status === 'completed') ? 'completed' :
+                         ($matchGroup->some(fn ($l) => $l->status === 'pending') ? 'pending' : 'cancelled');
 
                 $matchGroup->each(function ($leg) use (&$homeTotal, &$awayTotal, $homeTeamId, $awayTeamId) {
                     $details = $this->bracketService->calculateLegDetails($leg);
                     if ($leg->status === 'completed') {
-                        if ($details['winner_team_id'] === $homeTeamId) $homeTotal += 3;
-                        elseif ($details['winner_team_id'] === $awayTeamId) $awayTotal += 3;
+                        if ($details['winner_team_id'] === $homeTeamId) {
+                            $homeTotal += 3;
+                        } elseif ($details['winner_team_id'] === $awayTeamId) {
+                            $awayTotal += 3;
+                        }
                     }
                 });
 
@@ -3091,6 +3167,7 @@ class TournamentTypeController extends Controller
                         'winner_team_id' => $thirdPlaceData['winner_team_id'],
                     ];
                 }
+
                 continue;
             }
 
@@ -3134,7 +3211,7 @@ class TournamentTypeController extends Controller
         return ResponseHelper::success([
             'format' => TournamentType::FORMAT_MIXED,
             'format_type_text' => 'mixed',
-            'has_resurrection_bracket' => (bool)($type->has_resurrection_bracket ?? ($type->format_specific_config[0]['has_resurrection_bracket'] ?? false)),
+            'has_resurrection_bracket' => (bool) ($type->has_resurrection_bracket ?? ($type->format_specific_config[0]['has_resurrection_bracket'] ?? false)),
             'main_bracket_name' => $type->main_bracket_name ?? ($type->format_specific_config[0]['main_bracket_name'] ?? 'Giải chính'),
             'sub_bracket_name' => $type->sub_bracket_name ?? ($type->format_specific_config[0]['sub_bracket_name'] ?? 'Giải Tái sinh'),
             'poolStage' => $poolStage->values()->all(),
@@ -3160,9 +3237,9 @@ class TournamentTypeController extends Controller
             if ($match->status === 'completed') {
                 // $homeTotal += $match->home_score ?? 0;
                 // $awayTotal += $match->away_score ?? 0;
-                if($match->winner_id === $match->away_team_id){
+                if ($match->winner_id === $match->away_team_id) {
                     $awayTotal += 3;
-                }else {
+                } else {
                     $homeTotal += 3;
                 }
             }
@@ -3195,18 +3272,19 @@ class TournamentTypeController extends Controller
         $typeId = request()->query('tournament_type_id');
         $type = $typeId
             ? TournamentType::where('id', $typeId)->where('tournament_id', $tournament_id)->first()
-            : TournamentType::where("tournament_id", $tournament_id)->first();
+            : TournamentType::where('tournament_id', $tournament_id)->first();
 
         if (!$type) {
-            return ResponseHelper::error("Tournament type not found", 404);
+            return ResponseHelper::error('Tournament type not found', 404);
         }
         // ✅ Dùng TournamentRankService - single source of truth
         $result = $this->rankService->compute((int) $type->id);
+
         return ResponseHelper::success([
-            "is_completed" => (bool) ($type->tournament?->is_completed ?? false),
-            "group_rankings" => $result["group_rankings"],
-            "overall_rankings" => $result["overall_rankings"],
-            "rankings" => $result["overall_rankings"],
+            'is_completed' => (bool) ($type->tournament?->is_completed ?? false),
+            'group_rankings' => $result['group_rankings'],
+            'overall_rankings' => $result['overall_rankings'],
+            'rankings' => $result['overall_rankings'],
         ]);
     }
 
@@ -3217,15 +3295,27 @@ class TournamentTypeController extends Controller
     private function isTeamInBracketProgression(array $item, array $results): bool
     {
         $teamId = (int) ($item['team_id'] ?? 0);
-        if ($teamId === 0) return false;
+        if ($teamId === 0) {
+            return false;
+        }
 
-        if ($results['champion_team_id'] === $teamId) return true;
-        if ($results['runner_up_team_id'] === $teamId) return true;
-        if ($results['third_place_team_id'] === $teamId) return true;
-        if ($results['fourth_place_team_id'] === $teamId) return true;
+        if ($results['champion_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['runner_up_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['third_place_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['fourth_place_team_id'] === $teamId) {
+            return true;
+        }
 
         foreach (($results['losers_by_round'] ?? []) as $losers) {
-            if (in_array($teamId, $losers, true)) return true;
+            if (in_array($teamId, $losers, true)) {
+                return true;
+            }
         }
 
         return false;
@@ -3262,7 +3352,7 @@ class TournamentTypeController extends Controller
             'losers_by_round' => [],
         ];
 
-        if (! $this->isKnockoutFormat($tournamentTypeId)) {
+        if (!$this->isKnockoutFormat($tournamentTypeId)) {
             return $empty;
         }
 
@@ -3331,19 +3421,29 @@ class TournamentTypeController extends Controller
         // ✅ Thu thập losers theo từng round (loại trừ final/third-place vì đã xử lý riêng)
         $losersByRound = [];
         foreach ($knockoutMatches as $m) {
-            if ($m->status !== 'completed') continue;
-            if ($m->is_third_place ?? false) continue;
-            if ((int) $m->round === $finalRound) continue;
+            if ($m->status !== 'completed') {
+                continue;
+            }
+            if ($m->is_third_place ?? false) {
+                continue;
+            }
+            if ((int) $m->round === $finalRound) {
+                continue;
+            }
 
             $winnerId = $this->resolveMatchWinnerTeamId($m);
-            if ($winnerId === null) continue;
+            if ($winnerId === null) {
+                continue;
+            }
 
             $loserId = ((int) $m->home_team_id === $winnerId)
                 ? (int) $m->away_team_id
                 : (int) $m->home_team_id;
 
             // Bỏ qua loser là null/0 (bye) hoặc null placeholders
-            if ($loserId === 0) continue;
+            if ($loserId === 0) {
+                continue;
+            }
 
             $losersByRound[(int) $m->round][] = $loserId;
         }
@@ -3365,7 +3465,10 @@ class TournamentTypeController extends Controller
     private function isKnockoutFormat(int $tournamentTypeId): bool
     {
         $type = TournamentType::find($tournamentTypeId);
-        if (!$type) return false;
+        if (!$type) {
+            return false;
+        }
+
         return in_array((int) $type->format, [
             TournamentType::FORMAT_ELIMINATION,
             TournamentType::FORMAT_MIXED,
@@ -3419,16 +3522,26 @@ class TournamentTypeController extends Controller
         }
 
         // Mixed/Elimination: dựa vào results
-        if ($results['champion_team_id'] === $teamId) return 1;
-        if ($results['runner_up_team_id'] === $teamId) return 2;
+        if ($results['champion_team_id'] === $teamId) {
+            return 1;
+        }
+        if ($results['runner_up_team_id'] === $teamId) {
+            return 2;
+        }
 
         if ($results['has_third_place']) {
-            if ($results['third_place_team_id'] === $teamId) return 3;
-            if ($results['fourth_place_team_id'] === $teamId) return 4;
+            if ($results['third_place_team_id'] === $teamId) {
+                return 3;
+            }
+            if ($results['fourth_place_team_id'] === $teamId) {
+                return 4;
+            }
         } else {
             // Không có trận tranh hạng 3: 2 đội thua bán kết đồng hạng 3
             $semiLosers = $results['losers_by_round'][$results['final_round'] - 1] ?? [];
-            if (in_array($teamId, $semiLosers, true)) return 3;
+            if (in_array($teamId, $semiLosers, true)) {
+                return 3;
+            }
         }
 
         // Các round khác: cùng round = cùng rank block (đồng hạng)
@@ -3443,7 +3556,7 @@ class TournamentTypeController extends Controller
 
         foreach ($knockoutRoundsDesc as $round) {
             // Bỏ qua semi-final nếu không có third place (đã xử lý ở trên gộp vào rank 3)
-            if (! $results['has_third_place'] && $round === $results['final_round'] - 1) {
+            if (!$results['has_third_place'] && $round === $results['final_round'] - 1) {
                 continue;
             }
             // Bỏ qua final (đã xử lý ở trên)
@@ -3471,8 +3584,8 @@ class TournamentTypeController extends Controller
      *   - Group rank 4 của tất cả group = cùng rank block tiếp theo
      *   - ...
      *
-     * @param array $nonBracketTeams Mỗi item có: team_id, group_rank, points, ...
-     * @param int $startRank Rank bắt đầu cho group đầu tiên (= rank sau tất cả bracket ranks + 1)
+     * @param  array  $nonBracketTeams  Mỗi item có: team_id, group_rank, points, ...
+     * @param  int  $startRank  Rank bắt đầu cho group đầu tiên (= rank sau tất cả bracket ranks + 1)
      * @return array Map team_id => overall_rank
      */
     private function assignRanksForNonBracketTeams(array $nonBracketTeams, int $startRank): array
@@ -3494,10 +3607,15 @@ class TournamentTypeController extends Controller
             usort($items, function ($a, $b) {
                 $pa = (int) ($a['points'] ?? 0);
                 $pb = (int) ($b['points'] ?? 0);
-                if ($pa !== $pb) return $pb <=> $pa;
+                if ($pa !== $pb) {
+                    return $pb <=> $pa;
+                }
                 $da = (int) ($a['point_diff'] ?? 0);
                 $db = (int) ($b['point_diff'] ?? 0);
-                if ($da !== $db) return $db <=> $da;
+                if ($da !== $db) {
+                    return $db <=> $da;
+                }
+
                 return ($a['team_id'] ?? 0) <=> ($b['team_id'] ?? 0);
             });
 
@@ -3532,18 +3650,28 @@ class TournamentTypeController extends Controller
         }
 
         // ✅ Team ngoài bracket → hiển thị theo số rank (không dùng round label)
-        if (! $isInBracket) {
+        if (!$isInBracket) {
             return "Hạng {$overallRank}";
         }
 
-        if ($overallRank === 1) return 'Vô địch';
-        if ($overallRank === 2) return 'Á quân';
+        if ($overallRank === 1) {
+            return 'Vô địch';
+        }
+        if ($overallRank === 2) {
+            return 'Á quân';
+        }
 
         if ($hasThirdPlace) {
-            if ($overallRank === 3) return 'Hạng 3';
-            if ($overallRank === 4) return 'Hạng 4';
+            if ($overallRank === 3) {
+                return 'Hạng 3';
+            }
+            if ($overallRank === 4) {
+                return 'Hạng 4';
+            }
         } else {
-            if ($overallRank === 3) return 'Hạng 3';
+            if ($overallRank === 3) {
+                return 'Hạng 3';
+            }
         }
 
         // rank 5+: dùng losers_by_round để xác định round
@@ -3556,11 +3684,17 @@ class TournamentTypeController extends Controller
 
         $currentRank = 5;
         foreach ($knockoutRoundsDesc as $round) {
-            if ($round === $results['final_round']) continue;
-            if (! $hasThirdPlace && $round === $results['final_round'] - 1) continue;
+            if ($round === $results['final_round']) {
+                continue;
+            }
+            if (!$hasThirdPlace && $round === $results['final_round'] - 1) {
+                continue;
+            }
 
             $losers = $losersByRound[$round] ?? [];
-            if ($losers === []) continue;
+            if ($losers === []) {
+                continue;
+            }
 
             if ($overallRank >= $currentRank && $overallRank < $currentRank + count($losers)) {
                 return $this->roundLabel($finalRound, $round);
@@ -3578,6 +3712,7 @@ class TournamentTypeController extends Controller
     private function roundLabel(int $finalRound, int $round): string
     {
         $distance = $finalRound - $round;
+
         return match ($distance) {
             0 => 'Chung kết',
             1 => 'Bán kết',
@@ -3645,7 +3780,7 @@ class TournamentTypeController extends Controller
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -3681,6 +3816,7 @@ class TournamentTypeController extends Controller
                         $totalPoints += 1;
                     }
                 }
+
                 continue;
             }
 
@@ -3692,11 +3828,14 @@ class TournamentTypeController extends Controller
                 $home = $setGroup->firstWhere('team_id', $leg->home_team_id);
                 $away = $setGroup->firstWhere('team_id', $leg->away_team_id);
 
-                $homeScore = (int)($home->score ?? 0);
-                $awayScore = (int)($away->score ?? 0);
+                $homeScore = (int) ($home->score ?? 0);
+                $awayScore = (int) ($away->score ?? 0);
 
-                if ($homeScore > $awayScore) $homeSetWins++;
-                elseif ($awayScore > $homeScore) $awaySetWins++;
+                if ($homeScore > $awayScore) {
+                    $homeSetWins++;
+                } elseif ($awayScore > $homeScore) {
+                    $awaySetWins++;
+                }
 
                 // Cộng dồn điểm cho tính point diff
                 if ($leg->home_team_id == $teamId) {
@@ -3781,22 +3920,19 @@ class TournamentTypeController extends Controller
      * Kiểm tra 2 team có cùng stats trên TẤT CẢ ranking keys thực sự
      * (không tính HEAD_TO_HEAD vì có thể cycle, không tính RANDOM_DRAW).
      *
-     * @param  array $a
-     * @param  array $b
-     * @param  array $rankingRules  Mảng rule ID
-     * @return bool
+     * @param  array  $rankingRules  Mảng rule ID
      */
     private function areRankerStatsEqual(array $a, array $b, array $rankingRules): bool
     {
         foreach ($rankingRules as $ruleId) {
             // Skip H2H (5) + RANDOM (6)
-            if (in_array((int)$ruleId, [
+            if (in_array((int) $ruleId, [
                 TournamentType::RANKING_HEAD_TO_HEAD,
                 TournamentType::RANKING_RANDOM_DRAW,
             ], true)) {
                 continue;
             }
-            $key = match ((int)$ruleId) {
+            $key = match ((int) $ruleId) {
                 TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => 'points',
                 TournamentType::RANKING_WIN_RATE => 'win_rate',
                 TournamentType::RANKING_SETS_WON => 'sets_diff',
@@ -3807,10 +3943,11 @@ class TournamentTypeController extends Controller
             if ($key === null) {
                 continue;
             }
-            if ((float)($a[$key] ?? 0) !== (float)($b[$key] ?? 0)) {
+            if ((float) ($a[$key] ?? 0) !== (float) ($b[$key] ?? 0)) {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -3822,12 +3959,10 @@ class TournamentTypeController extends Controller
      * Nếu cụm đồng hạng đã được BTC set đủ manual_rank cho TẤT CẢ team → coi như
      * đã giải quyết → không còn cần bốc thăm (need_draw_lots = false).
      *
-     * @param  Collection $rankings         Danh sách đã sort + đã gắn rank
-     * @param  int        $numAdvancing      Số đội đi tiếp (num_advancing_teams)
-     * @param  array      $rankingRules
-     * @param  int        $tournamentTypeId  Để query manual ranks đã lưu
-     * @param  int        $groupId           Để query manual ranks của group
-     * @return bool
+     * @param  Collection  $rankings  Danh sách đã sort + đã gắn rank
+     * @param  int  $numAdvancing  Số đội đi tiếp (num_advancing_teams)
+     * @param  int  $tournamentTypeId  Để query manual ranks đã lưu
+     * @param  int  $groupId  Để query manual ranks của group
      */
     private function computeNeedDrawLots(
         Collection $rankings,
@@ -3846,9 +3981,9 @@ class TournamentTypeController extends Controller
             ->where('group_id', $groupId)
             ->whereNull('candidate_type')
             ->pluck('team_id')
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
-        $hasManual = fn(int $teamId): bool => in_array($teamId, $manualTeamIds, true);
+        $hasManual = fn (int $teamId): bool => in_array($teamId, $manualTeamIds, true);
 
         // Tìm các cụm đồng hạng đã được resolve bằng manual (đủ rank cho tất cả team trong cụm)
         $resolvedIndices = [];
@@ -3862,7 +3997,7 @@ class TournamentTypeController extends Controller
             if ($j - $i > 1) {
                 $allHaveManual = true;
                 for ($k = $i; $k < $j; $k++) {
-                    if (! $hasManual((int) ($rankings[$k]['team_id'] ?? 0))) {
+                    if (!$hasManual((int) ($rankings[$k]['team_id'] ?? 0))) {
                         $allHaveManual = false;
                         break;
                     }
@@ -3876,7 +4011,7 @@ class TournamentTypeController extends Controller
             $i = $j;
         }
 
-        $isResolved = fn(int $idx) => isset($resolvedIndices[$idx]);
+        $isResolved = fn (int $idx) => isset($resolvedIndices[$idx]);
 
         // Check ranh giới chính: vị trí $numAdvancing - 1 (cuối nhóm đi tiếp) và $numAdvancing (đầu nhóm ở lại)
         $cutoffIdx = $numAdvancing - 1; // 0-based index của vị trí cuối nhóm đi tiếp
@@ -3888,6 +4023,7 @@ class TournamentTypeController extends Controller
             if ($isResolved($cutoffIdx) && $isResolved($numAdvancing)) {
                 return false;
             }
+
             return true;
         }
 
@@ -3900,6 +4036,7 @@ class TournamentTypeController extends Controller
                 if ($isResolved($i) && $isResolved($i + 1)) {
                     continue;
                 }
+
                 return true;
             }
         }
@@ -3921,9 +4058,7 @@ class TournamentTypeController extends Controller
      * Ví dụ: 4 đội, top 2 đi tiếp, 2 đội đồng hạng ở rank 2,3
      *   → cụm đồng hạng bắt đầu ở rank 2 → trả [rank 1] (1 đội an toàn)
      *
-     * @param  Collection $rankings
-     * @param  int        $numAdvancing
-     * @return int[]   Mảng team_id
+     * @return int[] Mảng team_id
      */
     private function computeAdvancedTeamIds(Collection $rankings, int $numAdvancing): array
     {
@@ -3934,7 +4069,7 @@ class TournamentTypeController extends Controller
 
         if ($count <= $numAdvancing) {
             // Tất cả đội đều đi tiếp (ít hơn số slot)
-            return $rankings->pluck('team_id')->map(fn($id) => (int)$id)->toArray();
+            return $rankings->pluck('team_id')->map(fn ($id) => (int) $id)->toArray();
         }
 
         // ✅ Tìm ranh giới đồng hạng GẦN NHẤT trước/vào vị trí numAdvancing
@@ -3954,7 +4089,7 @@ class TournamentTypeController extends Controller
         }
 
         return $rankings->take($cutoffRank)->pluck('team_id')
-            ->map(fn($id) => (int)$id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
     }
 
@@ -3992,6 +4127,7 @@ class TournamentTypeController extends Controller
 
         return 0;
     }
+
     public function getAdvancementStatus(TournamentType $tournamentType)
     {
         if ($tournamentType->format !== TournamentType::FORMAT_MIXED) {
@@ -4000,7 +4136,7 @@ class TournamentTypeController extends Controller
 
         $groups = $tournamentType->groups()->with(['matches.homeTeam', 'matches.awayTeam'])->get();
 
-        $groupStatus = $groups->map(function ($group) use ($tournamentType) {
+        $groupStatus = $groups->map(function ($group) {
             $matches = $group->matches;
             $totalMatches = $matches->count();
             $completedMatches = $matches->where('status', 'completed')->count();
@@ -4039,7 +4175,7 @@ class TournamentTypeController extends Controller
             ];
         });
 
-        $overallCompleted = $groupStatus->every(fn($g) => $g['is_completed']);
+        $overallCompleted = $groupStatus->every(fn ($g) => $g['is_completed']);
 
         return ResponseHelper::success([
             'tournament_type_id' => $tournamentType->id,
@@ -4062,6 +4198,7 @@ class TournamentTypeController extends Controller
     {
         try {
             $payload = $this->crossGroupComparisonService->buildComparisonPayload($tournamentType);
+
             return ResponseHelper::success($payload, 'Lấy cross-group comparison thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -4138,6 +4275,7 @@ class TournamentTypeController extends Controller
 
             DB::commit();
             TournamentRealtimeService::bracketChanged($tournamentType, 'matches_regenerated');
+
             return ResponseHelper::success(
                 new TournamentTypeResource($tournamentType->fresh()),
                 'Chia lại cặp đấu thành công.'
@@ -4146,6 +4284,7 @@ class TournamentTypeController extends Controller
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi chia lại cặp đấu', 500);
         }
     }
@@ -4196,6 +4335,7 @@ class TournamentTypeController extends Controller
             ]);
         }
     }
+
     /**
      * Lưu đội vào các bảng và generate matches
      * POST /api/tournament-types/{tournamentType}/assign-teams-and-generate
@@ -4281,6 +4421,7 @@ class TournamentTypeController extends Controller
                 'file' => $e->getFile() . ':' . $e->getLine(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi sắp xếp đội', 500);
         }
     }
@@ -4319,7 +4460,7 @@ class TournamentTypeController extends Controller
         $poolConfig = $mainConfig['pool_stage'] ?? [];
         $knockoutConfig = $mainConfig['knockout_stage'] ?? [];
 
-        $numAdvancing = max(1, (int)($poolConfig['num_advancing_teams'] ?? 1));
+        $numAdvancing = max(1, (int) ($poolConfig['num_advancing_teams'] ?? 1));
         $advancedToNext = filter_var($mainConfig['advanced_to_next_round'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $hasThirdPlace = filter_var($mainConfig['has_third_place_match'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
@@ -4357,13 +4498,14 @@ class TournamentTypeController extends Controller
                 if (!isset($advancingByRank[0])) {
                     $advancingByRank[0] = collect();
                 }
-                $advancingByRank[0]->push((object)[
+                $advancingByRank[0]->push((object) [
                     'team_id' => $chunk[0]->id,
                     '_bye_match' => $byeMatch,
                     '_group_id' => null,
                     '_group_index' => $groups->search($group) + 1,
                     '_rank' => 1,
                 ]);
+
                 continue;
             }
 
@@ -4422,7 +4564,7 @@ class TournamentTypeController extends Controller
                     $advancingByRank[$k] = collect();
                 }
 
-                $advancingByRank[$k]->push((object)[
+                $advancingByRank[$k]->push((object) [
                     'team_id' => null,
                     '_from_group' => $group->id,
                     '_group_index' => $groups->search($group) + 1,
@@ -4439,7 +4581,7 @@ class TournamentTypeController extends Controller
                         $resurrectionByRank[$resRank] = collect();
                     }
 
-                    $resurrectionByRank[$resRank]->push((object)[
+                    $resurrectionByRank[$resRank]->push((object) [
                         'team_id' => null,
                         '_from_group' => $group->id,
                         '_group_index' => $groups->search($group) + 1,
@@ -4468,7 +4610,7 @@ class TournamentTypeController extends Controller
                     $advancingByRank[1] = collect();
                 }
                 for ($v = 0; $v < $virtualSlotsNeeded; $v++) {
-                    $advancingByRank[1]->push((object)[
+                    $advancingByRank[1]->push((object) [
                         'team_id' => null,
                         '_from_group' => null,
                         '_virtual' => true,
@@ -4486,7 +4628,7 @@ class TournamentTypeController extends Controller
         $willHaveBye = ($totalAdvancing % 2 !== 0);
 
         if ($willHaveBye && !$advancedToNext) {
-            $advancing->push((object)[
+            $advancing->push((object) [
                 'team_id' => null,
                 '_placeholder' => true,
             ]);
@@ -4509,7 +4651,7 @@ class TournamentTypeController extends Controller
         if ($hasResurrection && $resurrectionByRank->isNotEmpty()) {
             $resAdvancing = $this->teamPairingService->arrangeAdvancingTeams($resurrectionByRank, $pairingMode, null);
             if (($resAdvancing->count() % 2 !== 0) && !$advancedToNext) {
-                $resAdvancing->push((object)[
+                $resAdvancing->push((object) [
                     'team_id' => null,
                     '_placeholder' => true,
                 ]);
@@ -4550,7 +4692,7 @@ class TournamentTypeController extends Controller
 
         $availableTeams = $tournamentType->tournament->teams()
             ->with('members')
-            ->whereNotIn('id', function($query) use ($tournamentType) {
+            ->whereNotIn('id', function ($query) use ($tournamentType) {
                 $query->select('team_id')
                     ->from('group_team')
                     ->whereIn('group_id', $tournamentType->groups()->pluck('id'));
@@ -4564,10 +4706,10 @@ class TournamentTypeController extends Controller
         $sportId = $tournamentType->tournament->sport_id ?? null;
 
         return ResponseHelper::success([
-            'groups' => $groups->map(fn($g) => [
+            'groups' => $groups->map(fn ($g) => [
                 'group_id' => $g->id,
                 'group_name' => $g->name,
-                'teams' => $g->teams->map(fn($t) => [
+                'teams' => $g->teams->map(fn ($t) => [
                     'team_id' => $t->id,
                     'team_name' => $t->name,
                     'team_avatar' => $t->avatar,
@@ -4575,7 +4717,7 @@ class TournamentTypeController extends Controller
                     'members' => TeamMemberResource::collection($t->members),
                 ]),
             ]),
-            'available_teams' => $availableTeams->map(fn($t) => [
+            'available_teams' => $availableTeams->map(fn ($t) => [
                 'team_id' => $t->id,
                 'team_name' => $t->name,
                 'team_avatar' => $t->avatar,
@@ -4585,9 +4727,10 @@ class TournamentTypeController extends Controller
             'config' => [
                 'num_groups' => $groups->count(),
                 'num_advancing' => $tournamentType->format_specific_config[0]['pool_stage']['num_advancing_teams'] ?? 1,
-            ]
+            ],
         ]);
     }
+
     /**
      * ✅ HÀM TÍNH ĐIỂM VNDUPR TRUNG BÌNH CỦA ĐỘI
      */
@@ -4599,7 +4742,7 @@ class TournamentTypeController extends Controller
 
         // ✅ XỬ LÝ NHIỀU TRƯỜNG HỢP RELATION
         $userIds = collect($team->members)
-            ->map(function($member) {
+            ->map(function ($member) {
                 // TH1: Member là User trực tiếp (hasMany users)
                 if (isset($member->id) && !isset($member->user_id)) {
                     return $member->id;
@@ -4612,6 +4755,7 @@ class TournamentTypeController extends Controller
                 if (isset($member->user) && isset($member->user->id)) {
                     return $member->user->id;
                 }
+
                 return null;
             })
             ->filter()
@@ -4630,7 +4774,7 @@ class TournamentTypeController extends Controller
             ->where('uss.score_type', 'vndupr_score')
             ->whereIn('us.user_id', $userIds)
             ->pluck('uss.score_value', 'us.user_id')
-            ->map(fn($v) => (float)$v)
+            ->map(fn ($v) => (float) $v)
             ->values()
             ->all();
 
@@ -4643,14 +4787,19 @@ class TournamentTypeController extends Controller
 
         return round($average, 2);
     }
+
     private function determineWinner($homeTotal, $awayTotal, $homeTeamId, $awayTeamId, $firstMatch, $matchGroup, $nextMatchesById = [])
     {
-        if (!$matchGroup->every(fn($l) => $l->status === 'completed')) {
+        if (!$matchGroup->every(fn ($l) => $l->status === 'completed')) {
             return null;
         }
 
-        if ($homeTotal > $awayTotal) return $homeTeamId;
-        if ($awayTotal > $homeTotal) return $awayTeamId;
+        if ($homeTotal > $awayTotal) {
+            return $homeTeamId;
+        }
+        if ($awayTotal > $homeTotal) {
+            return $awayTeamId;
+        }
 
         // TH HÒA → Kiểm tra advance thủ công (dùng preloaded map để tránh N+1)
         if ($homeTotal === $awayTotal && $firstMatch->next_match_id) {
@@ -4663,8 +4812,12 @@ class TournamentTypeController extends Controller
                     ? $nextMatch->home_team_id
                     : $nextMatch->away_team_id;
 
-                if ($advancedTeamId === $homeTeamId) return $homeTeamId;
-                if ($advancedTeamId === $awayTeamId) return $awayTeamId;
+                if ($advancedTeamId === $homeTeamId) {
+                    return $homeTeamId;
+                }
+                if ($advancedTeamId === $awayTeamId) {
+                    return $awayTeamId;
+                }
             }
         }
 
@@ -4705,7 +4858,9 @@ class TournamentTypeController extends Controller
         });
 
         $teams = $type->tournament->teams()->with('members')->get();
-        if ($teams->count() < 2) return;
+        if ($teams->count() < 2) {
+            return;
+        }
 
         $config = $type->format_specific_config ?? [];
         $numLegs = max(1, (int) ($type->num_legs ?? 1));
@@ -4748,6 +4903,7 @@ class TournamentTypeController extends Controller
                 $result[$key] = $value;
             }
         }
+
         return $result;
     }
 
@@ -4764,6 +4920,7 @@ class TournamentTypeController extends Controller
                 $merged[$key] = $value;
             }
         }
+
         return $merged;
     }
 
@@ -4783,6 +4940,7 @@ class TournamentTypeController extends Controller
                 $old[$key] = $value;
             }
         }
+
         return $old;
     }
 
@@ -4793,12 +4951,12 @@ class TournamentTypeController extends Controller
     {
         $oldConfig = $type->format_specific_config ?? [];
         $oldMainConfig = is_array($oldConfig) && isset($oldConfig[0]) ? $oldConfig[0] : $oldConfig;
-        
+
         $mergedConfig = $this->deepMergeRecursive($oldMainConfig, ['knockout_stage' => $knockoutConfig]);
-        
+
         $type->format_specific_config = [$mergedConfig];
         $type->save();
-        
+
         $this->regenerateKnockoutOnly($type);
     }
 
@@ -4810,21 +4968,23 @@ class TournamentTypeController extends Controller
         if (!isset($data['format_specific_config'])) {
             return false;
         }
-        
+
         $config = $data['format_specific_config'];
-        
+
         // Handle array format: [{"knockout_stage": {...}}]
         if (is_array($config) && isset($config[0])) {
             $mainConfig = $config[0];
             if (is_array($mainConfig)) {
                 $keys = array_keys($mainConfig);
+
                 return count($keys) === 1 && $keys[0] === 'knockout_stage';
             }
         }
-        
+
         // Handle object format: {"knockout_stage": {...}}
         if (is_array($config)) {
             $keys = array_keys($config);
+
             return count($keys) === 1 && $keys[0] === 'knockout_stage';
         }
 
@@ -4910,6 +5070,7 @@ class TournamentTypeController extends Controller
     {
         try {
             $payload = $this->knockoutRebuildService->buildCandidatesList($tournamentType);
+
             return ResponseHelper::success($payload, 'Lấy danh sách ứng viên vào vòng sau thành công');
         } catch (Throwable $e) {
             return ResponseHelper::error(
@@ -4995,9 +5156,11 @@ class TournamentTypeController extends Controller
             );
         } catch (InvalidArgumentException $e) {
             DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), 422);
         } catch (RuntimeException $e) {
             DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), 400);
         } catch (Throwable $e) {
             DB::rollBack();
@@ -5005,6 +5168,7 @@ class TournamentTypeController extends Controller
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ResponseHelper::error(
                 'Có lỗi xảy ra khi rebuild pairing: ' . $e->getMessage(),
                 500

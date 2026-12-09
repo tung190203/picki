@@ -40,8 +40,7 @@ class ClubActivityController extends Controller
 
     public function __construct(
         protected ClubActivityService $activityService
-    ) {
-    }
+    ) {}
 
     /**
      * Danh sách categories cho màn hoạt động
@@ -94,8 +93,8 @@ class ClubActivityController extends Controller
         $activeItems = $this->fetchContents($club, $category, $filters, $userId, 'active', $isClubStaff);
         $endedItems = $this->fetchContents($club, $category, $filters, $userId, 'ended', $isClubStaff);
 
-        $activeItems = $activeItems->sortBy(fn($i) => $i['data']->resource->start_time ?? '')->values();
-        $endedItems = $endedItems->sortByDesc(fn($i) => $i['data']->resource->start_time ?? '')->values();
+        $activeItems = $activeItems->sortBy(fn ($i) => $i['data']->resource->start_time ?? '')->values();
+        $endedItems = $endedItems->sortByDesc(fn ($i) => $i['data']->resource->start_time ?? '')->values();
 
         $merged = $activeItems->merge($endedItems)->values();
         $totalCount = $merged->count();
@@ -305,15 +304,15 @@ class ClubActivityController extends Controller
         // ponytail: eager-load lean cho list — withFullRelations() kéo cả matches + cây bracket + 3 selectSub.
         // 'fundCollection' bỏ: list chỉ đọc cột club_fund_collection_id, không render relation.
         $query = MiniTournament::with([
-                'sport',
-                'competitionLocation',
-                'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
-                'creator',
-                'staff',
-                'participants.user',
-                'participants.guarantor',
-                'participants.invitedBy',
-            ])
+            'sport',
+            'competitionLocation',
+            'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
+            'creator',
+            'staff',
+            'participants.user',
+            'participants.guarantor',
+            'participants.invitedBy',
+        ])
             ->withCount([
                 'participantPayments as paid_payments_count' => fn ($q) => $q->whereIn('status', ['paid', 'confirmed']),
             ])
@@ -348,16 +347,16 @@ class ClubActivityController extends Controller
             MiniTournament::STATUS_CANCELLED,
         ];
 
-        $filterStatuses = (! $hasAll && ! empty($mappedStatuses))
+        $filterStatuses = (!$hasAll && !empty($mappedStatuses))
             ? $mappedStatuses
             : $normalStatuses;
 
         // Điều kiện date
         $dateCondition = [];
-        if (! empty($dateFrom)) {
+        if (!empty($dateFrom)) {
             $dateCondition[] = ['operator' => '>=', 'value' => $dateFrom, 'column' => 'start_time'];
         }
-        if (! empty($dateTo)) {
+        if (!empty($dateTo)) {
             $dateCondition[] = ['operator' => '<=', 'value' => $dateTo, 'column' => 'start_time'];
         }
 
@@ -385,6 +384,7 @@ class ClubActivityController extends Controller
                 if ($isHistoryOnly) {
                     $q->where('start_time', '<=', now());
                 }
+
                 return;
             }
 
@@ -423,7 +423,7 @@ class ClubActivityController extends Controller
             // Lựa chọn 4: Kèo CLOSED/CANCELLED (bị date filter)
             $publicStatuses = array_intersect($filterStatuses, [
                 MiniTournament::STATUS_CLOSED,
-                MiniTournament::STATUS_CANCELLED
+                MiniTournament::STATUS_CANCELLED,
             ]);
             if (!empty($publicStatuses)) {
                 $q->orWhere(function ($sub) use ($publicStatuses, $dateCondition, $isHistoryOnly) {
@@ -445,6 +445,7 @@ class ClubActivityController extends Controller
         $orderDirection = $isHistoryOnly ? 'desc' : 'asc';
         $query->orderBy('start_time', $orderDirection);
         $results = $query->limit($filters['per_page'] ?? 50)->get();
+
         return $results;
     }
 
@@ -455,14 +456,14 @@ class ClubActivityController extends Controller
     {
         // ponytail: eager-load lean cho list — withFullRelations() kéo cả cây tournamentTypes.groups.matches.
         $query = Tournament::with([
-                'createdBy',
-                'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
-                'sport',
-                'competitionLocation',
-                'tournamentStaffs',
-                'participants.user',
-                'participants.guarantor',
-            ])->where('club_id', $club->id);
+            'createdBy',
+            'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
+            'sport',
+            'competitionLocation',
+            'tournamentStaffs',
+            'participants.user',
+            'participants.guarantor',
+        ])->where('club_id', $club->id);
 
         $dateFrom = $filters['date_from'] ?? null;
         $dateTo = $filters['date_to'] ?? null;
@@ -496,16 +497,16 @@ class ClubActivityController extends Controller
         ];
 
         // Filter status cho giải thường
-        $filterStatuses = (! $hasAll && ! empty($mappedStatuses))
+        $filterStatuses = (!$hasAll && !empty($mappedStatuses))
             ? $mappedStatuses
             : $normalStatuses;
 
         // Điều kiện date
         $dateCondition = [];
-        if (! empty($dateFrom)) {
+        if (!empty($dateFrom)) {
             $dateCondition[] = ['operator' => '>=', 'value' => $dateFrom, 'column' => 'start_date'];
         }
-        if (! empty($dateTo)) {
+        if (!empty($dateTo)) {
             $dateCondition[] = ['operator' => '<=', 'value' => $dateTo, 'column' => 'start_date'];
         }
 
@@ -533,6 +534,7 @@ class ClubActivityController extends Controller
                 if ($isHistoryOnly) {
                     $q->where('start_date', '<=', now());
                 }
+
                 return;
             }
 
@@ -571,7 +573,7 @@ class ClubActivityController extends Controller
             // Lựa chọn 4: Giải CLOSED/CANCELLED (bị date filter)
             $publicStatuses = array_intersect($filterStatuses, [
                 Tournament::CLOSED,
-                Tournament::CANCELLED
+                Tournament::CANCELLED,
             ]);
             if (!empty($publicStatuses)) {
                 $q->orWhere(function ($sub) use ($publicStatuses, $dateCondition, $isHistoryOnly) {
@@ -594,6 +596,7 @@ class ClubActivityController extends Controller
         $query->orderBy('start_date', $orderDirection);
 
         $results = $query->limit($filters['per_page'] ?? 50)->get();
+
         return $results;
     }
 
@@ -622,7 +625,7 @@ class ClubActivityController extends Controller
                 },
                 'participants.user' => function ($q) {
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
-                }
+                },
             ]);
             $activity->loadSum(self::ACTIVITY_COLLECTED_SUM, 'amount');
 
@@ -691,7 +694,7 @@ class ClubActivityController extends Controller
                 },
                 'participants.user' => function ($q) {
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
-                }
+                },
             ]);
             $activity->loadSum(self::ACTIVITY_COLLECTED_SUM, 'amount');
 
@@ -715,6 +718,7 @@ class ClubActivityController extends Controller
         try {
             $this->activityService->deleteActivity($activity, $userId);
             Cache::increment('club_content_version:' . $clubId);
+
             return ResponseHelper::success('Xóa hoạt động thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -743,7 +747,7 @@ class ClubActivityController extends Controller
                 },
                 'participants.user' => function ($q) {
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
-                }
+                },
             ]);
             $activity->loadSum(self::ACTIVITY_COLLECTED_SUM, 'amount');
 
@@ -780,7 +784,7 @@ class ClubActivityController extends Controller
                 },
                 'participants.user' => function ($q) {
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
-                }
+                },
             ]);
             $activity->loadSum(self::ACTIVITY_COLLECTED_SUM, 'amount');
 
@@ -804,6 +808,7 @@ class ClubActivityController extends Controller
         try {
             $count = $this->activityService->cancelRecurrenceSeries($club, (string) $activityId, $userId);
             Cache::increment('club_content_version:' . $clubId);
+
             return ResponseHelper::success(
                 ['cancelled_count' => $count],
                 'Đã hủy toàn bộ chuỗi lặp lại',

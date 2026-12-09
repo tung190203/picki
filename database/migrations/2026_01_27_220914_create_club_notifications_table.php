@@ -21,7 +21,7 @@ return new class extends Migration
             $table->boolean('is_pinned')->default(false);
             $table->unsignedBigInteger('created_by');
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
             $table->foreign('club_notification_type_id')->references('id')->on('club_notification_types')->onDelete('restrict');
             $table->foreign('created_by')->references('id')->on('users')->onDelete('restrict');

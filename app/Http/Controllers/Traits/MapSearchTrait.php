@@ -60,36 +60,37 @@ trait MapSearchTrait
      * Resolve pagination params cho một model cụ thể.
      * Ưu tiên: page/perPage (mới) > fallback param cũ > default.
      *
-     * @param Request $request
-     * @param string  $type 'mini' | 'tournament'
+     * @param  string  $type  'mini' | 'tournament'
      * @return array ['page' => int, 'perPage' => int]
      */
     protected function resolvePagination(Request $request, string $type): array
     {
         $defaults = [
-            'mini'      => MiniTournament::PER_PAGE,
+            'mini' => MiniTournament::PER_PAGE,
             'tournament' => Tournament::PER_PAGE,
         ];
 
         $oldParams = [
-            'mini'      => ['page' => 'mini_tournament_page',    'perPage' => 'mini_tournament_per_page'],
+            'mini' => ['page' => 'mini_tournament_page',    'perPage' => 'mini_tournament_per_page'],
             'tournament' => ['page' => 'tournament_page',         'perPage' => 'tournament_per_page'],
         ];
 
         // Ưu tiên: page/perPage mới
         if ($request->has('page') || $request->has('perPage')) {
-            $page    = max(1, (int) $request->input('page', 1));
+            $page = max(1, (int) $request->input('page', 1));
             $perPage = max(1, min(200, (int) $request->input('perPage', $defaults[$type])));
+
             return ['page' => $page, 'perPage' => $perPage];
         }
 
         // Fallback: param cũ
-        $oldPage    = $request->input($oldParams[$type]['page']);
+        $oldPage = $request->input($oldParams[$type]['page']);
         $oldPerPage = $request->input($oldParams[$type]['perPage']);
 
         if ($oldPage !== null || $oldPerPage !== null) {
-            $page    = max(1, (int) ($oldPage ?? 1));
+            $page = max(1, (int) ($oldPage ?? 1));
             $perPage = max(1, min(200, (int) ($oldPerPage ?? $defaults[$type])));
+
             return ['page' => $page, 'perPage' => $perPage];
         }
 
@@ -102,8 +103,8 @@ trait MapSearchTrait
      */
     protected function applyGeoFilters(Builder $query, Request $request, string $modelType): Builder
     {
-        $lat  = $request->input('lat');
-        $lng  = $request->input('lng');
+        $lat = $request->input('lat');
+        $lng = $request->input('lng');
         $radius = $request->input('radius');
 
         // Order by distance (always if lat+lng present)
@@ -129,7 +130,7 @@ trait MapSearchTrait
         if ($modelType === 'tournament') {
             $filterKeys = array_merge($filterKeys, ['min_price', 'max_price']);
         }
-        $hasFilter = collect($filterKeys)->some(fn($key) => $request->filled($key));
+        $hasFilter = collect($filterKeys)->some(fn ($key) => $request->filled($key));
 
         $minLat = $request->input('minLat');
         $maxLat = $request->input('maxLat');
@@ -159,13 +160,14 @@ trait MapSearchTrait
 
         if ($isMap) {
             $items = $query->get();
+
             return [
                 'data' => $items,
                 'meta' => [
                     'current_page' => 1,
-                    'last_page'    => 1,
-                    'per_page'     => $items->count(),
-                    'total'        => $items->count(),
+                    'last_page' => 1,
+                    'per_page' => $items->count(),
+                    'total' => $items->count(),
                 ],
             ];
         }
@@ -177,9 +179,9 @@ trait MapSearchTrait
             'data' => collect($paginator->items()),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ];
     }
@@ -190,37 +192,37 @@ trait MapSearchTrait
     protected function baseValidationRules(): array
     {
         return [
-            'lat'              => 'nullable',
-            'lng'              => 'nullable',
-            'radius'           => 'nullable|numeric|min:1',
-            'minLat'           => 'nullable',
-            'maxLat'           => 'nullable',
-            'minLng'           => 'nullable',
-            'maxLng'           => 'nullable',
-            'page'             => 'nullable|integer|min:1',
-            'perPage'          => 'nullable|integer|min:1|max:200',
-            'mini_tournament_page'    => 'nullable|integer|min:1',
-            'mini_tournament_per_page'=> 'nullable|integer|min:1|max:200',
-            'tournament_page'         => 'nullable|integer|min:1',
-            'tournament_per_page'    => 'nullable|integer|min:1|max:200',
-            'is_map'           => 'nullable|boolean',
-            'date_from'        => 'nullable|date',
-            'location_id'       => 'nullable|integer|exists:locations,id',
+            'lat' => 'nullable',
+            'lng' => 'nullable',
+            'radius' => 'nullable|numeric|min:1',
+            'minLat' => 'nullable',
+            'maxLat' => 'nullable',
+            'minLng' => 'nullable',
+            'maxLng' => 'nullable',
+            'page' => 'nullable|integer|min:1',
+            'perPage' => 'nullable|integer|min:1|max:200',
+            'mini_tournament_page' => 'nullable|integer|min:1',
+            'mini_tournament_per_page' => 'nullable|integer|min:1|max:200',
+            'tournament_page' => 'nullable|integer|min:1',
+            'tournament_per_page' => 'nullable|integer|min:1|max:200',
+            'is_map' => 'nullable|boolean',
+            'date_from' => 'nullable|date',
+            'location_id' => 'nullable|integer|exists:locations,id',
             'competition_location_id' => 'nullable|integer|exists:competition_locations,id',
-            'sport_id'         => 'nullable|integer|exists:sports,id',
-            'keyword'          => 'nullable|string|max:255',
-            'rating'           => 'nullable',
-            'rating.*'         => 'integer',
-            'time_of_day'      => 'nullable|array',
-            'time_of_day.*'    => 'in:morning,afternoon,evening',
-            'slot_status'      => 'nullable|array',
-            'slot_status.*'    => 'in:con_trong,da_day',
-            'type'             => 'nullable|array',
-            'type.*'           => 'in:single,double',
-            'fee'              => 'nullable|array',
-            'fee.*'            => 'in:free,paid',
-            'min_price'        => 'nullable|numeric|min:0',
-            'max_price'        => 'nullable|numeric|min:0',
+            'sport_id' => 'nullable|integer|exists:sports,id',
+            'keyword' => 'nullable|string|max:255',
+            'rating' => 'nullable',
+            'rating.*' => 'integer',
+            'time_of_day' => 'nullable|array',
+            'time_of_day.*' => 'in:morning,afternoon,evening',
+            'slot_status' => 'nullable|array',
+            'slot_status.*' => 'in:con_trong,da_day',
+            'type' => 'nullable|array',
+            'type.*' => 'in:single,double',
+            'fee' => 'nullable|array',
+            'fee.*' => 'in:free,paid',
+            'min_price' => 'nullable|numeric|min:0',
+            'max_price' => 'nullable|numeric|min:0',
         ];
     }
 }

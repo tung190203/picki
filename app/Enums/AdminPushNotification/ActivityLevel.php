@@ -10,7 +10,7 @@ enum ActivityLevel: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::HOT => 'Nóng (HOT)',
             self::WARM => 'Ấm (WARM)',
             self::COLD => 'Lạnh (COLD)',
@@ -19,7 +19,7 @@ enum ActivityLevel: string
 
     public function description(): string
     {
-        return match($this) {
+        return match ($this) {
             self::HOT => 'Hoạt động trong vòng 7 ngày qua',
             self::WARM => 'Hoạt động từ 7 đến 30 ngày qua',
             self::COLD => 'Không hoạt động hơn 30 ngày hoặc chưa từng hoạt động',

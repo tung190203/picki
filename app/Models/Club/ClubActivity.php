@@ -180,6 +180,7 @@ class ClubActivity extends Model
 
         if ($splitType === ClubActivityFeeSplitType::Equal) {
             $n = max(1, (int) ($this->max_participants ?? 1));
+
             return round((float) $this->fee_amount / $n, 2);
         }
 
@@ -207,12 +208,14 @@ class ClubActivity extends Model
             return null;
         }
         $minutes = $this->cancellation_deadline->diffInMinutes($this->start_time, false);
+
         return $minutes > 0 ? (int) $minutes : null;
     }
 
     public function getCancellationDeadlineHoursAttribute(): ?float
     {
         $minutes = $this->cancellation_deadline_minutes;
+
         return $minutes !== null ? round($minutes / 60, 1) : null;
     }
 
@@ -248,6 +251,7 @@ class ClubActivity extends Model
     {
         if (!$value) {
             $this->attributes['recurring_schedule'] = null;
+
             return;
         }
 
@@ -284,6 +288,7 @@ class ClubActivity extends Model
         }
 
         $data = json_decode($value, true);
+
         return $data && isset($data['period']) ? $data : null;
     }
 
@@ -293,10 +298,11 @@ class ClubActivity extends Model
         if (!$schedule || empty($schedule['recurring_date'])) {
             return null;
         }
+
         return $this->parseDate($schedule['recurring_date']);
     }
 
-    public function calculateNextOccurrence(Carbon $fromDate = null): ?Carbon
+    public function calculateNextOccurrence(?Carbon $fromDate = null): ?Carbon
     {
         if (!$this->isRecurring()) {
             return null;
@@ -310,7 +316,7 @@ class ClubActivity extends Model
         $fromDate = $fromDate ?? Carbon::now();
         $period = $schedule['period'];
 
-        return match($period) {
+        return match ($period) {
             'weekly' => $this->calculateNextWeeklyOccurrence($fromDate, $schedule['week_days'] ?? []),
             'monthly' => $this->calculateNextMonthlyOccurrence($fromDate, $schedule['recurring_date'] ?? null),
             'quarterly' => $this->calculateNextQuarterlyOccurrence($fromDate, $schedule['recurring_date'] ?? null),
@@ -334,11 +340,13 @@ class ClubActivity extends Model
         foreach ($weekDays as $targetDay) {
             if ($targetDay > $currentDayOfWeek) {
                 $daysToAdd = $targetDay - $currentDayOfWeek;
+
                 return $fromDate->copy()->addDays($daysToAdd)->setTimeFromTimeString($timeString);
             }
         }
 
         $daysToAdd = 7 - $currentDayOfWeek + $weekDays[0];
+
         return $fromDate->copy()->addDays($daysToAdd)->setTimeFromTimeString($timeString);
     }
 
