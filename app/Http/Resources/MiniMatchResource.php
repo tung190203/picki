@@ -14,6 +14,7 @@ class MiniMatchResource extends JsonResource
     {
         self::$extraPlayerFlags = $flags;
     }
+
     /**
      * Transform the resource into an array.
      *
@@ -38,7 +39,7 @@ class MiniMatchResource extends JsonResource
                 ->groupBy('set_number')
                 ->mapWithKeys(function ($set, $setNumber) {
                     return [
-                        "set{$setNumber}" => MiniMatchResultResource::collection($set)
+                        "set{$setNumber}" => MiniMatchResultResource::collection($set),
                     ];
                 })->toArray();
         }

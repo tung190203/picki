@@ -19,7 +19,7 @@ return new class extends Migration
             $table->unsignedBigInteger('created_by');
             $table->softDeletes();
             $table->timestamps();
-            
+
             $table->foreign('created_by')->references('id')->on('users')->onDelete('restrict');
             $table->index('created_by');
         });

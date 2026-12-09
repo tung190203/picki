@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class MatchesResource extends JsonResource
 {
     use FormatsTeamMembers;
+
     /**
      * Transform the resource into an array.
      *

@@ -11,7 +11,7 @@ enum ClubNotificationStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Draft => 'Bản nháp',
             self::Scheduled => 'Đã lên lịch',
             self::Sent => 'Đã gửi',

@@ -3,18 +3,15 @@
 namespace App\Services\Club;
 
 use App\Models\Club\Club;
-use App\Models\ClubMember;
 use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
+use App\Models\Team;
 use App\Models\Tournament;
-use App\Models\Tournament as TournamentModel;
 use App\Models\UserAchievement;
 use App\Services\RoundRobinSchedulerService;
 use App\Services\TournamentType\TournamentRankService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use App\Models\Team;
 
 /**
  * Ghi thành tích top 3 (star + cup) vào bảng user_achievements khi event đã CLOSED.
@@ -40,7 +37,7 @@ class UserAchievementRecorder
         // Chỉ ghi star khi kèo đã đá xong TẤT CẢ trận — status = CLOSED chỉ
         // là "đóng", auto-close theo end_time có thể đóng kèo còn trận chưa
         // đá, lúc đó bảng xếp hạng chưa chính.
-        if (! $mini->hasAllMatchesCompleted()) {
+        if (!$mini->hasAllMatchesCompleted()) {
             return 0;
         }
 
@@ -104,7 +101,7 @@ class UserAchievementRecorder
         // status = CLOSED chỉ là "đóng đăng ký" — auto-close theo end_date
         // có thể đóng giải còn trận chưa đá, lúc đó xếp hạng chưa chính
         // (rank top-3 là ngẫu nhiên) → cup sẽ bị ghi sai.
-        if (! $tournament->hasAllMatchesCompleted()) {
+        if (!$tournament->hasAllMatchesCompleted()) {
             return 0;
         }
 
@@ -210,8 +207,8 @@ class UserAchievementRecorder
 
     /**
      * @return int[] Danh sách club_id user đã từng là member
-     *                (kể cả left/rejected) trước $tournamentDate.
-     *                Nếu có host club và user là member của host → cũng bao gồm.
+     *               (kể cả left/rejected) trước $tournamentDate.
+     *               Nếu có host club và user là member của host → cũng bao gồm.
      */
     private function resolveEligibleClubIds(int $userId, mixed $tournamentDate, ?int $hostClubId): array
     {

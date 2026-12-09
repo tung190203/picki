@@ -45,14 +45,14 @@ class TouringPlayerBadgeRule implements BadgeRuleInterface
             $userIds = DB::table('mini_team_members')
                 ->whereIn('mini_team_id', [$match->team1_id, $match->team2_id])
                 ->pluck('user_id')->toArray();
-            
+
             if (empty($userIds) && $match->participant1_id && $match->participant2_id) {
                 $userIds = DB::table('mini_participants')
                     ->whereIn('id', [$match->participant1_id, $match->participant2_id])
                     ->pluck('user_id')->toArray();
             }
         } elseif ($match instanceof QuickMatch) {
-            // Quick Matches usually do not belong to a Club in Vpick, 
+            // Quick Matches usually do not belong to a Club in Vpick,
             // but we still process them just in case schema changes later.
             $userIds = DB::table('match_histories')
                 ->where('quick_match_id', $match->id)
@@ -120,6 +120,7 @@ class TouringPlayerBadgeRule implements BadgeRuleInterface
         ";
 
         $result = DB::selectOne($query, [$userId, $userId, $userId]);
+
         return $result ? (int) $result->total_clubs : 0;
     }
 }

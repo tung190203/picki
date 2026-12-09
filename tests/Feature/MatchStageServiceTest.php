@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompetitionLocation;
 use App\Models\Group;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\MatchStage;
-use App\Models\MatchStageMember;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\TeamMember;
@@ -16,6 +16,8 @@ use App\Models\TournamentType;
 use App\Models\User;
 use App\Services\MatchStageService;
 use App\Services\TournamentScoringTypeInferrer;
+use App\Services\TournamentType\GroupStandingRanker;
+use App\Services\TournamentType\StandingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -52,9 +54,9 @@ class MatchStageServiceTest extends TestCase
         ], $attrs));
     }
 
-    private function makeLocation(): \App\Models\CompetitionLocation
+    private function makeLocation(): CompetitionLocation
     {
-        return \App\Models\CompetitionLocation::create([
+        return CompetitionLocation::create([
             'name' => 'Loc ' . uniqid(),
             'address' => '123 Test',
             'latitude' => 10.0,
@@ -136,7 +138,8 @@ class MatchStageServiceTest extends TestCase
     public function test_save_stage1_rally_writes_cumulative_and_members(): void
     {
         $ctx = $this->makeRallyTournament(3);
-        $u1 = $this->makeUser(); $u2 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
 
@@ -166,7 +169,8 @@ class MatchStageServiceTest extends TestCase
     public function test_save_stage2_computes_stage_score_from_delta(): void
     {
         $ctx = $this->makeRallyTournament(3);
-        $u1 = $this->makeUser(); $u2 = $this->makeUser();
+        $u1 = $this->makeUser();
+        $u2 = $this->makeUser();
         $this->addTeamMember($ctx['teamA'], $u1);
         $this->addTeamMember($ctx['teamA'], $u2);
 
@@ -511,7 +515,7 @@ class MatchStageServiceTest extends TestCase
         // MatchResult chỉ có 1 set duy nhất (set_number = 1) với tỷ số 30 - 27
         $results = MatchResult::where('match_id', $match->id)->get();
         $this->assertCount(2, $results);
-        $this->assertTrue($results->every(fn($r) => $r->set_number === 1));
+        $this->assertTrue($results->every(fn ($r) => $r->set_number === 1));
 
         $resA = $results->firstWhere('team_id', $ctx['teamA']->id);
         $resB = $results->firstWhere('team_id', $ctx['teamB']->id);
@@ -521,7 +525,7 @@ class MatchStageServiceTest extends TestCase
         $this->assertFalse((bool) $resB->won_match);
 
         // Kiểm tra tính hiệu số trận rally trong StandingsService & GroupStandingRanker
-        $standingsService = app(\App\Services\TournamentType\StandingsService::class);
+        $standingsService = app(StandingsService::class);
         $statsA = $standingsService->calculateStatsFromMatches(collect([$match]), $ctx['teamA']->id);
         $statsB = $standingsService->calculateStatsFromMatches(collect([$match]), $ctx['teamB']->id);
 
@@ -541,7 +545,7 @@ class MatchStageServiceTest extends TestCase
         $this->assertSame(0, $statsB['points']);
 
         // GroupStandingRanker
-        $groupStats = \App\Services\TournamentType\GroupStandingRanker::buildStatsFromMatches(collect([$match]));
+        $groupStats = GroupStandingRanker::buildStatsFromMatches(collect([$match]));
         $groupStatsA = $groupStats->firstWhere('team_id', $ctx['teamA']->id);
         $groupStatsB = $groupStats->firstWhere('team_id', $ctx['teamB']->id);
 

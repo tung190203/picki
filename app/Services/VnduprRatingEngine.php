@@ -32,7 +32,6 @@ class VnduprRatingEngine
      *  - Skip user nếu đã có VnduprHistory row cho (user, match, match_stage).
      *  - Insert VnduprHistory, update user_sport_scores.
      *
-     * @param array $inputs
      * @return array { 'history_records' => int, 'score_upserts' => int, 'skipped' => int }
      */
     public function computeAndApply(array $inputs): array
@@ -89,6 +88,7 @@ class VnduprRatingEngine
                     return (float) $sc->score_value;
                 }
             }
+
             return 1.0;
         };
 
@@ -102,6 +102,7 @@ class VnduprRatingEngine
                 $total += max(1.0, $getUserRating($uid));
                 $count++;
             }
+
             return $count > 0 ? $total / $count : 1.0;
         };
         $homeRating = $avgFor($homeUserIds);
@@ -191,6 +192,7 @@ class VnduprRatingEngine
         ) {
             if (isset($existingSet[$userId])) {
                 $skipped++;
+
                 return;
             }
 
@@ -287,8 +289,7 @@ class VnduprRatingEngine
      *
      * Sau reverse, gọi lại computeAndApply() sẽ tính lại từ đúng điểm khởi đầu.
      *
-     * @param int $matchId
-     * @param int|null $matchStageId null = toàn trận (side-out), số = 1 stage
+     * @param  int|null  $matchStageId  null = toàn trận (side-out), số = 1 stage
      * @return int số history rows đã reverse
      */
     public function reverse(int $matchId, ?int $matchStageId): int

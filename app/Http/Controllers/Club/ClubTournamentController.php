@@ -36,8 +36,7 @@ class ClubTournamentController extends Controller
     public function __construct(
         protected TournamentService $tournamentService,
         protected TournamentFundService $fundService,
-    ) {
-    }
+    ) {}
 
     /**
      * POST /api/clubs/{clubId}/tournaments
@@ -154,7 +153,7 @@ class ClubTournamentController extends Controller
                 'club_notification_type_id' => ClubNotificationType::Event->value,
                 'title' => "Giải đấu mới: {$tournament->name}",
                 'content' => "CLB {$club->name} tổ chức giải đấu mới \"{$tournament->name}\". "
-                    . "Thời gian: " . ($tournament->start_date ? Carbon::parse($tournament->start_date)->format('d/m/Y') : 'N/A') . ". "
+                    . 'Thời gian: ' . ($tournament->start_date ? Carbon::parse($tournament->start_date)->format('d/m/Y') : 'N/A') . '. '
                     . ($tournament->address ? "Địa điểm: {$tournament->address}" : ''),
                 'priority' => ClubNotificationPriority::Normal,
                 'status' => ClubNotificationStatus::Sent,
@@ -481,7 +480,7 @@ class ClubTournamentController extends Controller
         $clubMember = $club->activeMembers()->where('user_id', $userId)->first();
         $isClubStaff = $clubMember && in_array($clubMember->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true);
         $isTournamentOrganizer = $tournament->staff->contains(
-            fn($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === TournamentStaff::ROLE_ORGANIZER
+            fn ($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === TournamentStaff::ROLE_ORGANIZER
         );
 
         if (!$isClubStaff && !$isTournamentOrganizer) {
@@ -545,7 +544,7 @@ class ClubTournamentController extends Controller
         $clubMember = $club->activeMembers()->where('user_id', $userId)->first();
         $isClubStaff = $clubMember && in_array($clubMember->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true);
         $isTournamentOrganizer = $tournament->staff->contains(
-            fn($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === TournamentStaff::ROLE_ORGANIZER
+            fn ($staff) => (int) $staff->pivot->user_id === $userId && (int) $staff->pivot->role === TournamentStaff::ROLE_ORGANIZER
         );
 
         if (!$isClubStaff && !$isTournamentOrganizer) {

@@ -5,8 +5,8 @@ namespace App\Notifications;
 use App\Models\MiniTournament;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\BroadcastMessage;
+use Illuminate\Notifications\Notification;
 
 class MiniTournamentInvitationNotification extends Notification implements ShouldQueue
 {
@@ -16,6 +16,7 @@ class MiniTournamentInvitationNotification extends Notification implements Shoul
      * Create a new notification instance.
      */
     protected $miniTournament;
+
     protected ?int $invitedBy;
 
     public function __construct(MiniTournament $miniTournament, ?int $invitedBy = null)
@@ -33,6 +34,7 @@ class MiniTournamentInvitationNotification extends Notification implements Shoul
     {
         return ['database', 'broadcast'];
     }
+
     /**
      * Get the array representation of the notification.
      *

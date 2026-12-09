@@ -14,7 +14,9 @@ class TournamentMatchUpdated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public Matches $match;
+
     public string $action = 'match_updated';
+
     public string $eventType = 'match';
 
     public function __construct(Matches $match)
@@ -58,7 +60,7 @@ class TournamentMatchUpdated implements ShouldBroadcast
                         'id' => $this->match->awayTeam->id,
                         'name' => $this->match->awayTeam->name,
                     ] : null,
-                    'results' => $this->match->results->map(fn($r) => [
+                    'results' => $this->match->results->map(fn ($r) => [
                         'home_score' => $r->home_score,
                         'away_score' => $r->away_score,
                         'set_number' => $r->set_number,

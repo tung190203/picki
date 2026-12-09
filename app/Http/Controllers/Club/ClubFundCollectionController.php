@@ -24,8 +24,7 @@ class ClubFundCollectionController extends Controller
 {
     public function __construct(
         protected ClubFundCollectionService $collectionService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
@@ -184,6 +183,7 @@ class ClubFundCollectionController extends Controller
 
         try {
             $this->collectionService->cancelCollection($collection, $userId);
+
             return ResponseHelper::success('Đợt thu đã được hủy');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -206,6 +206,7 @@ class ClubFundCollectionController extends Controller
 
         try {
             $this->collectionService->sendReminder($collection, (int) $userId, $requesterId);
+
             return ResponseHelper::success(null, 'Đã gửi nhắc nhở thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -233,7 +234,7 @@ class ClubFundCollectionController extends Controller
             if ($mainWallet && !empty($mainWallet->qr_code_url)) {
                 return ResponseHelper::success([
                     'qr_code_url' => $mainWallet->qr_code_url,
-                    'qr_note'     => $mainWallet->qr_note,
+                    'qr_note' => $mainWallet->qr_note,
                 ], 'Lấy mã QR thành công');
             }
 
@@ -241,7 +242,7 @@ class ClubFundCollectionController extends Controller
             if (!empty($collection->qr_code_url)) {
                 return ResponseHelper::success([
                     'qr_code_url' => $collection->qr_code_url,
-                    'qr_note'     => null,
+                    'qr_note' => null,
                 ], 'Lấy mã QR thành công');
             }
 
@@ -255,7 +256,7 @@ class ClubFundCollectionController extends Controller
 
         return ResponseHelper::success([
             'qr_code_url' => $collection->qr_code_url,
-            'qr_note'     => null,
+            'qr_note' => null,
         ], 'Lấy mã QR thành công');
     }
 
@@ -270,6 +271,7 @@ class ClubFundCollectionController extends Controller
 
         try {
             $this->collectionService->deleteQrCode($club, (int) $qrCodeId, $userId);
+
             return ResponseHelper::success(null, 'Xóa mã QR thành công');
         } catch (ModelNotFoundException $e) {
             return ResponseHelper::error('Mã QR không tồn tại', 404);
@@ -296,13 +298,13 @@ class ClubFundCollectionController extends Controller
         if (!$mainWallet || empty($mainWallet->qr_code_url)) {
             return ResponseHelper::success([
                 'qr_code_url' => null,
-                'qr_note'     => null,
+                'qr_note' => null,
             ], 'CLB chưa có mã QR thanh toán quỹ');
         }
 
         return ResponseHelper::success([
             'qr_code_url' => $mainWallet->qr_code_url,
-            'qr_note'     => $mainWallet->qr_note,
+            'qr_note' => $mainWallet->qr_note,
         ], 'Lấy mã QR thành công');
     }
 
@@ -316,7 +318,7 @@ class ClubFundCollectionController extends Controller
         }
 
         $validated = $request->validate([
-            'image'   => 'sometimes|image|mimes:png,jpg,jpeg,gif|max:5120',
+            'image' => 'sometimes|image|mimes:png,jpg,jpeg,gif|max:5120',
             'qr_note' => 'nullable|string|max:1000',
         ]);
 
@@ -325,7 +327,7 @@ class ClubFundCollectionController extends Controller
 
             return ResponseHelper::success([
                 'qr_code_url' => $wallet->qr_code_url,
-                'qr_note'     => $wallet->qr_note,
+                'qr_note' => $wallet->qr_note,
             ], 'Cập nhật mã QR thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -345,6 +347,7 @@ class ClubFundCollectionController extends Controller
 
         try {
             $this->collectionService->deleteMainWalletQr($club, $userId);
+
             return ResponseHelper::success(null, 'Xóa mã QR thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

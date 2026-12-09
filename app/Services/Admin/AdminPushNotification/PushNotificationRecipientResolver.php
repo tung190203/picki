@@ -4,7 +4,6 @@ namespace App\Services\Admin\AdminPushNotification;
 
 use App\Models\AdminPushNotificationCampaign;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 
 interface PushNotificationRecipientResolver
 {

@@ -45,6 +45,7 @@ class AuditLog extends Model
         if ($targetId !== null) {
             $query->where('target_id', $targetId);
         }
+
         return $query;
     }
 

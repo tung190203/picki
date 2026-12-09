@@ -7,17 +7,16 @@ use App\Http\Resources\Map\MapCourtResource;
 use App\Http\Resources\Map\MapMiniTournamentResource;
 use App\Http\Resources\Map\MapTournamentResource;
 use App\Http\Resources\Map\MapUserResource;
-use App\Models\Club\Club;
-use App\Models\MiniTournament;
-use App\Models\Tournament;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Auth;
 use App\Http\Resources\Search\SearchClubResource;
 use App\Http\Resources\Search\SearchCourtResource;
 use App\Http\Resources\Search\SearchMatchResource;
 use App\Http\Resources\Search\SearchPlayerResource;
 use App\Http\Resources\Search\SearchTournamentResource;
+use App\Models\Club\Club;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 
 class SearchV2Service
@@ -25,11 +24,11 @@ class SearchV2Service
     public function resolveResourceClass(string $tab): string
     {
         return match ($tab) {
-            SearchFilterConfig::TAB_MATCH      => MapMiniTournamentResource::class,
+            SearchFilterConfig::TAB_MATCH => MapMiniTournamentResource::class,
             SearchFilterConfig::TAB_TOURNAMENT => MapTournamentResource::class,
-            SearchFilterConfig::TAB_CLUB       => MapClubResource::class,
-            SearchFilterConfig::TAB_USER       => MapUserResource::class,
-            SearchFilterConfig::TAB_COURT      => MapCourtResource::class,
+            SearchFilterConfig::TAB_CLUB => MapClubResource::class,
+            SearchFilterConfig::TAB_USER => MapUserResource::class,
+            SearchFilterConfig::TAB_COURT => MapCourtResource::class,
             default => throw new InvalidArgumentException("Unknown tab: {$tab}"),
         };
     }
@@ -37,11 +36,11 @@ class SearchV2Service
     public function resolveListResourceClass(string $tab): string
     {
         return match ($tab) {
-            SearchFilterConfig::TAB_MATCH      => SearchMatchResource::class,
+            SearchFilterConfig::TAB_MATCH => SearchMatchResource::class,
             SearchFilterConfig::TAB_TOURNAMENT => SearchTournamentResource::class,
-            SearchFilterConfig::TAB_CLUB       => SearchClubResource::class,
-            SearchFilterConfig::TAB_USER       => SearchPlayerResource::class,
-            SearchFilterConfig::TAB_COURT     => SearchCourtResource::class,
+            SearchFilterConfig::TAB_CLUB => SearchClubResource::class,
+            SearchFilterConfig::TAB_USER => SearchPlayerResource::class,
+            SearchFilterConfig::TAB_COURT => SearchCourtResource::class,
             default => throw new InvalidArgumentException("Unknown tab: {$tab}"),
         };
     }
@@ -49,10 +48,10 @@ class SearchV2Service
     public function resolveModel(string $tab): string
     {
         return match ($tab) {
-            SearchFilterConfig::TAB_MATCH      => MiniTournament::class,
+            SearchFilterConfig::TAB_MATCH => MiniTournament::class,
             SearchFilterConfig::TAB_TOURNAMENT => Tournament::class,
-            SearchFilterConfig::TAB_CLUB       => Club::class,
-            SearchFilterConfig::TAB_USER       => User::class,
+            SearchFilterConfig::TAB_CLUB => Club::class,
+            SearchFilterConfig::TAB_USER => User::class,
             default => throw new InvalidArgumentException("Unknown tab: {$tab}"),
         };
     }

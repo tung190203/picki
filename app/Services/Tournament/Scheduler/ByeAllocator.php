@@ -19,8 +19,8 @@ class ByeAllocator
     /**
      * Record a BYE for the given partnership and its players.
      *
-     * @param string $key Partnership key (e.g. "1-101")
-     * @param array<int> $players List of player IDs in the partnership
+     * @param  string  $key  Partnership key (e.g. "1-101")
+     * @param  array<int>  $players  List of player IDs in the partnership
      */
     public function recordBye(string $key, array $players): void
     {
@@ -50,7 +50,7 @@ class ByeAllocator
      * Sort indexed partnerships in-place by fewest BYE count, random tie-break.
      * Returns the sorted array (array is modified by reference as well).
      *
-     * @param array<array{p: mixed, key: string}> $indexed
+     * @param  array<array{p: mixed, key: string}>  $indexed
      * @return array<array{p: mixed, key: string}>
      */
     public function sortByFewestBye(array &$indexed): array
@@ -61,8 +61,10 @@ class ByeAllocator
             if ($scoreA !== $scoreB) {
                 return $scoreA - $scoreB;
             }
+
             return mt_rand(-1, 1);
         });
+
         return $indexed;
     }
 
@@ -77,6 +79,7 @@ class ByeAllocator
         if (empty($counts)) {
             return ['min' => 0, 'max' => 0];
         }
+
         return [
             'min' => min($counts),
             'max' => max($counts),

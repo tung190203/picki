@@ -18,17 +18,16 @@ use App\Observers\MiniTournamentObserver;
 use App\Observers\ParticipantObserver;
 use App\Observers\TournamentObserver;
 use App\Observers\UserObserver;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\ServiceProvider;
 use App\Services\Club\ClubDetailAssembler;
 use App\Services\EventEditGuardService;
 use App\Services\Geocoding\GeocodingManager;
 use App\Services\Geocoding\GoongKeyResolver;
 use App\Services\UserSportMatchCounter;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -67,7 +66,7 @@ class AppServiceProvider extends ServiceProvider
 
     protected function registerSlowQueryListener(): void
     {
-        if (! in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true)) {
+        if (!in_array(config('app.env'), ['local', 'development', 'dev', 'staging'], true)) {
             return;
         }
 

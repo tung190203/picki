@@ -10,7 +10,7 @@ enum ScoreVerificationStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'Chờ duyệt',
             self::APPROVED => 'Đã duyệt',
             self::REJECTED => 'Từ chối',

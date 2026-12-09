@@ -8,12 +8,12 @@ use App\Models\Club\ClubExpense;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubWallet;
 use App\Models\Club\ClubWalletTransaction;
+use App\Models\Matches;
+use App\Models\MiniMatch;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
 use Illuminate\Support\Facades\DB;
-use App\Models\Matches;
-use App\Models\MiniMatch;
 use InvalidArgumentException;
 
 /**
@@ -155,9 +155,9 @@ class EventEditGuardService
      */
     private function remember(MiniTournament|Tournament $event, string $key, callable $callback): mixed
     {
-        $cacheKey = $event::class.':'.$event->getKey().':'.$key;
+        $cacheKey = $event::class . ':' . $event->getKey() . ':' . $key;
 
-        if (! array_key_exists($cacheKey, $this->cache)) {
+        if (!array_key_exists($cacheKey, $this->cache)) {
             $this->cache[$cacheKey] = $callback();
         }
 
@@ -175,11 +175,11 @@ class EventEditGuardService
     public function moveFinanceToClub(MiniTournament|Tournament $event, int $newClubId): void
     {
         $oldClubId = (int) $event->club_id;
-        if (! $newClubId || $oldClubId === $newClubId) {
+        if (!$newClubId || $oldClubId === $newClubId) {
             return;
         }
 
-        DB::transaction(function () use ($event, $oldClubId, $newClubId) {
+        DB::transaction(function () use ($event, $newClubId) {
             $newWallet = $this->resolveWalletForClub($newClubId);
 
             // 1. Đợt thu quỹ của kèo (ClubFundCollection)
@@ -248,7 +248,7 @@ class EventEditGuardService
     private function resolveWalletForClub(int $clubId): ClubWallet
     {
         $club = Club::with('mainWallet')->find($clubId);
-        if (! $club) {
+        if (!$club) {
             throw new InvalidArgumentException("CLB {$clubId} không tồn tại");
         }
 

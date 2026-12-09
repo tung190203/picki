@@ -16,7 +16,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('tournament_fund_collection_id', 'tfcm_tfc_id_foreign')
-                  ->references('id')->on('tournament_fund_collections')->cascadeOnDelete();
+                ->references('id')->on('tournament_fund_collections')->cascadeOnDelete();
             $table->foreign('user_id', 'tfcm_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
             $table->unique(['tournament_fund_collection_id', 'user_id'], 'tfcm_tfc_user_unique');
         });

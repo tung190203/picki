@@ -5,8 +5,8 @@ namespace App\Services\Admin;
 use App\Models\AuditLog;
 use App\Models\SystemNotification;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class BroadcastService
 {
@@ -41,12 +41,12 @@ class BroadcastService
                     break;
                 case 'active_users':
                     $query->whereNotNull('last_active_at')
-                          ->where('last_active_at', '>=', now()->subDays(7));
+                        ->where('last_active_at', '>=', now()->subDays(7));
                     break;
                 case 'inactive_users':
                     $query->where(function ($q) {
                         $q->whereNull('last_active_at')
-                          ->orWhere('last_active_at', '<', now()->subDays(30));
+                            ->orWhere('last_active_at', '<', now()->subDays(30));
                     });
                     break;
             }

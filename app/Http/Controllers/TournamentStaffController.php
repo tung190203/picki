@@ -172,6 +172,7 @@ class TournamentStaffController extends Controller
         $staff->delete();
 
         $roleText = (new TournamentStaff(['role' => $staff->role]))->role_text;
+
         return ResponseHelper::success(null, "Xoá {$roleText} thành công");
     }
 
@@ -245,6 +246,7 @@ class TournamentStaffController extends Controller
         foreach ($staffMembers as $staff) {
             if ($staff->checked_in_at) {
                 $skippedIds[] = $staff->id;
+
                 continue;
             }
 

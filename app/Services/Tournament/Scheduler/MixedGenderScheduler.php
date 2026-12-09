@@ -51,7 +51,7 @@ class MixedGenderScheduler
         $largerGroup = $m > $f ? 'male' : 'female';
         $largerIds = $m > $f ? $maleIds : $femaleIds;
 
-        $byeAllocator = new ByeAllocator();
+        $byeAllocator = new ByeAllocator;
 
         foreach ($bipartite['rounds'] as $roundIdx => $bRound) {
             $fullPartnerships = [];
@@ -109,14 +109,18 @@ class MixedGenderScheduler
             ];
         }
 
-        $realMatchCount = count(array_filter($allMatches, fn($m) => empty($m['is_bye'])));
+        $realMatchCount = count(array_filter($allMatches, fn ($m) => empty($m['is_bye'])));
         $byeMatchCount = count($allMatches) - $realMatchCount;
 
         // male_matches / female_matches = partnership count (per spec, for backward compat)
         $partnershipsPerMale = [];
-        foreach ($maleIds as $mid) { $partnershipsPerMale[$mid] = $f; }
+        foreach ($maleIds as $mid) {
+            $partnershipsPerMale[$mid] = $f;
+        }
         $partnershipsPerFemale = [];
-        foreach ($femaleIds as $fid) { $partnershipsPerFemale[$fid] = $m; }
+        foreach ($femaleIds as $fid) {
+            $partnershipsPerFemale[$fid] = $m;
+        }
 
         $unbalancedNotice = null;
         if ($m !== $f) {
@@ -171,6 +175,7 @@ class MixedGenderScheduler
                     'bye_type' => 'partnership',
                 ];
             }
+
             return $roundMatches;
         }
 
@@ -197,7 +202,9 @@ class MixedGenderScheduler
         // First pass: greedily pair within same female-pair groups
         // Process in order so early males (low bye count) don't monopolize all females
         for ($i = 0; $i < count($indexed); $i++) {
-            if ($indexed[$i]['paired']) continue;
+            if ($indexed[$i]['paired']) {
+                continue;
+            }
 
             $p1 = $indexed[$i]['p'];
             $f1 = $p1['female'];
@@ -206,11 +213,17 @@ class MixedGenderScheduler
             // Find compatible partner: same female-pair group, not yet paired
             $bestIdx = null;
             for ($j = $i + 1; $j < count($indexed); $j++) {
-                if ($indexed[$j]['paired']) continue;
+                if ($indexed[$j]['paired']) {
+                    continue;
+                }
                 $p2 = $indexed[$j]['p'];
-                if ($p2['female'] !== $partnerFemale) continue;
+                if ($p2['female'] !== $partnerFemale) {
+                    continue;
+                }
                 // Same male? can't pair
-                if ($p1['male'] === $p2['male']) continue;
+                if ($p1['male'] === $p2['male']) {
+                    continue;
+                }
                 $bestIdx = $j;
                 break;
             }
@@ -236,7 +249,9 @@ class MixedGenderScheduler
 
         // Second pass: pair remaining partnerships (cross female groups, no overlap)
         for ($i = 0; $i < count($indexed); $i++) {
-            if ($indexed[$i]['paired']) continue;
+            if ($indexed[$i]['paired']) {
+                continue;
+            }
 
             $p1 = $indexed[$i]['p'];
             $p1Players = [$p1['male'], $p1['female']];
@@ -244,9 +259,13 @@ class MixedGenderScheduler
 
             $bestIdx = null;
             for ($j = $i + 1; $j < count($indexed); $j++) {
-                if ($indexed[$j]['paired']) continue;
+                if ($indexed[$j]['paired']) {
+                    continue;
+                }
                 $p2Players = [$indexed[$j]['p']['male'], $indexed[$j]['p']['female']];
-                if (!empty(array_intersect($p1Players, $p2Players))) continue;
+                if (!empty(array_intersect($p1Players, $p2Players))) {
+                    continue;
+                }
                 $bestIdx = $j;
                 break;
             }
@@ -295,7 +314,9 @@ class MixedGenderScheduler
 
         foreach ($byeSlots as $slot) {
             $maleId = (int) $slot['player_a'];
-            if (in_array($maleId, $realMaleIds)) continue;
+            if (in_array($maleId, $realMaleIds)) {
+                continue;
+            }
             $roundMatches[] = [
                 'team1_players' => [$maleId, (int) $slot['player_b']],
                 'team2_players' => [],
@@ -311,6 +332,7 @@ class MixedGenderScheduler
     {
         $min = min($a, $b);
         $max = max($a, $b);
+
         return "{$min}-{$max}";
     }
 }

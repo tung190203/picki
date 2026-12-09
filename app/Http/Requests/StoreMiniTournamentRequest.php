@@ -71,7 +71,7 @@ class StoreMiniTournamentRequest extends FormRequest
             'duration' => 'required|integer|min:1',
             'competition_location_id' => [
                 'nullable',
-                Rule::exists('competition_locations', 'id')->where(fn($q) => $q->where('is_banned', false)),
+                Rule::exists('competition_locations', 'id')->where(fn ($q) => $q->where('is_banned', false)),
             ],
 
             'is_private' => 'boolean',
@@ -90,16 +90,19 @@ class StoreMiniTournamentRequest extends FormRequest
                     if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Mã QR phải là một file ảnh hợp lệ.');
+
                             return;
                         }
                         $allowedMimes = ['png', 'jpg', 'jpeg', 'gif'];
                         if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedMimes, true)) {
                             $fail('Mã QR phải là định dạng png, jpg, jpeg hoặc gif.');
+
                             return;
                         }
                         if ($file->getSize() > 5 * 1024 * 1024) {
                             $fail('Mã QR không được vượt quá 5MB.');
                         }
+
                         return;
                     }
                     if (!is_string($value)) {
@@ -138,7 +141,7 @@ class StoreMiniTournamentRequest extends FormRequest
             'allow_participant_add_friends' => 'boolean',
 
             // Recurring schedule (same format as clubs)
-            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule()],
+            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule],
 
             'status' => 'required|integer|in:' . implode(',', MiniTournament::STATUS),
 
@@ -152,7 +155,7 @@ class StoreMiniTournamentRequest extends FormRequest
             'match_format' => 'nullable|in:standard,partner_rotation,mixed_gender,rank_pairing',
         ];
 
-            // Custom validation: if has_fee is true, require fee_amount
+        // Custom validation: if has_fee is true, require fee_amount
         if ($this->has('has_fee') && $this->has_fee) {
             $rules['fee_amount'] = 'required|integer|min:1';
             // qr_code_url check handled by the custom closure above — accepts file OR string URL
@@ -345,7 +348,7 @@ class StoreMiniTournamentRequest extends FormRequest
                 if ($schedule['period'] === 'weekly' && isset($recurringSchedule['week_days'])) {
                     $schedule['week_days'] = array_values(array_filter(
                         (array) $recurringSchedule['week_days'],
-                        fn($v) => $v !== null && $v !== ''
+                        fn ($v) => $v !== null && $v !== ''
                     ));
                 } elseif (in_array($schedule['period'], ['monthly', 'quarterly', 'yearly']) && isset($recurringSchedule['recurring_date'])) {
                     $schedule['recurring_date'] = $recurringSchedule['recurring_date'];

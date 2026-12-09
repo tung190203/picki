@@ -32,8 +32,11 @@ class MiniParticipantPayment extends Model
 
     // Status constants
     const STATUS_PENDING = 'pending';
+
     const STATUS_PAID = 'paid';
+
     const STATUS_CONFIRMED = 'confirmed';
+
     const STATUS_REJECTED = 'rejected';
 
     const STATUS = [
@@ -80,7 +83,7 @@ class MiniParticipantPayment extends Model
      */
     public function getStatusTextAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             self::STATUS_PENDING => 'Chờ thanh toán',
             self::STATUS_PAID => 'Đã thanh toán',
             self::STATUS_CONFIRMED => 'Đã xác nhận',

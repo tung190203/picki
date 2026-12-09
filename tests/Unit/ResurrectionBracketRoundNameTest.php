@@ -13,7 +13,7 @@ class ResurrectionBracketRoundNameTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->bracketService = new BracketService();
+        $this->bracketService = new BracketService;
     }
 
     /**
@@ -35,13 +35,13 @@ class ResurrectionBracketRoundNameTest extends TestCase
         // Simulate Round 4 (Finals of Main and Sub brackets)
         // 1 match in main, 1 match in sub -> total 2 matches, but max per branch is 1.
         $sortedMatches = collect([
-            (object)['id' => 10, 'bracket_type' => 'main'],
-            (object)['id' => 11, 'bracket_type' => 'sub'],
+            (object) ['id' => 10, 'bracket_type' => 'main'],
+            (object) ['id' => 11, 'bracket_type' => 'sub'],
         ]);
 
         $maxPairsInSingleBranch = $sortedMatches
-            ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-            ->map(fn($branchMatches) => $branchMatches->chunk(1)->count())
+            ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+            ->map(fn ($branchMatches) => $branchMatches->chunk(1)->count())
             ->max();
 
         $this->assertEquals(1, $maxPairsInSingleBranch);
@@ -50,15 +50,15 @@ class ResurrectionBracketRoundNameTest extends TestCase
         // Simulate Round 3 (Semifinals of Main and Sub brackets)
         // 2 matches in main, 2 matches in sub -> total 4 matches, max per branch is 2.
         $sortedMatchesSemi = collect([
-            (object)['id' => 6, 'bracket_type' => 'main'],
-            (object)['id' => 7, 'bracket_type' => 'main'],
-            (object)['id' => 8, 'bracket_type' => 'sub'],
-            (object)['id' => 9, 'bracket_type' => 'sub'],
+            (object) ['id' => 6, 'bracket_type' => 'main'],
+            (object) ['id' => 7, 'bracket_type' => 'main'],
+            (object) ['id' => 8, 'bracket_type' => 'sub'],
+            (object) ['id' => 9, 'bracket_type' => 'sub'],
         ]);
 
         $maxPairsSemi = $sortedMatchesSemi
-            ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-            ->map(fn($branchMatches) => $branchMatches->chunk(1)->count())
+            ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+            ->map(fn ($branchMatches) => $branchMatches->chunk(1)->count())
             ->max();
 
         $this->assertEquals(2, $maxPairsSemi);
@@ -67,19 +67,19 @@ class ResurrectionBracketRoundNameTest extends TestCase
         // Simulate Round 2 (Quarterfinals of Main and Sub brackets)
         // 4 matches in main, 4 matches in sub -> total 8 matches, max per branch is 4.
         $sortedMatchesQuarter = collect([
-            (object)['id' => 1, 'bracket_type' => 'main'],
-            (object)['id' => 2, 'bracket_type' => 'main'],
-            (object)['id' => 3, 'bracket_type' => 'main'],
-            (object)['id' => 4, 'bracket_type' => 'main'],
-            (object)['id' => 5, 'bracket_type' => 'sub'],
-            (object)['id' => 6, 'bracket_type' => 'sub'],
-            (object)['id' => 7, 'bracket_type' => 'sub'],
-            (object)['id' => 8, 'bracket_type' => 'sub'],
+            (object) ['id' => 1, 'bracket_type' => 'main'],
+            (object) ['id' => 2, 'bracket_type' => 'main'],
+            (object) ['id' => 3, 'bracket_type' => 'main'],
+            (object) ['id' => 4, 'bracket_type' => 'main'],
+            (object) ['id' => 5, 'bracket_type' => 'sub'],
+            (object) ['id' => 6, 'bracket_type' => 'sub'],
+            (object) ['id' => 7, 'bracket_type' => 'sub'],
+            (object) ['id' => 8, 'bracket_type' => 'sub'],
         ]);
 
         $maxPairsQuarter = $sortedMatchesQuarter
-            ->groupBy(fn($m) => $m->bracket_type ?? 'main')
-            ->map(fn($branchMatches) => $branchMatches->chunk(1)->count())
+            ->groupBy(fn ($m) => $m->bracket_type ?? 'main')
+            ->map(fn ($branchMatches) => $branchMatches->chunk(1)->count())
             ->max();
 
         $this->assertEquals(4, $maxPairsQuarter);

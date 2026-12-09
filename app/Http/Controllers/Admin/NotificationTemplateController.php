@@ -2,14 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\AdminPushNotification\ActionType;
-use App\Enums\AdminPushNotification\RecipientType;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NotificationTemplate\CreateTemplateRequest;
 use App\Http\Requests\Admin\NotificationTemplate\UpdateTemplateRequest;
 use App\Http\Resources\Admin\NotificationTemplate\NotificationTemplateResource;
-use App\Models\NotificationTemplate;
 use App\Services\Admin\NotificationTemplateService;
 use Illuminate\Http\JsonResponse;
 

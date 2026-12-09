@@ -47,7 +47,7 @@ return new class extends Migration
                 'acquired_at' => DB::raw('created_at'),
             ]);
         }
-        
+
         // Clean up remaining records that might have invalid badge_type
         DB::table('user_badges')->whereNull('badge_id')->delete();
 
@@ -72,7 +72,7 @@ return new class extends Migration
         Schema::table('user_badges', function (Blueprint $table) {
             $table->dropForeign(['badge_id']);
             $table->dropUnique(['user_id', 'badge_id']);
-            
+
             $table->string('badge_type', 50)->nullable()->after('user_id');
         });
 
@@ -92,7 +92,7 @@ return new class extends Migration
         Schema::table('badges', function (Blueprint $table) {
             $table->dropColumn(['code', 'type', 'priority', 'is_active']);
         });
-        
+
         DB::table('badges')->truncate();
     }
 };

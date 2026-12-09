@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 class AutoCompleteActivitiesCommand extends Command
 {
     protected $signature = 'activities:auto-complete';
+
     protected $description = 'Tự động cập nhật status: scheduled->ongoing (đang diễn ra), scheduled/ongoing->completed (đã qua end_time). Với recurring: tạo occurrence tiếp theo.';
 
     public function __construct(
@@ -62,6 +63,7 @@ class AutoCompleteActivitiesCommand extends Command
         }
 
         $this->info("Đã cập nhật: {$ongoing} ongoing, {$completed} completed.");
+
         return 0;
     }
 }

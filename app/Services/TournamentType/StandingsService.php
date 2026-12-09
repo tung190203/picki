@@ -3,9 +3,9 @@
 namespace App\Services\TournamentType;
 
 use App\Models\Matches;
+use App\Models\MatchStage;
 use App\Services\TournamentService;
 use Illuminate\Support\Collection;
-use App\Models\MatchStage;
 
 /**
  * Service chuyên xử lý logic tính standings/rankings
@@ -80,7 +80,7 @@ class StandingsService
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -114,6 +114,7 @@ class StandingsService
                         $totalPoints += 1;
                     }
                 }
+
                 continue;
             }
 
@@ -125,8 +126,8 @@ class StandingsService
                 $home = $setGroup->firstWhere('team_id', $leg->home_team_id);
                 $away = $setGroup->firstWhere('team_id', $leg->away_team_id);
 
-                $homeScore = (int)($home->score ?? 0);
-                $awayScore = (int)($away->score ?? 0);
+                $homeScore = (int) ($home->score ?? 0);
+                $awayScore = (int) ($away->score ?? 0);
 
                 if ($homeScore > $awayScore) {
                     $homeSetWins++;

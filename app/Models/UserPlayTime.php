@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class UserPlayTime extends Model
 {
     use HasFactory;
+
     protected $table = 'user_play_times';
 
     protected $fillable = [
@@ -28,11 +29,17 @@ class UserPlayTime extends Model
     ];
 
     const MONDAY = 1;
+
     const TUESDAY = 2;
+
     const WEDNESDAY = 3;
+
     const THURSDAY = 4;
+
     const FRIDAY = 5;
+
     const SATURDAY = 6;
+
     const SUNDAY = 0;
 
     const DAYS_OF_WEEK = [

@@ -16,8 +16,7 @@ class MessagesRead implements ShouldBroadcastNow
         public int $conversationId,
         public int $readerId,
         public int $lastReadMessageId
-    ) {
-    }
+    ) {}
 
     public function broadcastOn(): array
     {

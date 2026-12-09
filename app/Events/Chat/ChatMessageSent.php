@@ -17,8 +17,7 @@ class ChatMessageSent implements ShouldBroadcastNow
     public function __construct(
         public ChatMessage $message,
         public int $conversationId
-    ) {
-    }
+    ) {}
 
     public function broadcastOn(): array
     {

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Chat;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Chat\ChatReport;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -18,10 +17,10 @@ class ChatReportController extends Controller
     {
         $request->validate([
             'reported_user_id' => 'required|integer|exists:users,id',
-            'conversation_id'  => 'nullable|integer|exists:conversations,id',
-            'message_id'       => 'nullable|integer|exists:chat_messages,id',
-            'reason'           => 'required|string|max:255',
-            'details'          => 'nullable|string|max:1000',
+            'conversation_id' => 'nullable|integer|exists:conversations,id',
+            'message_id' => 'nullable|integer|exists:chat_messages,id',
+            'reason' => 'required|string|max:255',
+            'details' => 'nullable|string|max:1000',
         ]);
 
         $currentUserId = Auth::id();
@@ -32,13 +31,13 @@ class ChatReportController extends Controller
         }
 
         $report = ChatReport::create([
-            'reporter_id'      => $currentUserId,
+            'reporter_id' => $currentUserId,
             'reported_user_id' => $reportedUserId,
-            'conversation_id'  => $request->conversation_id,
-            'message_id'       => $request->message_id,
-            'reason'           => $request->reason,
-            'details'          => $request->details,
-            'status'           => ChatReport::STATUS_PENDING,
+            'conversation_id' => $request->conversation_id,
+            'message_id' => $request->message_id,
+            'reason' => $request->reason,
+            'details' => $request->details,
+            'status' => ChatReport::STATUS_PENDING,
         ]);
 
         return ResponseHelper::success(

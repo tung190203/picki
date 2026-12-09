@@ -23,8 +23,8 @@ class InitializeUserSports extends Command
         $dryRun = $this->option('dry-run');
 
         $this->info("Initializing users with sport_id={$sportId} and vndupr_score >= {$minScore}...");
-        $this->info("Searching for users who:");
-        $this->info("  1. Do NOT have this sport in user_sport table, OR");
+        $this->info('Searching for users who:');
+        $this->info('  1. Do NOT have this sport in user_sport table, OR');
         $this->info("  2. Have this sport but WITHOUT vndupr_score or score < {$minScore}");
 
         if ($dryRun) {
@@ -47,7 +47,7 @@ class InitializeUserSports extends Command
         // Query 2: Users who have sport but no vndupr_score or score < minScore
         $usersWithSportNoScore = DB::table('user_sport as us')
             ->join('users', 'users.id', '=', 'us.user_id')
-            ->leftJoin('user_sport_scores as uss', function ($join) use ($sportId) {
+            ->leftJoin('user_sport_scores as uss', function ($join) {
                 $join->on('uss.user_sport_id', '=', 'us.id')
                     ->where('uss.score_type', 'vndupr_score');
             })
@@ -65,44 +65,45 @@ class InitializeUserSports extends Command
         $countWithSportNoScore = $usersWithSportNoScore->count();
         $totalCount = $countWithoutSport + $countWithSportNoScore;
 
-        $this->info("");
-        $this->info("Found:");
+        $this->info('');
+        $this->info('Found:');
         $this->info("  - {$countWithoutSport} users WITHOUT sport_id={$sportId}");
         $this->info("  - {$countWithSportNoScore} users WITH sport but MISSING or LOW vndupr_score");
 
         if ($totalCount === 0) {
             $this->info('All users already have valid sport and vndupr_score.');
+
             return Command::SUCCESS;
         }
 
         if ($dryRun) {
             $this->newLine();
-            $this->info("=== Users WITHOUT sport (will create sport + score) ===");
+            $this->info('=== Users WITHOUT sport (will create sport + score) ===');
             if ($countWithoutSport > 0) {
-                $this->table(['ID', 'Name', 'Email'], $usersWithoutSport->take(10)->map(fn($u) => [$u->id, $u->full_name, $u->email]));
+                $this->table(['ID', 'Name', 'Email'], $usersWithoutSport->take(10)->map(fn ($u) => [$u->id, $u->full_name, $u->email]));
                 if ($countWithoutSport > 10) {
-                    $this->info("... and " . ($countWithoutSport - 10) . " more.");
+                    $this->info('... and ' . ($countWithoutSport - 10) . ' more.');
                 }
             } else {
-                $this->info("None.");
+                $this->info('None.');
             }
 
             $this->newLine();
-            $this->info("=== Users WITH sport but MISSING or LOW vndupr_score (will add/update score) ===");
+            $this->info('=== Users WITH sport but MISSING or LOW vndupr_score (will add/update score) ===');
             if ($countWithSportNoScore > 0) {
-                $this->table(['UserSport ID', 'User ID', 'Name', 'Email', 'Current Score'], 
-                    $usersWithSportNoScore->take(10)->map(fn($u) => [
-                        $u->user_sport_id, 
-                        $u->user_id, 
-                        $u->full_name, 
-                        $u->email, 
-                        $u->score_value ?? 'NULL'
+                $this->table(['UserSport ID', 'User ID', 'Name', 'Email', 'Current Score'],
+                    $usersWithSportNoScore->take(10)->map(fn ($u) => [
+                        $u->user_sport_id,
+                        $u->user_id,
+                        $u->full_name,
+                        $u->email,
+                        $u->score_value ?? 'NULL',
                     ]));
                 if ($countWithSportNoScore > 10) {
-                    $this->info("... and " . ($countWithSportNoScore - 10) . " more.");
+                    $this->info('... and ' . ($countWithSportNoScore - 10) . ' more.');
                 }
             } else {
-                $this->info("None.");
+                $this->info('None.');
             }
 
             return Command::SUCCESS;
@@ -125,6 +126,7 @@ class InitializeUserSports extends Command
                 if ($exists) {
                     $skipped++;
                     $bar->advance();
+
                     continue;
                 }
 
@@ -173,7 +175,7 @@ class InitializeUserSports extends Command
 
         $bar->finish();
         $this->newLine();
-        $this->info("Completed:");
+        $this->info('Completed:');
         $this->info("  - {$created} records created");
         $this->info("  - {$updated} scores updated");
         $this->info("  - {$skipped} users skipped");

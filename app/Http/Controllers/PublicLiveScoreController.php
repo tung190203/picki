@@ -91,20 +91,26 @@ class PublicLiveScoreController extends Controller
             }
 
             $formatMiniTeamMembers = function ($team) {
-                if (!$team) return [];
+                if (!$team) {
+                    return [];
+                }
+
                 return $team->members->map(function ($member) {
                     $user = $member->user;
-                    if (!$user) return null;
+                    if (!$user) {
+                        return null;
+                    }
                     $vnduprScore = $user->sports
                         ? $user->sports->flatMap(fn ($s) => $s->scores ?? [])
-                              ->first(fn ($score) => $score->score_type === 'vndupr_score')
-                              ?->score_value
+                            ->first(fn ($score) => $score->score_type === 'vndupr_score')
+                            ?->score_value
                         : null;
                     $avatar = $user->avatar_url
                         ? (str_starts_with($user->avatar_url, 'http')
                             ? $user->avatar_url
                             : config('app.frontend_url') . '/storage/' . $user->avatar_url)
                         : null;
+
                     return [
                         'id' => $user->id,
                         'name' => $user->full_name,

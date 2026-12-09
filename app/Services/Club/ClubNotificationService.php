@@ -2,7 +2,6 @@
 
 namespace App\Services\Club;
 
-use App\Enums\ClubMemberRole;
 use App\Enums\ClubNotificationPriority;
 use App\Enums\ClubNotificationStatus;
 use App\Exceptions\BusinessException;
@@ -11,12 +10,12 @@ use App\Models\Club\Club;
 use App\Models\Club\ClubNotification;
 use App\Models\Club\ClubNotificationRecipient;
 use App\Models\User;
-use Illuminate\Notifications\DatabaseNotification;
 use App\Notifications\ClubNotificationSentNotification;
+use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use DateTimeInterface;
 
 class ClubNotificationService
 {
@@ -56,13 +55,13 @@ class ClubNotificationService
                 $q->whereHas('recipients', function ($rq) use ($userId) {
                     $rq->where('user_id', $userId)->where('is_read', false);
                 })
-                ->orWhere(function ($broadcast) use ($userId, $joinedAt) {
-                    $broadcast->whereDoesntHave('recipients')
-                        ->where('status', ClubNotificationStatus::Sent);
-                    if ($joinedAt) {
-                        $broadcast->where('sent_at', '>=', $joinedAt);
-                    }
-                });
+                    ->orWhere(function ($broadcast) use ($joinedAt) {
+                        $broadcast->whereDoesntHave('recipients')
+                            ->where('status', ClubNotificationStatus::Sent);
+                        if ($joinedAt) {
+                            $broadcast->where('sent_at', '>=', $joinedAt);
+                        }
+                    });
             })
             ->count();
     }
@@ -101,13 +100,13 @@ class ClubNotificationService
                     })
                     // Hoặc notification gửi đến tất cả (không có recipients rõ ràng)
                     // và được gửi SAU khi user gia nhập CLB
-                    ->orWhere(function ($broadcast) use ($userId, $joinedAt) {
-                        $broadcast->whereDoesntHave('recipients')
-                            ->where('status', ClubNotificationStatus::Sent);
-                        if ($joinedAt) {
-                            $broadcast->where('sent_at', '>=', $joinedAt);
-                        }
-                    });
+                        ->orWhere(function ($broadcast) use ($joinedAt) {
+                            $broadcast->whereDoesntHave('recipients')
+                                ->where('status', ClubNotificationStatus::Sent);
+                            if ($joinedAt) {
+                                $broadcast->where('sent_at', '>=', $joinedAt);
+                            }
+                        });
                 });
         }
 
@@ -124,6 +123,7 @@ class ClubNotificationService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('is_pinned', 'desc')->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -206,6 +206,7 @@ class ClubNotificationService
         }
 
         $notification->update($data);
+
         return $notification;
     }
 

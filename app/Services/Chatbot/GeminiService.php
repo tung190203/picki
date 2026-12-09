@@ -11,7 +11,9 @@ use Throwable;
 class GeminiService
 {
     protected ?string $apiKey;
+
     protected string $model;
+
     protected string $apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     public function __construct()
@@ -22,44 +24,39 @@ class GeminiService
 
     /**
      * Send a message to the Gemini chatbot with intelligent RAG and database context.
-     *
-     * @param string $message
-     * @param array $history
-     * @param array|null $currentUser
-     * @return array
      */
     public function chat(string $message, array $history = [], ?array $currentUser = null): array
     {
         $lower = mb_strtolower(trim($message), 'UTF-8');
 
         // 1. Intent classification
-        $isRule = str_contains($lower, 'luật') || 
-                  str_contains($lower, 'quy tắc') || 
-                  str_contains($lower, 'điều lệ') || 
-                  str_contains($lower, 'kitchen') || 
-                  str_contains($lower, 'vùng bếp') || 
-                  str_contains($lower, 'tính điểm') || 
-                  str_contains($lower, 'fault') || 
-                  str_contains($lower, 'lỗi') || 
-                  str_contains($lower, 'giao bóng') || 
-                  str_contains($lower, 'phát bóng') || 
+        $isRule = str_contains($lower, 'luật') ||
+                  str_contains($lower, 'quy tắc') ||
+                  str_contains($lower, 'điều lệ') ||
+                  str_contains($lower, 'kitchen') ||
+                  str_contains($lower, 'vùng bếp') ||
+                  str_contains($lower, 'tính điểm') ||
+                  str_contains($lower, 'fault') ||
+                  str_contains($lower, 'lỗi') ||
+                  str_contains($lower, 'giao bóng') ||
+                  str_contains($lower, 'phát bóng') ||
                   str_contains($lower, 'nảy');
 
         $isTournament = !$isRule && (
-            str_contains($lower, 'giải đấu') || 
-            str_contains($lower, 'tournament') || 
-            str_contains($lower, 'tham gia giải') || 
-            str_contains($lower, 'đăng ký giải') || 
-            str_contains($lower, 'tìm giải') || 
+            str_contains($lower, 'giải đấu') ||
+            str_contains($lower, 'tournament') ||
+            str_contains($lower, 'tham gia giải') ||
+            str_contains($lower, 'đăng ký giải') ||
+            str_contains($lower, 'tìm giải') ||
             (str_contains($lower, 'giải') && !str_contains($lower, 'giải thích') && !str_contains($lower, 'giải đáp')) ||
             (str_contains($lower, 'đấu') && !str_contains($lower, 'thi đấu'))
         );
 
         $isCourt = !$isRule && (
-            str_contains($lower, 'sân') || 
-            str_contains($lower, 'địa điểm') || 
-            str_contains($lower, 'court') || 
-            str_contains($lower, 'bãi') || 
+            str_contains($lower, 'sân') ||
+            str_contains($lower, 'địa điểm') ||
+            str_contains($lower, 'court') ||
+            str_contains($lower, 'bãi') ||
             str_contains($lower, 'chỗ chơi')
         );
 
@@ -105,7 +102,7 @@ class GeminiService
             'gemini-2.5-flash-lite',
             'gemini-3.1-flash-lite',
             'gemini-3.6-flash',
-            'gemini-flash-latest'
+            'gemini-flash-latest',
         ]));
 
         foreach ($modelsToTry as $model) {
@@ -138,14 +135,14 @@ class GeminiService
             if (!empty($txt)) {
                 $contents[] = [
                     'role' => $role,
-                    'parts' => [['text' => (string) $txt]]
+                    'parts' => [['text' => (string) $txt]],
                 ];
             }
         }
 
         $contents[] = [
             'role' => 'user',
-            'parts' => [['text' => $message]]
+            'parts' => [['text' => $message]],
         ];
 
         $payload = [
@@ -170,17 +167,18 @@ class GeminiService
 
         if (!$res->successful()) {
             Log::warning("Gemini error status [{$res->status()}]: " . $res->body());
+
             return null;
         }
 
         $data = $res->json();
         $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
 
-        if (empty(trim((string)$text))) {
+        if (empty(trim((string) $text))) {
             return null;
         }
 
-        return $this->sanitizeResponseText((string)$text);
+        return $this->sanitizeResponseText((string) $text);
     }
 
     /**
@@ -222,7 +220,7 @@ class GeminiService
             $stopWords = [
                 'có', 'giải đấu', 'giải', 'nào', 'sắp', 'diễn ra', 'diễn', 'ra', 'không', 'ko', 'k',
                 'tìm', 'ở', 'tại', 'gần đây', 'gần', 'đây', 'xem', 'danh sách', 'cho', 'tôi', 'mình',
-                'với', 'những', 'các', 'thế', 'thế nào', 'hỏi', 'về', 'ạ', 'nhé', 'nha', 'đang', 'mở', 'đăng ký'
+                'với', 'những', 'các', 'thế', 'thế nào', 'hỏi', 'về', 'ạ', 'nhé', 'nha', 'đang', 'mở', 'đăng ký',
             ];
             $cleanQuery = mb_strtolower($query, 'UTF-8');
             foreach ($stopWords as $w) {
@@ -268,6 +266,7 @@ class GeminiService
             return ['context' => $context, 'cards' => $cards];
         } catch (Throwable $e) {
             Log::error('Query tournaments error: ' . $e->getMessage());
+
             return ['context' => '', 'cards' => []];
         }
     }
@@ -283,7 +282,7 @@ class GeminiService
             $stopWords = [
                 'tìm', 'sân bóng', 'cụm sân', 'sân', 'ở', 'tại', 'gần đây', 'gần', 'đây',
                 'có', 'nào', 'không', 'ko', 'k', 'cho', 'tôi', 'mình', 'xem', 'danh sách',
-                'nhé', 'nha', 'ạ'
+                'nhé', 'nha', 'ạ',
             ];
             $cleanQuery = mb_strtolower($query, 'UTF-8');
             foreach ($stopWords as $w) {
@@ -330,6 +329,7 @@ class GeminiService
             return ['context' => $context, 'cards' => $cards];
         } catch (Throwable $e) {
             Log::error('Query courts error: ' . $e->getMessage());
+
             return ['context' => '', 'cards' => []];
         }
     }
@@ -381,12 +381,12 @@ class GeminiService
                      "1. **Vùng bếp (Kitchen / Non-Volley Zone)**: Khu vực 2.13m tính từ lưới. Người chơi không được vô-lê khi chân hoặc trang bị chạm vào vùng này (chỉ được vào đánh sau khi bóng đã nảy).\n\n" .
                      "2. **Quy tắc 2 lần nảy (Two-Bounce Rule)**: Sau khi giao bóng, bên đỡ phải chờ bóng nảy 1 lần mới đánh trả, và bên giao cũng phải chờ bóng nảy 1 lần trước khi đánh tiếp. Sau đó hai bên mới được tự do vô-lê.\n\n" .
                      "3. **Luật giao bóng**: Điểm chạm bóng phải dưới thắt lưng, đầu vợt thấp hơn cổ tay và bóng phải bay chéo sân qua vạch bếp.\n\n" .
-                     "4. **Cách tính điểm đánh đôi**: Trận đấu chơi đến 11 điểm (thắng cách biệt 2 điểm). Chỉ bên giao bóng mới có thể ghi điểm. Điểm số gọi theo 3 số: Điểm giao - Điểm nhận - Thứ tự người giao (1 hoặc 2).";
+                     '4. **Cách tính điểm đánh đôi**: Trận đấu chơi đến 11 điểm (thắng cách biệt 2 điểm). Chỉ bên giao bóng mới có thể ghi điểm. Điểm số gọi theo 3 số: Điểm giao - Điểm nhận - Thứ tự người giao (1 hoặc 2).';
 
             return [
                 'reply' => $reply,
                 'cards' => [],
-                'suggestions' => ['Cách tính điểm đánh đôi', 'Lỗi chân vùng bếp', 'Tìm giải đấu sắp diễn ra']
+                'suggestions' => ['Cách tính điểm đánh đôi', 'Lỗi chân vùng bếp', 'Tìm giải đấu sắp diễn ra'],
             ];
         }
 
@@ -399,16 +399,17 @@ class GeminiService
 
             if (!empty($cards)) {
                 $reply = "Dưới đây là các giải đấu Pickleball đang có trên hệ thống Picki. Bạn có thể nhấn 'Chi tiết' để xem thể lệ và đăng ký tham gia:";
+
                 return [
                     'reply' => $reply,
                     'cards' => $cards,
-                    'suggestions' => ['Tìm sân bóng pickleball', 'Xem luật thi đấu pickleball']
+                    'suggestions' => ['Tìm sân bóng pickleball', 'Xem luật thi đấu pickleball'],
                 ];
             } else {
                 return [
-                    'reply' => "Hiện tại chưa có giải đấu mới phù hợp với từ khóa này. Bạn có thể xem danh sách giải đấu trên thanh menu chính của Picki nhé.",
+                    'reply' => 'Hiện tại chưa có giải đấu mới phù hợp với từ khóa này. Bạn có thể xem danh sách giải đấu trên thanh menu chính của Picki nhé.',
                     'cards' => [],
-                    'suggestions' => ['Tìm sân bóng pickleball', 'Luật thi đấu pickleball']
+                    'suggestions' => ['Tìm sân bóng pickleball', 'Luật thi đấu pickleball'],
                 ];
             }
         }
@@ -421,9 +422,9 @@ class GeminiService
             }
 
             return [
-                'reply' => "Dưới đây là danh sách một số cụm sân Pickleball trên hệ thống Picki. Bạn có thể xem địa chỉ và liên hệ đặt sân:",
+                'reply' => 'Dưới đây là danh sách một số cụm sân Pickleball trên hệ thống Picki. Bạn có thể xem địa chỉ và liên hệ đặt sân:',
                 'cards' => $cards,
-                'suggestions' => ['Có giải đấu nào sắp diễn ra không?', 'Luật vùng bếp pickleball']
+                'suggestions' => ['Có giải đấu nào sắp diễn ra không?', 'Luật vùng bếp pickleball'],
             ];
         }
 
@@ -435,7 +436,7 @@ class GeminiService
                  "Bạn có thể hỏi mình về:\n" .
                  "- Lịch thi đấu và đăng ký các giải Pickleball\n" .
                  "- Địa chỉ cụm sân và liên hệ đặt sân\n" .
-                 "- Quy định, cách tính điểm và luật thi đấu";
+                 '- Quy định, cách tính điểm và luật thi đấu';
 
         return [
             'reply' => $reply,
@@ -444,8 +445,8 @@ class GeminiService
                 'Giải đấu sắp diễn ra',
                 'Tìm sân Pickleball',
                 'Luật vùng bếp (Kitchen)',
-                'Cách tính điểm'
-            ]
+                'Cách tính điểm',
+            ],
         ];
     }
 
@@ -455,7 +456,7 @@ class GeminiService
     protected function buildSystemPrompt(?array $currentUser, string $contextData): string
     {
         $hasName = !empty($currentUser['name']) && $currentUser['name'] !== 'Khách' && !preg_match('/^picki([\s_-]*u?s*e*r*|\d+|$)/i', trim($currentUser['name']));
-        $userGreetingInfo = $hasName 
+        $userGreetingInfo = $hasName
             ? "Tên người dùng: {$currentUser['name']}. Xưng hô: gọi người dùng là 'bạn {$currentUser['name']}' hoặc 'bạn'."
             : "Xưng hô: Gọi người dùng là 'bạn'.";
 

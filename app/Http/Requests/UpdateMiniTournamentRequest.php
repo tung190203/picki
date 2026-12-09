@@ -34,24 +34,29 @@ class UpdateMiniTournamentRequest extends FormRequest
                     if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Trường poster phải là một hình ảnh hợp lệ.');
+
                             return;
                         }
                         $allowedMimes = ['jpeg', 'png', 'jpg', 'gif', 'svg'];
                         if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedMimes, true)) {
                             $fail('Poster phải là định dạng jpeg, png, jpg, gif hoặc svg.');
+
                             return;
                         }
                         if ($file->getSize() > 5 * 1024 * 1024) {
                             $fail('Poster không được vượt quá 5MB.');
                         }
+
                         return;
                     }
                     if (!is_string($value)) {
                         $fail('Trường poster phải là một hình ảnh hoặc URL hợp lệ.');
+
                         return;
                     }
                     if (strlen($value) > 2048) {
                         $fail('URL poster không được vượt quá 2048 ký tự.');
+
                         return;
                     }
                     if (filter_var($value, FILTER_VALIDATE_URL) === false) {
@@ -79,7 +84,7 @@ class UpdateMiniTournamentRequest extends FormRequest
             'duration' => 'nullable|integer|min:1',
             'competition_location_id' => [
                 'nullable',
-                Rule::exists('competition_locations', 'id')->where(fn($q) => $q->where('is_banned', false)),
+                Rule::exists('competition_locations', 'id')->where(fn ($q) => $q->where('is_banned', false)),
             ],
 
             'is_private' => 'boolean',
@@ -100,16 +105,19 @@ class UpdateMiniTournamentRequest extends FormRequest
                     if ($file instanceof UploadedFile) {
                         if (!$file->isValid()) {
                             $fail('Mã QR phải là một file ảnh hợp lệ.');
+
                             return;
                         }
                         $allowedMimes = ['png', 'jpg', 'jpeg', 'gif'];
                         if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedMimes, true)) {
                             $fail('Mã QR phải là định dạng png, jpg, jpeg hoặc gif.');
+
                             return;
                         }
                         if ($file->getSize() > 5 * 1024 * 1024) {
                             $fail('Mã QR không được vượt quá 5MB.');
                         }
+
                         return;
                     }
                     // String URL: cho phép (giữ nguyên ảnh cũ khi update)
@@ -151,7 +159,7 @@ class UpdateMiniTournamentRequest extends FormRequest
             'allow_participant_add_friends' => 'boolean',
 
             // Recurring schedule (same format as clubs)
-            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule()],
+            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule],
             'edit_scope' => 'sometimes|string|in:this_occurrence,entire_series',
 
             'status' => 'sometimes|integer|in:' . implode(',', MiniTournament::STATUS),
@@ -225,13 +233,13 @@ class UpdateMiniTournamentRequest extends FormRequest
                 $qrValue = $this->input('qr_code_url');
                 $qrFile = $this->file('qr_code_url');
                 $hasQrInput = $qrFile !== null || ($qrValue !== null && $qrValue !== '');
-                
+
                 if (!$hasQrInput && !$this->filled('payment_account_id')) {
                     // Check all possible route parameter names
                     $miniTournamentId = $this->route('id') ?? $this->route('miniTournamentId') ?? $this->route('mini_tournament');
                     $miniTournament = $miniTournamentId ? MiniTournament::find($miniTournamentId) : null;
                     $existingQr = $miniTournament?->qr_code_url;
-                    
+
                     // Chỉ báo lỗi khi tournament chưa có QR sẵn
                     if (!$existingQr) {
                         // Kiểm tra CLB mới có QR wallet không (chỉ khi chưa có QR riêng)

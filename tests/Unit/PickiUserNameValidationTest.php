@@ -57,4 +57,3 @@ class PickiUserNameValidationTest extends TestCase
         }
     }
 }
-

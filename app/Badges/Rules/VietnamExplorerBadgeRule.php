@@ -45,7 +45,7 @@ class VietnamExplorerBadgeRule implements BadgeRuleInterface
             $userIds = DB::table('mini_team_members')
                 ->whereIn('mini_team_id', [$match->team1_id, $match->team2_id])
                 ->pluck('user_id')->toArray();
-            
+
             if (empty($userIds) && $match->participant1_id && $match->participant2_id) {
                 $userIds = DB::table('mini_participants')
                     ->whereIn('id', [$match->participant1_id, $match->participant2_id])
@@ -129,6 +129,7 @@ class VietnamExplorerBadgeRule implements BadgeRuleInterface
         ";
 
         $result = DB::selectOne($query, [$userId, $userId, $userId, $userId]);
+
         return $result ? (int) $result->total_provinces : 0;
     }
 }

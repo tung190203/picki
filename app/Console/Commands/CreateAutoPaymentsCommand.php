@@ -4,12 +4,13 @@ namespace App\Console\Commands;
 
 use App\Models\MiniTournament;
 use App\Services\MiniTournamentPaymentService;
-use Illuminate\Console\Command;
 use Exception;
+use Illuminate\Console\Command;
 
 class CreateAutoPaymentsCommand extends Command
 {
     protected $signature = 'mini-tournaments:create-auto-payments';
+
     protected $description = 'Tạo khoản thu tự động khi kèo bắt đầu (auto_split_fee = true)';
 
     public function handle(MiniTournamentPaymentService $paymentService): int
@@ -37,9 +38,11 @@ class CreateAutoPaymentsCommand extends Command
             }
 
             $this->info("Hoàn thành! Tạo khoản thu cho {$count} kèo");
+
             return 0;
         } catch (Exception $e) {
             $this->error("Lỗi: {$e->getMessage()}");
+
             return 1;
         }
     }

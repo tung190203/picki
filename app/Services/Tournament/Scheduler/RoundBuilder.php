@@ -2,7 +2,6 @@
 
 namespace App\Services\Tournament\Scheduler;
 
-use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
 use InvalidArgumentException;
 
 /**
@@ -192,9 +191,9 @@ class RoundBuilder
     /**
      * Circle method where the first param is the larger group (fixed), second is smaller (rotating).
      *
-     * @param array $larger Fixed group
-     * @param array $smaller Rotating group
-     * @param bool $swapKeys If true, swap male/female key names
+     * @param  array  $larger  Fixed group
+     * @param  array  $smaller  Rotating group
+     * @param  bool  $swapKeys  If true, swap male/female key names
      */
     private static function circleBipartiteRoundsFixedLarger(array $larger, array $smaller, bool $swapKeys = false): array
     {
@@ -238,9 +237,9 @@ class RoundBuilder
     /**
      * Circle method where the first param is the smaller group (fixed), second is larger (rotating).
      *
-     * @param array $fixed Fixed (smaller) group
-     * @param array $rotating Rotating (larger) group
-     * @param bool $swapKeys If true, swap male/female key names
+     * @param  array  $fixed  Fixed (smaller) group
+     * @param  array  $rotating  Rotating (larger) group
+     * @param  bool  $swapKeys  If true, swap male/female key names
      */
     private static function circleBipartiteRoundsFixedSmaller(array $fixed, array $rotating, bool $swapKeys = false): array
     {
@@ -572,6 +571,7 @@ class RoundBuilder
         if (isset($p['a_id'], $p['b_id'])) {
             return [(int) $p['a_id'], (int) $p['b_id']];
         }
+
         return [];
     }
 
@@ -584,6 +584,7 @@ class RoundBuilder
     {
         $players = self::getPartnershipPlayers($p);
         sort($players);
+
         return implode('-', $players);
     }
 }

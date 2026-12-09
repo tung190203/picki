@@ -4,11 +4,11 @@ namespace App\Services;
 
 use App\Events\MatchScorePublicUpdated;
 use App\Events\TournamentScoreUpdated;
-use App\Models\MatchResult;
 use App\Models\Matches;
-use Illuminate\Support\Facades\DB;
+use App\Models\MatchResult;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 
 class MatchScoreService
 {
@@ -24,12 +24,13 @@ class MatchScoreService
         }
         event(new TournamentScoreUpdated($tournamentId, $match));
     }
+
     public function startMatch(int $matchId, int $servingTeamId, int $userId, ?string $startedAt = null): array
     {
         $response = DB::transaction(function () use ($matchId, $servingTeamId, $userId, $startedAt) {
             $match = Matches::lockForUpdate()->find($matchId);
             if (!$match) {
-                throw new ModelNotFoundException();
+                throw new ModelNotFoundException;
             }
 
             $resolvedStartedAt = $startedAt
@@ -79,7 +80,7 @@ class MatchScoreService
         $response = DB::transaction(function () use ($matchId, $data, $userId) {
             $match = Matches::lockForUpdate()->find($matchId);
             if (!$match) {
-                throw new ModelNotFoundException();
+                throw new ModelNotFoundException;
             }
 
             $setNumber = $data['set_number'];
@@ -185,13 +186,16 @@ class MatchScoreService
         }
 
         $formatTeam = function ($team) {
-            if (!$team) return null;
+            if (!$team) {
+                return null;
+            }
             $members = $team->members->map(function ($user) {
                 $vnduprScore = $user->sports
                     ->where('sport_id', 1)
                     ->flatMap(fn ($s) => $s->scores ?? [])
                     ->first(fn ($score) => $score->score_type === 'vndupr_score')
                     ?->score_value;
+
                 return [
                     'id' => $user->id,
                     'name' => $user->full_name,
@@ -203,6 +207,7 @@ class MatchScoreService
                     'vndupr' => $vnduprScore,
                 ];
             })->values()->toArray();
+
             return [
                 'id' => $team->id,
                 'name' => $team->name,

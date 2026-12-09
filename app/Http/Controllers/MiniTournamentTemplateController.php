@@ -37,9 +37,9 @@ class MiniTournamentTemplateController extends Controller
 
         $userId = auth()->id();
 
-        //check limit 10 kèo mẫu
+        // check limit 10 kèo mẫu
         $count = MiniTournamentTemplate::where('user_id', $userId)->count();
-        if ($count >=10) {
+        if ($count >= 10) {
             return ResponseHelper::error('Bạn đã đạt giới hạn 10 kèo mẫu', 400);
         }
 
@@ -107,4 +107,3 @@ class MiniTournamentTemplateController extends Controller
         );
     }
 }
-

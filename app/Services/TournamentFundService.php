@@ -2,26 +2,20 @@
 
 namespace App\Services;
 
+use App\Enums\PaymentStatusEnum;
+use App\Events\SuperAdmin\PaymentConfirmed;
+use App\Models\Club\Club;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
-use App\Models\Club\ClubWalletTransaction;
-use App\Models\Club\ClubWalletTransactionSourceType;
-use App\Models\Club\ClubWalletTransactionDirection;
-use App\Models\Club\ClubWalletTransactionStatus;
-use App\Models\Club\Club;
 use App\Models\Participant;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
 use App\Models\TournamentFundContribution;
 use App\Models\TournamentParticipantPayment;
 use App\Models\User;
-use App\Notifications\TournamentPaymentReminderNotification;
-use App\Notifications\TournamentPaymentRejectedNotification;
 use App\Notifications\TournamentPaymentConfirmedNotification;
-use App\Events\SuperAdmin\PaymentConfirmed;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
-use App\Enums\PaymentStatusEnum;
+use App\Notifications\TournamentPaymentRejectedNotification;
+use App\Notifications\TournamentPaymentReminderNotification;
 
 class TournamentFundService
 {

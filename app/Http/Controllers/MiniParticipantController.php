@@ -29,7 +29,6 @@ use App\Services\Permission\MiniTournamentPermission;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -92,7 +91,7 @@ class MiniParticipantController extends Controller
             return ResponseHelper::error('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.', 401);
         }
 
-        /** @var \App\Models\User $currentUser */
+        /** @var User $currentUser */
         $currentUser = Auth::user();
         if (!$currentUser) {
             return ResponseHelper::error('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.', 401);
@@ -204,8 +203,8 @@ class MiniParticipantController extends Controller
         $isInviteAround = $request->boolean('is_invite_around', false);
 
         $validated = $request->validate([
-            'user_ids'         => 'sometimes|nullable|array',
-            'user_ids.*'       => 'nullable|integer',
+            'user_ids' => 'sometimes|nullable|array',
+            'user_ids.*' => 'nullable|integer',
             'club_guest_profile_ids' => 'sometimes|nullable|array',
             'club_guest_profile_ids.*' => 'nullable|integer|exists:club_guest_profiles,id',
             'club_id' => 'sometimes|nullable|integer|exists:clubs,id',
@@ -213,7 +212,7 @@ class MiniParticipantController extends Controller
         ]);
 
         // Lọc ra các user_id thực (không null, không rỗng) và check exists
-        $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
+        $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn ($id) => $id !== null && $id !== ''));
         if (!empty($rawUserIds)) {
             $existing = User::whereIn('id', $rawUserIds)->pluck('id')->all();
             $invalid = array_diff($rawUserIds, $existing);
@@ -230,7 +229,7 @@ class MiniParticipantController extends Controller
         }
 
         // Lọc club_guest_profile_ids (bỏ null/rỗng)
-        $clubGuestProfileIds = array_values(array_filter($validated['club_guest_profile_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
+        $clubGuestProfileIds = array_values(array_filter($validated['club_guest_profile_ids'] ?? [], fn ($id) => $id !== null && $id !== ''));
 
         if (empty($rawUserIds) && empty($clubGuestProfileIds)) {
             return ResponseHelper::error('Cần chọn ít nhất 1 người chơi hoặc CLB guest để mời.', 422);
@@ -267,6 +266,7 @@ class MiniParticipantController extends Controller
                     ? 'Người chơi đã từ chối lời mời trong kèo đấu này trước đó.'
                     : 'Người chơi đã được mời hoặc đã tham gia.';
                 $failed[] = ['user_id' => $userId, 'reason' => $reason];
+
                 continue;
             }
 
@@ -458,6 +458,7 @@ class MiniParticipantController extends Controller
             foreach ($participants as $participant) {
                 if ($participant->is_confirmed) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
                     continue;
                 }
 
@@ -717,7 +718,7 @@ class MiniParticipantController extends Controller
             $hasScheduledMatch = DB::table('mini_matches')
                 ->where(function ($q) use ($userMiniTeamIds) {
                     $q->whereIn('team1_id', $userMiniTeamIds)
-                      ->orWhereIn('team2_id', $userMiniTeamIds);
+                        ->orWhereIn('team2_id', $userMiniTeamIds);
                 })
                 ->exists();
             if ($hasScheduledMatch) {
@@ -804,7 +805,7 @@ class MiniParticipantController extends Controller
             $hasScheduledMatch = DB::table('mini_matches')
                 ->where(function ($q) use ($userTeamIdsInBatch) {
                     $q->whereIn('team1_id', $userTeamIdsInBatch)
-                      ->orWhereIn('team2_id', $userTeamIdsInBatch);
+                        ->orWhereIn('team2_id', $userTeamIdsInBatch);
                 })
                 ->exists();
             if ($hasScheduledMatch) {
@@ -900,7 +901,7 @@ class MiniParticipantController extends Controller
             // Lấy candidate người bảo lãnh thay thế
             $organizers = collect($tournament->staff)
                 ->where('role', MiniTournamentStaff::ROLE_ORGANIZER)
-                ->map(fn($user) => [
+                ->map(fn ($user) => [
                     'user_id' => $user->id,
                     'full_name' => $user->full_name,
                     'avatar_url' => $user->avatar_url,
@@ -914,7 +915,7 @@ class MiniParticipantController extends Controller
                 ->where('payment_status', PaymentStatusEnum::CONFIRMED)
                 ->where('user_id', '!=', $tournamentStaff->user_id)
                 ->get()
-                ->map(fn($p) => [
+                ->map(fn ($p) => [
                     'user_id' => $p->user_id,
                     'full_name' => $p->user?->full_name,
                     'avatar_url' => $p->user?->avatar_url,
@@ -1041,6 +1042,7 @@ class MiniParticipantController extends Controller
 
                 if ($declined) {
                     $errors[] = "User ID {$userId} đã từ chối lời mời trước đó";
+
                     continue;
                 }
 
@@ -1051,6 +1053,7 @@ class MiniParticipantController extends Controller
 
                 if ($exists) {
                     $errors[] = "User ID {$userId} đã tham gia hoặc được mời";
+
                     continue;
                 }
 
@@ -1238,7 +1241,7 @@ class MiniParticipantController extends Controller
             return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
         }
 
-        $scoreService = new ParticipantScoreService();
+        $scoreService = new ParticipantScoreService;
         $score = isset($request->validated()['score']) ? (float) $request->validated()['score'] : null;
         $participant = $scoreService->modifyScore($participant, $score);
 
@@ -1251,10 +1254,7 @@ class MiniParticipantController extends Controller
     /**
      * Modify gender cho participant (organizer/admin)
      *
-     * @param ModifyParticipantGenderRequest $request
-     * @param int $miniTournamentId
-     * @param int $participantId
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function modifyGender(ModifyParticipantGenderRequest $request, int $miniTournamentId, int $participantId)
     {

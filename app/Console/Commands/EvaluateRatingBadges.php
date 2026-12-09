@@ -2,15 +2,16 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Badge;
 use App\Models\UserBadge;
 use App\Services\BadgeService;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class EvaluateRatingBadges extends Command
 {
     protected $signature = 'badges:evaluate-rating';
+
     protected $description = 'Evaluate rating milestones (3.0, 3.5, 4.0, etc.) for all users';
 
     /**

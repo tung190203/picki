@@ -11,24 +11,24 @@ return new class extends Migration
         DB::table('system_settings')->updateOrInsert(
             ['key' => 'goong.api_key'],
             [
-                'value'       => null,
-                'type'        => 'string',
-                'group'       => 'map_provider',
+                'value' => null,
+                'type' => 'string',
+                'group' => 'map_provider',
                 'description' => 'Goong REST API key (server-side only). Get it from goong.io dashboard.',
-                'created_at'  => now(),
-                'updated_at'  => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]
         );
 
         DB::table('system_settings')->updateOrInsert(
             ['key' => 'goong.map_key'],
             [
-                'value'       => null,
-                'type'        => 'string',
-                'group'       => 'map_provider',
+                'value' => null,
+                'type' => 'string',
+                'group' => 'map_provider',
                 'description' => 'Goong Map tiles key (public, sent to browser). Get it from goong.io dashboard.',
-                'created_at'  => now(),
-                'updated_at'  => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]
         );
     }

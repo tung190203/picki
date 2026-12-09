@@ -11,8 +11,8 @@ use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class CourtBoardService
@@ -59,6 +59,7 @@ class CourtBoardService
                     ->where('status', Matches::STATUS_PENDING)
                     ->where('court_id', $a->court_id)
                     ->count();
+
                 return [
                     'court_id' => $a->court_id,
                     'count' => $cnt,
@@ -76,6 +77,7 @@ class CourtBoardService
                 'matches' => $groupMatches->map(function (Matches $m) {
                     $teamA = $m->homeTeam?->name ?: 'Đội A';
                     $teamB = $m->awayTeam?->name ?: 'Đội B';
+
                     return [
                         'id' => $m->id,
                         'label' => "{$teamA} vs {$teamB}",
@@ -250,7 +252,7 @@ class CourtBoardService
      * Lưu toàn bộ bảng sân (nút "Xác nhận"): tạo/cập nhật/xoá sân, gán trọng tài,
      * gán match_ids và slots cho từng sân trong 1 transaction.
      *
-     * @throws \RuntimeException with code 409 when deleting a court that has live matches
+     * @throws RuntimeException with code 409 when deleting a court that has live matches
      */
     public function saveBoard(Tournament $tournament, array $courtsPayload, int $actorId): array
     {
@@ -643,6 +645,7 @@ class CourtBoardService
                 if ($m->next_match_id && $m->next_position) {
                     return 'next_' . $m->next_match_id . '_' . $m->next_position;
                 }
+
                 return 'final_' . $m->round . '_' . ($m->bracket_type ?? 'main');
             });
 
@@ -741,6 +744,7 @@ class CourtBoardService
         }
 
         $filtered = $names->filter()->values();
+
         return $filtered->isNotEmpty() ? $filtered->implode(' - ') : ($team->name ?: $fallback);
     }
 

@@ -13,8 +13,11 @@ class UserOnlineStatusChanged implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public int $userId;
+
     public string $fullName;
+
     public ?string $avatarUrl;
+
     public bool $isOnline;
 
     public function __construct(int $userId, string $fullName, ?string $avatarUrl, bool $isOnline)

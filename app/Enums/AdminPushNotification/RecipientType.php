@@ -11,7 +11,7 @@ enum RecipientType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ALL => 'Tất cả người dùng',
             self::CLUB => 'Theo câu lạc bộ',
             self::ACTIVITY => 'Theo mức độ hoạt động',

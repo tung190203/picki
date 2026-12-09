@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompetitionLocation;
 use App\Models\Group;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\Tournament;
+use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,7 +39,7 @@ class UpdateTournamentPlayerPerTeamGuardTest extends TestCase
     {
         $user = $user ?? $this->makeUser();
         $sport = Sport::factory()->create();
-        $location = \App\Models\CompetitionLocation::create([
+        $location = CompetitionLocation::create([
             'name' => 'Loc ' . uniqid(),
             'address' => '123 Street',
             'latitude' => 10.0,
@@ -59,10 +61,10 @@ class UpdateTournamentPlayerPerTeamGuardTest extends TestCase
         ]);
 
         // Add the user as organizer so update is allowed.
-        \App\Models\TournamentStaff::create([
+        TournamentStaff::create([
             'tournament_id' => $tournament->id,
             'user_id' => $user->id,
-            'role' => \App\Models\TournamentStaff::ROLE_ORGANIZER,
+            'role' => TournamentStaff::ROLE_ORGANIZER,
         ]);
 
         return $tournament;

@@ -2,20 +2,18 @@
 
 namespace App\Services;
 
-use App\Models\Tournament;
-use App\Models\Team;
-use App\Models\User;
-use App\Models\Participant;
-use App\Services\Club\ClubGuestService;
-use App\Services\TournamentType\StandingsService;
 use App\Events\TournamentCompleted;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use App\Http\Resources\TeamMemberResource;
 use App\Models\MatchStage;
+use App\Models\Participant;
+use App\Models\Team;
+use App\Models\Tournament;
+use App\Services\Club\ClubGuestService;
 use App\Services\TournamentType\TournamentRankService;
 use App\Support\TournamentTeamMemberHydrator;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class TournamentService
 {
@@ -30,9 +28,11 @@ class TournamentService
     public static function calculateGroupStandings($groupMatches): Collection
     {
         $standings = [];
-        
+
         foreach ($groupMatches as $match) {
-            if ($match->status !== 'completed') continue;
+            if ($match->status !== 'completed') {
+                continue;
+            }
 
             $homeId = $match->home_team_id;
             $awayId = $match->away_team_id;
@@ -44,7 +44,7 @@ class TournamentService
                         'id' => $match->homeTeam->id,
                         'name' => $match->homeTeam->name,
                         'team_avatar' => $match->homeTeam->avatar,
-                        'members' => $match->homeTeam->members->map(fn($u) => [
+                        'members' => $match->homeTeam->members->map(fn ($u) => [
                             'id' => $u->id,
                             'full_name' => $u->full_name,
                             'avatar_url' => $u->avatar_url,
@@ -72,7 +72,7 @@ class TournamentService
                         'id' => $match->awayTeam->id,
                         'name' => $match->awayTeam->name,
                         'team_avatar' => $match->awayTeam->avatar,
-                        'members' => $match->awayTeam->members->map(fn($u) => [
+                        'members' => $match->awayTeam->members->map(fn ($u) => [
                             'id' => $u->id,
                             'full_name' => $u->full_name,
                             'avatar_url' => $u->avatar_url,
@@ -101,7 +101,7 @@ class TournamentService
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
                 $homePoints = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -154,6 +154,7 @@ class TournamentService
             $team['sets_diff'] = $team['set_difference'];
             $team['point_diff'] = $team['point_difference'];
             $team['points_against'] = $team['points_against'];
+
             return $team;
         })->sort(function ($a, $b) {
             if ($a['points'] !== $b['points']) {
@@ -167,25 +168,28 @@ class TournamentService
             if ($a['set_difference'] !== $b['set_difference']) {
                 return $b['set_difference'] <=> $a['set_difference'];
             }
+
             return $b['sets_won'] <=> $a['sets_won'];
         })->values();
 
         // Thêm rank
         $rank = 1;
+
         return $standings->map(function ($team) use (&$rank) {
             $team['rank'] = $rank++;
+
             return $team;
         });
     }
-    
+
     /**
      * Format team data
      */
     /**
      * Format team data cho response
-     * @param mixed $team
-     * @param string|null $placeholderText
-     * @param int|null $tournamentId Nếu truyền vào, hydrate tournamentParticipant + trả đầy đủ fields (id, full_name, avatar, sports, tournament_participant)
+     *
+     * @param  mixed  $team
+     * @param  int|null  $tournamentId  Nếu truyền vào, hydrate tournamentParticipant + trả đầy đủ fields (id, full_name, avatar, sports, tournament_participant)
      */
     public static function formatTeam($team, ?string $placeholderText = null, ?int $tournamentId = null): ?array
     {

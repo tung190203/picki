@@ -2,8 +2,8 @@
 
 namespace App\Notifications;
 
-use App\Models\MiniTournament;
 use App\Models\MiniParticipantPayment;
+use App\Models\MiniTournament;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -14,10 +14,15 @@ class MiniTournamentPaymentCreatedNotification extends Notification implements S
     use Queueable;
 
     protected $tournament;
+
     protected $payment;
+
     protected $feePerPerson;
+
     protected bool $isConfirmed;
+
     protected string $title;
+
     protected string $message;
 
     public function __construct(MiniTournament $tournament, MiniParticipantPayment $payment, int $feePerPerson)

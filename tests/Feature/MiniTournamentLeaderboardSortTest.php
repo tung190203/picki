@@ -115,8 +115,8 @@ class MiniTournamentLeaderboardSortTest extends TestCase
         $this->playSingleMatch($mini, $pD, $pC, 11, 9, 10); // -2
         $this->playSingleMatch($mini, $pD, $pC, 11, 9, 11); // -2
 
-        $result = (new RoundRobinSchedulerService())->calculateLeaderboard($mini->id);
-        $rows = collect($result['leaderboard'])->filter(fn($r) => in_array($r['user_id'], [$pA->id, $pB->id, $pC->id], true))->values();
+        $result = (new RoundRobinSchedulerService)->calculateLeaderboard($mini->id);
+        $rows = collect($result['leaderboard'])->filter(fn ($r) => in_array($r['user_id'], [$pA->id, $pB->id, $pC->id], true))->values();
 
         // Cùng 2 trận thắng → pA (66.7%, +0.7) đứng TRÊN pB (50.0%, +1.5) và pC (50.0%, +1.0)
         // Cùng 2 trận thắng và cùng 50.0% → pB (+1.5) đứng TRÊN pC (+1.0)

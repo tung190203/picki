@@ -23,6 +23,7 @@ class PruneOldNotifications extends Command
             ->delete();
 
         $this->info("Successfully pruned {$deleted} old notification(s).");
+
         return Command::SUCCESS;
     }
 }

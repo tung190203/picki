@@ -3,13 +3,13 @@
 namespace App\Console\Commands;
 
 use App\Models\UserSport;
-use App\Models\UserSportScore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class RecalculateTotalMatches extends Command
 {
     protected $signature = 'matches:recalculate-total {--user_id= : Recalculate for specific user only}';
+
     protected $description = 'Recalculate total_matches for all user_sport records from database';
 
     public function handle(): int
@@ -47,6 +47,7 @@ class RecalculateTotalMatches extends Command
 
         if ($userSports->isEmpty()) {
             $this->info("  No user_sport records found for sport_id: {$sportId}");
+
             return;
         }
 

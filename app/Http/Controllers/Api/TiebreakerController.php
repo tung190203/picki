@@ -7,8 +7,8 @@ use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\TournamentTypeController;
 use App\Models\Group;
-use App\Models\Matches;
 use App\Models\ManualTiebreakerRank;
+use App\Models\Matches;
 use App\Models\TournamentType;
 use App\Services\Permission\TournamentPermission;
 use App\Services\TournamentRealtimeService;
@@ -56,7 +56,7 @@ class TiebreakerController extends Controller
                 'group_finished' => false,
                 'num_advancing' => 0,
                 'ranking_rules' => $this->extractRankingRules($tournamentType),
-                'existing_manual' => (object)[],
+                'existing_manual' => (object) [],
                 'clusters' => [],
             ]);
         }
@@ -80,9 +80,9 @@ class TiebreakerController extends Controller
             'group_finished' => $this->manualService->isGroupFinished($group),
             'num_advancing' => $this->extractNumAdvancing($tournamentType),
             'ranking_rules' => $rankingRules,
-            'existing_manual' => $existingManual->isEmpty() 
-                ? (object)[] 
-                : $existingManual->mapWithKeys(fn($r) => [$r->team_id => $r->manual_rank]),
+            'existing_manual' => $existingManual->isEmpty()
+                ? (object) []
+                : $existingManual->mapWithKeys(fn ($r) => [$r->team_id => $r->manual_rank]),
             'clusters' => $clusters->values(),
         ]);
     }
@@ -229,10 +229,10 @@ class TiebreakerController extends Controller
     {
         $userId = (int) $request->user()->id;
         $tournament = $tournamentType->tournament;
-        if (! $tournament) {
+        if (!$tournament) {
             throw new BusinessException('Không tìm thấy giải đấu', 404);
         }
-        if (! TournamentPermission::canOperateBracket($tournament, $userId)) {
+        if (!TournamentPermission::canOperateBracket($tournament, $userId)) {
             throw new BusinessException('Bạn không có quyền chỉnh sửa BXH', 403);
         }
     }
@@ -248,13 +248,13 @@ class TiebreakerController extends Controller
         }
 
         $rules = collect($config['ranking'] ?? [1, 2, 3, 4, 7])
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
 
-        if (! in_array(TournamentType::RANKING_POINTS_WON, $rules, true)) {
+        if (!in_array(TournamentType::RANKING_POINTS_WON, $rules, true)) {
             $rules[] = TournamentType::RANKING_POINTS_WON;
         }
-        if (! in_array(TournamentType::RANKING_HEAD_TO_HEAD, $rules, true)) {
+        if (!in_array(TournamentType::RANKING_HEAD_TO_HEAD, $rules, true)) {
             $rules[] = TournamentType::RANKING_HEAD_TO_HEAD;
         }
 
@@ -270,26 +270,26 @@ class TiebreakerController extends Controller
         if (is_array($config) && isset($config[0])) {
             $config = $config[0];
         }
+
         return (int) ($config['pool_stage']['num_advancing_teams'] ?? 2);
     }
 
     /**
      * Validate: tất cả team trong rankings phải nằm trong CÙNG 1 cụm đồng hạng.
      *
-     * @param  Collection<int, array> $standings
-     * @param  array $rankings
-     * @param  array $rankingRules
+     * @param  Collection<int, array>  $standings
+     *
      * @throws BusinessException
      */
     private function validateClusterForGroup($standings, array $rankings, array $rankingRules): void
     {
         $clusters = $this->manualService->findTiedClusters($standings, $rankingRules);
 
-        $submittedTeamIds = collect($rankings)->pluck('team_id')->map(fn($id) => (int) $id)->toArray();
+        $submittedTeamIds = collect($rankings)->pluck('team_id')->map(fn ($id) => (int) $id)->toArray();
 
         $matchedCluster = null;
         foreach ($clusters as $cluster) {
-            $clusterTeamIds = collect($cluster['team_ids'])->map(fn($id) => (int) $id)->all();
+            $clusterTeamIds = collect($cluster['team_ids'])->map(fn ($id) => (int) $id)->all();
             // Cụm match nếu có chứa tất cả team được submit
             $intersect = array_intersect($submittedTeamIds, $clusterTeamIds);
             if (count($intersect) === count($submittedTeamIds)) {
@@ -298,7 +298,7 @@ class TiebreakerController extends Controller
             }
         }
 
-        if (! $matchedCluster) {
+        if (!$matchedCluster) {
             throw new BusinessException(
                 'Các đội được chọn không nằm trong cùng một cụm đồng hạng hoặc chưa đồng hạng. Vui lòng kiểm tra lại.',
                 422
@@ -308,7 +308,7 @@ class TiebreakerController extends Controller
         // Đảm bảo số team submit == số team trong cụm (hoặc ít hơn — cho phép set từng phần)
         // Không bắt buộc full cluster; cho phép BTC set rank cho subset (vd: bốc 2/3 team thực sự đồng hạng).
         // Tuy nhiên manual_rank phải là duy nhất (1..N không trùng).
-        $manualRanks = collect($rankings)->pluck('manual_rank')->map(fn($r) => (int) $r);
+        $manualRanks = collect($rankings)->pluck('manual_rank')->map(fn ($r) => (int) $r);
         if ($manualRanks->count() !== $manualRanks->unique()->count()) {
             throw new BusinessException('manual_rank phải là duy nhất', 422);
         }
@@ -322,8 +322,6 @@ class TiebreakerController extends Controller
      *     có áp dụng manual ranks.
      *  2. Gọi resolveVirtualPoolAdvancementRules() — fill slot ảo (Nhì tốt nhất)
      *     từ cross-group comparison đã áp dụng manual.
-     *
-     * @param TournamentType $tournamentType
      */
     private function triggerPoolAdvancement(TournamentType $tournamentType): void
     {

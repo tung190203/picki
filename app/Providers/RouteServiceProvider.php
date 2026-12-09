@@ -38,6 +38,7 @@ class RouteServiceProvider extends ServiceProvider
             }
 
             $key = $request->user()?->id ?: $request->user('api')?->id ?: $request->ip();
+
             return Limit::perMinute((int) env('API_RATE_LIMIT_PER_MINUTE', 300))->by($key);
         });
 
@@ -47,6 +48,7 @@ class RouteServiceProvider extends ServiceProvider
             }
 
             $key = $request->user()?->id ?: $request->user('api')?->id ?: $request->ip();
+
             return Limit::perMinute((int) env('CLUBS_RATE_LIMIT_PER_MINUTE', 300))->by($key);
         });
 

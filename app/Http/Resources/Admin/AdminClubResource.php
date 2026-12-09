@@ -3,7 +3,6 @@
 namespace App\Http\Resources\Admin;
 
 use App\Enums\ClubMembershipStatus;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubNotificationStatus;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
@@ -18,15 +17,13 @@ class AdminClubResource extends JsonResource
         $now = Carbon::now();
 
         $activeMiniTournaments = $this->miniTournaments
-            ? $this->miniTournaments->filter(fn($t) =>
-                $t->status === MiniTournament::STATUS_OPEN
+            ? $this->miniTournaments->filter(fn ($t) => $t->status === MiniTournament::STATUS_OPEN
                 && ($t->end_time === null || $t->end_time->gte($now))
             )
             : collect();
 
         $activeTournaments = $this->tournaments
-            ? $this->tournaments->filter(fn($t) =>
-                $t->status === Tournament::OPEN
+            ? $this->tournaments->filter(fn ($t) => $t->status === Tournament::OPEN
                 && ($t->end_date === null || Carbon::parse($t->end_date)->gte($now))
             )
             : collect();
@@ -66,7 +63,7 @@ class AdminClubResource extends JsonResource
 
             'members_count' => $this->when(
                 $this->relationLoaded('activeMembers'),
-                fn() => $this->activeMembers->where('membership_status', ClubMembershipStatus::Joined)->count(),
+                fn () => $this->activeMembers->where('membership_status', ClubMembershipStatus::Joined)->count(),
                 0
             ),
 
@@ -75,7 +72,7 @@ class AdminClubResource extends JsonResource
             'announcements_count' => $announcementsCount,
             'summary' => $summary,
 
-            'created_by' => $this->whenLoaded('creator', fn() => $this->creator ? [
+            'created_by' => $this->whenLoaded('creator', fn () => $this->creator ? [
                 'id' => $this->creator->id,
                 'full_name' => $this->creator->full_name,
                 'avatar_url' => $this->creator->avatar_url,

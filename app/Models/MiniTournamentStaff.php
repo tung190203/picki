@@ -32,7 +32,9 @@ class MiniTournamentStaff extends Model
     ];
 
     const ROLE_ADMIN = 1;
+
     const ROLE_STAFF = 2;
+
     const ROLE_REFEREE = 3;
 
     /**

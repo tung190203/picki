@@ -15,13 +15,13 @@ class SuggestionMatchDTO
         $team1 = new TeamMatchDTO(
             id: $data['team1']['id'] ?? null,
             name: $data['team1']['name'] ?? 'Team 1',
-            members: array_map(fn($m) => $m instanceof TeamMatchMemberDTO ? $m : TeamMatchMemberDTO::fromArray($m), $data['team1']['members'] ?? []),
+            members: array_map(fn ($m) => $m instanceof TeamMatchMemberDTO ? $m : TeamMatchMemberDTO::fromArray($m), $data['team1']['members'] ?? []),
         );
 
         $team2 = new TeamMatchDTO(
             id: $data['team2']['id'] ?? null,
             name: $data['team2']['name'] ?? 'Team 2',
-            members: array_map(fn($m) => $m instanceof TeamMatchMemberDTO ? $m : TeamMatchMemberDTO::fromArray($m), $data['team2']['members'] ?? []),
+            members: array_map(fn ($m) => $m instanceof TeamMatchMemberDTO ? $m : TeamMatchMemberDTO::fromArray($m), $data['team2']['members'] ?? []),
         );
 
         return new self(

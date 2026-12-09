@@ -5,15 +5,14 @@ namespace App\Services\Club;
 use App\Enums\ClubActivityStatus;
 use App\Enums\ClubFundCollectionStatus;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubWalletTransactionStatus;
 use App\Models\Club\Club;
 use Illuminate\Support\Collection;
 
 class ClubDashboardService
 {
-
     public function getDashboardData(Club $club, ?int $userId = null): array
     {
         $club->loadMissing([
@@ -104,7 +103,7 @@ class ClubDashboardService
             $unreadCount = $club->notifications()
                 ->whereHas('recipients', function ($q) use ($userId) {
                     $q->where('user_id', $userId)
-                      ->where('is_read', false);
+                        ->where('is_read', false);
                 })
                 ->count();
         }

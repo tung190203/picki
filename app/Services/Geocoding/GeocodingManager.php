@@ -15,7 +15,7 @@ class GeocodingManager
      */
     protected array $providers = [
         'goong' => GoongProvider::class,
-        'osm'   => OsmProvider::class,
+        'osm' => OsmProvider::class,
     ];
 
     /**
@@ -38,14 +38,14 @@ class GeocodingManager
         $driver = config('geocoder.driver', 'osm');
         $driver = $this->aliases[$driver] ?? $driver;
 
-        if (! isset($this->providers[$driver])) {
+        if (!isset($this->providers[$driver])) {
             throw new InvalidArgumentException(
                 "Geocoding driver [{$driver}] is not supported. Supported: " . implode(', ', array_keys($this->providers))
             );
         }
 
-        if (! isset($this->instances[$driver])) {
-            $this->instances[$driver] = new $this->providers[$driver]();
+        if (!isset($this->instances[$driver])) {
+            $this->instances[$driver] = new $this->providers[$driver];
         }
 
         return $this->instances[$driver];

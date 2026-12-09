@@ -28,6 +28,7 @@ class ReconcileGiantSlayerBadges extends Command
         $badge = Badge::where('code', 'GIANT_SLAYER')->first();
         if (!$badge) {
             $this->error('Không tìm thấy huy hiệu GIANT_SLAYER trong bảng badges.');
+
             return Command::FAILURE;
         }
 
@@ -148,4 +149,3 @@ class ReconcileGiantSlayerBadges extends Command
         return Command::SUCCESS;
     }
 }
-

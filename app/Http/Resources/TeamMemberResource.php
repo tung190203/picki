@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Models\User;
 
 class TeamMemberResource extends JsonResource
 {
@@ -44,31 +44,31 @@ class TeamMemberResource extends JsonResource
         }
 
         return [
-            'id'                          => $userId ?? $participant?->id,
-            'full_name'                   => $fullName,
-            'avatar'                      => $avatarUrl,
-            'sports'                      => $sportsArray,
-            'tournament_participant'      => $participant
+            'id' => $userId ?? $participant?->id,
+            'full_name' => $fullName,
+            'avatar' => $avatarUrl,
+            'sports' => $sportsArray,
+            'tournament_participant' => $participant
                 ? (new ParticipantResource($participant))->withoutNestedUserSports()
                 : null,
-            'name'                        => $fullName,
-            'avatar_url'                  => $avatarUrl,
-            'is_confirmed'                => (bool) ($participant?->is_confirmed ?? false),
-            'is_guest'                    => $isGuest,
-            'guest_name'                  => $isGuest ? $participant?->guest_name : null,
-            'guest_phone'                 => $isGuest ? $participant?->guest_phone : null,
-            'guest_avatar'                => $isGuest ? $participant?->guest_avatar : null,
-            'guarantor'                   => $participant?->relationLoaded('guarantor') && $participant->guarantor
+            'name' => $fullName,
+            'avatar_url' => $avatarUrl,
+            'is_confirmed' => (bool) ($participant?->is_confirmed ?? false),
+            'is_guest' => $isGuest,
+            'guest_name' => $isGuest ? $participant?->guest_name : null,
+            'guest_phone' => $isGuest ? $participant?->guest_phone : null,
+            'guest_avatar' => $isGuest ? $participant?->guest_avatar : null,
+            'guarantor' => $participant?->relationLoaded('guarantor') && $participant->guarantor
                 ? new UserListResource($participant->guarantor)
                 : null,
-            'guarantor_user_id'           => $isGuest ? (int) $participant?->guarantor_user_id : null,
-            'guarantor_name'              => $isGuest ? $participant?->guarantor?->full_name : null,
-            'estimated_level'             => $isGuest ? (float) ($participant?->estimated_level ?? 0) : null,
-            'is_pending_confirmation'     => $isGuest ? (bool) ($participant?->is_pending_confirmation ?? false) : null,
-            'checked_in_at'               => $participant?->checked_in_at,
-            'is_absent'                   => (bool) ($participant?->is_absent ?? false),
-            'gender'                      => $isGuest ? null : ($this->gender ?? null),
-            'gender_text'                 => $isGuest ? null : ($this->gender_text ?? null),
+            'guarantor_user_id' => $isGuest ? (int) $participant?->guarantor_user_id : null,
+            'guarantor_name' => $isGuest ? $participant?->guarantor?->full_name : null,
+            'estimated_level' => $isGuest ? (float) ($participant?->estimated_level ?? 0) : null,
+            'is_pending_confirmation' => $isGuest ? (bool) ($participant?->is_pending_confirmation ?? false) : null,
+            'checked_in_at' => $participant?->checked_in_at,
+            'is_absent' => (bool) ($participant?->is_absent ?? false),
+            'gender' => $isGuest ? null : ($this->gender ?? null),
+            'gender_text' => $isGuest ? null : ($this->gender_text ?? null),
         ];
     }
 
@@ -104,16 +104,16 @@ class TeamMemberResource extends JsonResource
         }
 
         return [
-            'sport_id'                 => $sport->sport_id,
-            'sport_icon'               => $sport->relationLoaded('sport') ? optional($sport->sport)->icon : null,
-            'sport_name'               => $sport->relationLoaded('sport') ? optional($sport->sport)->name : null,
-            'scores'                   => $formattedScores,
-            'total_matches'            => $stats['total_matches'],
-            'total_tournaments'        => $stats['total_tournaments'],
-            'total_mini_tournaments'   => $stats['total_mini_tournaments'],
-            'total_prizes'             => $stats['total_prizes'],
-            'win_rate'                 => $stats['win_rate'],
-            'performance'              => $stats['performance'],
+            'sport_id' => $sport->sport_id,
+            'sport_icon' => $sport->relationLoaded('sport') ? optional($sport->sport)->icon : null,
+            'sport_name' => $sport->relationLoaded('sport') ? optional($sport->sport)->name : null,
+            'scores' => $formattedScores,
+            'total_matches' => $stats['total_matches'],
+            'total_tournaments' => $stats['total_tournaments'],
+            'total_mini_tournaments' => $stats['total_mini_tournaments'],
+            'total_prizes' => $stats['total_prizes'],
+            'win_rate' => $stats['win_rate'],
+            'performance' => $stats['performance'],
         ];
     }
 }

@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
+use App\Models\CompetitionLocation;
 use App\Models\Location;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\CompetitionLocation>
+ * @extends Factory<CompetitionLocation>
  */
 class CompetitionLocationFactory extends Factory
 {

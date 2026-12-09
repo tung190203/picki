@@ -21,6 +21,7 @@ class PruneExpiredVerificationCodes extends Command
             ->delete();
 
         $this->info("Successfully pruned {$deleted} expired verification code(s).");
+
         return Command::SUCCESS;
     }
 }

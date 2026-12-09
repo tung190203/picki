@@ -8,8 +8,7 @@ class AdminPushCampaignNotification extends BaseNotification
 {
     public function __construct(
         public AdminPushNotificationCampaign $campaign
-    ) {
-    }
+    ) {}
 
     public function toDatabase(object $notifiable): array
     {

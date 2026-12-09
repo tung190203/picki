@@ -26,7 +26,7 @@ return new class extends Migration
             $table->unsignedBigInteger('confirmed_by')->nullable()->comment('Người xác nhận');
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamps();
-            
+
             $table->foreign('club_wallet_id')->references('id')->on('club_wallets')->onDelete('cascade');
             $table->foreign('created_by')->references('id')->on('users')->onDelete('set null');
             $table->foreign('confirmed_by')->references('id')->on('users')->onDelete('set null');

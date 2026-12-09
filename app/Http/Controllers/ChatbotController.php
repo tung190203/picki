@@ -76,23 +76,23 @@ class ChatbotController extends Controller
             [
                 'id' => 'upcoming_tournaments',
                 'title' => 'Giải đấu sắp diễn ra',
-                'prompt' => 'Có những giải đấu pickleball nào sắp diễn ra hoặc đang mở đăng ký không?'
+                'prompt' => 'Có những giải đấu pickleball nào sắp diễn ra hoặc đang mở đăng ký không?',
             ],
             [
                 'id' => 'find_courts',
                 'title' => 'Tìm sân Pickleball',
-                'prompt' => 'Tìm cho tôi các cụm sân Pickleball trên hệ thống Picki.'
+                'prompt' => 'Tìm cho tôi các cụm sân Pickleball trên hệ thống Picki.',
             ],
             [
                 'id' => 'rules_kitchen',
                 'title' => 'Luật vùng bếp (Kitchen)',
-                'prompt' => 'Luật vùng bếp Non-Volley Zone (Kitchen) trong Pickleball quy định như thế nào?'
+                'prompt' => 'Luật vùng bếp Non-Volley Zone (Kitchen) trong Pickleball quy định như thế nào?',
             ],
             [
                 'id' => 'scoring_rules',
                 'title' => 'Cách tính điểm',
-                'prompt' => 'Giải thích cho tôi cách tính điểm trong thi đấu Pickleball đánh đôi.'
-            ]
+                'prompt' => 'Giải thích cho tôi cách tính điểm trong thi đấu Pickleball đánh đôi.',
+            ],
         ];
 
         return ResponseHelper::success($prompts);

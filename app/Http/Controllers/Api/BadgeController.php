@@ -29,6 +29,7 @@ class BadgeController extends Controller
             $typeModel = $badgeTypes->has($badge->type) ? $badgeTypes->get($badge->type) : null;
             $typeName = $typeModel ? $typeModel->name : $badge->type;
             $typeDescription = $typeModel ? $typeModel->description : null;
+
             return [
                 'id' => $badge->id,
                 'user_badge_id' => $userBadge ? $userBadge->id : null,
@@ -68,7 +69,7 @@ class BadgeController extends Controller
         $owned = UserBadge::whereIn('id', $request->user_badge_ids)
             ->where('user_id', $userId)
             ->count();
-            
+
         if ($owned !== count($request->user_badge_ids)) {
             return ResponseHelper::error('Invalid badge selection', 403);
         }

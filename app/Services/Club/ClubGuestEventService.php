@@ -126,7 +126,7 @@ class ClubGuestEventService
     /**
      * Đánh dấu đã xử lý.
      */
-    public function markProcessed(MiniTournament|tournament $event): void
+    public function markProcessed(MiniTournament|Tournament $event): void
     {
         if (Schema::hasColumn($event->getTable(), 'club_guests_processed_at')) {
             $event->forceFill(['club_guests_processed_at' => now()])->save();

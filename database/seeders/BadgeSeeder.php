@@ -2,9 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\BadgeType;
-use App\Models\User;
-use App\Models\UserBadge;
 use App\Services\BadgeService;
 use Illuminate\Database\Seeder;
 

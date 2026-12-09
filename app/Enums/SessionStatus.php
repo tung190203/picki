@@ -11,7 +11,7 @@ enum SessionStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PendingGroup => 'Chờ phân nhóm',
             self::Ready => 'Sẵn sàng',
             self::Ongoing => 'Đang đấu',

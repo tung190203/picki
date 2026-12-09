@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 class SyncGuestUsers extends Command
 {
     protected $signature = 'guest:sync-users';
+
     protected $description = 'Sync is_guest=true in users table from participants/mini_participants tables';
 
     public function handle(): int
@@ -29,6 +30,7 @@ class SyncGuestUsers extends Command
 
         if ($total === 0) {
             $this->info('No guests to sync.');
+
             return self::SUCCESS;
         }
 

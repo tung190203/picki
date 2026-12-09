@@ -2,8 +2,8 @@
 
 namespace App\Http\Resources\Search;
 
-use App\Enums\ClubMembershipStatus;
 use App\Enums\ClubMemberRole;
+use App\Enums\ClubMembershipStatus;
 use App\Enums\ClubMemberStatus;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
 use App\Models\User;
@@ -60,28 +60,28 @@ class SearchClubResource extends JsonResource
 
         return [
             // Existing fields
-            'id'               => $this->id,
-            'name'             => $this->name,
-            'address'          => $this->address ?? $this->whenLoaded('profile', fn() => $this->profile?->address),
-            'latitude'         => $this->latitude ?? $this->whenLoaded('profile', fn() => $this->profile?->latitude),
-            'longitude'        => $this->longitude ?? $this->whenLoaded('profile', fn() => $this->profile?->longitude),
-            'logo_url'         => $this->logo_url,
-            'status'           => $this->status->value,
-            'is_verified'      => (bool) $this->is_verified,
-            'is_public'        => (bool) ($this->is_public ?? true),
-            'created_by'       => $this->creator?->id,
+            'id' => $this->id,
+            'name' => $this->name,
+            'address' => $this->address ?? $this->whenLoaded('profile', fn () => $this->profile?->address),
+            'latitude' => $this->latitude ?? $this->whenLoaded('profile', fn () => $this->profile?->latitude),
+            'longitude' => $this->longitude ?? $this->whenLoaded('profile', fn () => $this->profile?->longitude),
+            'logo_url' => $this->logo_url,
+            'status' => $this->status->value,
+            'is_verified' => (bool) $this->is_verified,
+            'is_public' => (bool) ($this->is_public ?? true),
+            'created_by' => $this->creator?->id,
             'quantity_members' => $this->resolveClubQuantityMembers(),
-            'is_admin'         => $isAdmin,
-            'is_member'        => $isMember,
+            'is_admin' => $isAdmin,
+            'is_member' => $isMember,
             'has_pending_request' => $hasPendingRequest,
-            'has_invitation'   => $hasInvitation,
-            'invited_by'       => $invitedBy,
-            'profile'          => $this->whenLoaded('profile', fn() => [
-                'description'     => $this->profile?->description,
+            'has_invitation' => $hasInvitation,
+            'invited_by' => $invitedBy,
+            'profile' => $this->whenLoaded('profile', fn () => [
+                'description' => $this->profile?->description,
                 'cover_image_url' => $this->profile?->cover_image_url,
             ]),
-            'distance'         => $this->when(isset($this->distance), round($this->distance, 1)),
-            'marker_type'      => 'club',
+            'distance' => $this->when(isset($this->distance), round($this->distance, 1)),
+            'marker_type' => 'club',
             'active_matches_count' => $this->active_matches_count ?? 0,
             'active_tournaments_count' => $this->active_tournaments_count ?? 0,
             'announcements_count' => $this->announcements_count ?? 0,
@@ -120,6 +120,7 @@ class SearchClubResource extends JsonResource
         //    Tin tưởng enricher hơn vì nó cover cả CLB created_by=0 (orphaned FK).
         if (isset($this->leader) && is_array($this->leader) && !empty($this->leader['user_id'])) {
             $leader = $this->leader;
+
             return [
                 'id' => (int) $leader['user_id'],
                 'full_name' => $leader['full_name'] ?? null,

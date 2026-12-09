@@ -6,11 +6,15 @@ use App\Enums\SubTabFilter;
 
 class SearchFilterConfig
 {
-    public const TAB_MATCH      = 'mini-tournament';
+    public const TAB_MATCH = 'mini-tournament';
+
     public const TAB_TOURNAMENT = 'tournament';
-    public const TAB_CLUB       = 'club';
-    public const TAB_USER       = 'user';
-    public const TAB_COURT      = 'court';
+
+    public const TAB_CLUB = 'club';
+
+    public const TAB_USER = 'user';
+
+    public const TAB_COURT = 'court';
 
     public const ALL_TABS = [
         self::TAB_MATCH,
@@ -21,11 +25,11 @@ class SearchFilterConfig
     ];
 
     public const TAB_LABELS = [
-        self::TAB_MATCH      => 'Kèo đấu',
+        self::TAB_MATCH => 'Kèo đấu',
         self::TAB_TOURNAMENT => 'Giải đấu',
-        self::TAB_CLUB       => 'Câu lạc bộ',
-        self::TAB_USER       => 'Người chơi',
-        self::TAB_COURT      => 'Sân bãi',
+        self::TAB_CLUB => 'Câu lạc bộ',
+        self::TAB_USER => 'Người chơi',
+        self::TAB_COURT => 'Sân bãi',
     ];
 
     /**
@@ -33,9 +37,9 @@ class SearchFilterConfig
      * Null = tab doesn't support sub-tab filter.
      */
     public const SUB_TAB_PER_TAB = [
-        self::TAB_MATCH      => [SubTabFilter::ALL, SubTabFilter::MINE, SubTabFilter::TODAY, SubTabFilter::THIS_WEEK, SubTabFilter::THIS_MONTH],
+        self::TAB_MATCH => [SubTabFilter::ALL, SubTabFilter::MINE, SubTabFilter::TODAY, SubTabFilter::THIS_WEEK, SubTabFilter::THIS_MONTH],
         self::TAB_TOURNAMENT => [SubTabFilter::ALL, SubTabFilter::MINE, SubTabFilter::TODAY, SubTabFilter::THIS_WEEK, SubTabFilter::THIS_MONTH],
-        self::TAB_CLUB       => [SubTabFilter::ALL, SubTabFilter::MINE, SubTabFilter::FRIENDS, SubTabFilter::FOLLOWING, SubTabFilter::SUIT_LEVEL],
+        self::TAB_CLUB => [SubTabFilter::ALL, SubTabFilter::MINE, SubTabFilter::FRIENDS, SubTabFilter::FOLLOWING, SubTabFilter::SUIT_LEVEL],
         self::TAB_USER => [
             SubTabFilter::ALL,
             SubTabFilter::FRIENDS,
@@ -116,7 +120,8 @@ class SearchFilterConfig
     public static function getSubTabOptions(string $tab): array
     {
         $options = self::SUB_TAB_PER_TAB[$tab] ?? [];
-        return array_map(fn($enum) => [
+
+        return array_map(fn ($enum) => [
             'value' => $enum->value,
             'label' => $enum->label(),
             'badge' => $enum->badge(),
@@ -125,8 +130,8 @@ class SearchFilterConfig
 
     public static function availableTabs(): array
     {
-        return collect(self::ALL_TABS)->map(fn($tab) => [
-            'key'   => $tab,
+        return collect(self::ALL_TABS)->map(fn ($tab) => [
+            'key' => $tab,
             'label' => self::TAB_LABELS[$tab],
         ])->values()->toArray();
     }
@@ -134,8 +139,8 @@ class SearchFilterConfig
     public static function getConfig(string $tab): array
     {
         return [
-            'tab'     => $tab,
-            'label'   => self::TAB_LABELS[$tab] ?? $tab,
+            'tab' => $tab,
+            'label' => self::TAB_LABELS[$tab] ?? $tab,
             'filters' => self::getFilters($tab),
             'sub_tabs' => self::getSubTabOptions($tab),
         ];

@@ -3,8 +3,8 @@
 namespace App\Services\Geocoding;
 
 use App\Services\Geocoding\Contracts\GeocodingProvider;
-use Illuminate\Support\Facades\Http;
 use Exception;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Goong.io provider.
@@ -20,7 +20,7 @@ class GoongProvider implements GeocodingProvider
     public function search(string $query, array $options = []): array
     {
         $apiKey = $this->getApiKey();
-        if (! $apiKey) {
+        if (!$apiKey) {
             return [];
         }
 
@@ -42,6 +42,7 @@ class GoongProvider implements GeocodingProvider
                 ->json();
         } catch (Exception $e) {
             report($e);
+
             return [];
         }
 
@@ -52,10 +53,10 @@ class GoongProvider implements GeocodingProvider
             $secondaryText = $item['structured_formatting']['secondary_text'] ?? '';
 
             return [
-                'place_id'    => $item['place_id'] ?? null,
+                'place_id' => $item['place_id'] ?? null,
                 'description' => $mainText . ($secondaryText ? ', ' . $secondaryText : ''),
-                'lat'         => null,
-                'lng'         => null,
+                'lat' => null,
+                'lng' => null,
             ];
         })->all();
     }
@@ -63,7 +64,7 @@ class GoongProvider implements GeocodingProvider
     public function placeDetail(string $placeId): ?array
     {
         $apiKey = $this->getApiKey();
-        if (! $apiKey) {
+        if (!$apiKey) {
             return null;
         }
 
@@ -71,10 +72,11 @@ class GoongProvider implements GeocodingProvider
             $response = Http::timeout($this->timeout)
                 ->get("{$this->baseUrl}/Geocode", [
                     'place_id' => $placeId,
-                    'api_key'  => $apiKey,
+                    'api_key' => $apiKey,
                 ])->json();
         } catch (Exception $e) {
             report($e);
+
             return null;
         }
 
@@ -86,13 +88,13 @@ class GoongProvider implements GeocodingProvider
         $first = $results[0];
         $location = $first['geometry']['location'] ?? null;
 
-        if (! $location) {
+        if (!$location) {
             return null;
         }
 
         return [
-            'lat'     => $location['lat'],
-            'lng'     => $location['lng'],
+            'lat' => $location['lat'],
+            'lng' => $location['lng'],
             'address' => $first['formatted_address'] ?? null,
         ];
     }

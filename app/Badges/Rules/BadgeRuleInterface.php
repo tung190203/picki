@@ -12,24 +12,20 @@ interface BadgeRuleInterface
 {
     /**
      * The unique code of the badge this rule manages.
-     *
-     * @return string
      */
     public function badgeCode(): string;
 
     /**
      * Check if the given event meets the condition to award the badge.
      *
-     * @param mixed $event The event object.
-     * @return bool
+     * @param  mixed  $event  The event object.
      */
     public function condition($event): bool;
 
     /**
      * Handle the badge awarding process.
      *
-     * @param mixed $event The event object.
-     * @return void
+     * @param  mixed  $event  The event object.
      */
     public function handle($event): void;
 }

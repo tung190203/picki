@@ -54,7 +54,7 @@ return new class extends Migration
         // Log để theo dõi (không throw vì có thể DB test không cần)
         if ($remainingRole2 > 0) {
             // Không throw — để team check log thủ công
-            \Log::warning("mini_tournament_staff migration: còn {$remainingRole2} record role=2 (có thể là seed data mới)");
+            Log::warning("mini_tournament_staff migration: còn {$remainingRole2} record role=2 (có thể là seed data mới)");
         }
     }
 

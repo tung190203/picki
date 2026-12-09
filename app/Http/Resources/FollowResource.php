@@ -16,7 +16,7 @@ class FollowResource extends JsonResource
         $followable = $this->whenLoaded('followable');
 
         return [
-            'id'   => $this->id,
+            'id' => $this->id,
             'type' => $followable ? strtolower(class_basename($followable)) : null,
             'data' => $followable ? $this->resolveFollowableResource($followable) : null,
         ];
@@ -32,7 +32,7 @@ class FollowResource extends JsonResource
         }
 
         return [
-            'id'   => $followable->id ?? null,
+            'id' => $followable->id ?? null,
             'name' => $followable->name ?? null,
         ];
     }

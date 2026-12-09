@@ -9,7 +9,6 @@ use App\Models\Chat\Conversation;
 use App\Models\Chat\ConversationParticipant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -19,7 +18,9 @@ class ChatRealtimeAndPushTest extends TestCase
     use DatabaseTransactions;
 
     protected User $userA;
+
     protected User $userB;
+
     protected Conversation $conversation;
 
     protected function setUp(): void

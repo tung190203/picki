@@ -2,17 +2,17 @@
 
 namespace App\Observers;
 
+use App\Events\MatchResultConfirmed;
 use App\Models\Matches;
 use App\Models\MiniMatch;
 use App\Models\MiniTournament;
 use App\Models\QuickMatch;
-use App\Events\MatchResultConfirmed;
-use App\Services\UserSportMatchCounter;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use App\Models\Tournament;
 use App\Services\Club\UserAchievementRecorder;
+use App\Services\UserSportMatchCounter;
 use Exception;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Clears the /me endpoint cache when any match result is confirmed.
@@ -35,7 +35,7 @@ class MatchCacheObserver
                 'winner_id' => $match->winner_id ?? $match->team_win_id ?? $match->participant_win_id,
             ]);
             $this->handleResultConfirmed($match);
-        // Trigger khi winner_id bị xóa (kết quả bị hủy xác nhận)
+            // Trigger khi winner_id bị xóa (kết quả bị hủy xác nhận)
         } elseif ($this->winnerIdRemoved($match)) {
             Log::info('[MatchCacheObserver] Result un-confirmed (winner_id removed)', [
                 'class' => get_class($match),
@@ -63,21 +63,27 @@ class MatchCacheObserver
         if ($model instanceof MiniMatch) {
             $original = $model->getOriginal('team_win_id');
             $current = $model->getAttribute('team_win_id');
-            if ($original === null && $current !== null) return true;
+            if ($original === null && $current !== null) {
+                return true;
+            }
             $origParticipant = $model->getOriginal('participant_win_id');
             $currParticipant = $model->getAttribute('participant_win_id');
+
             return $origParticipant === null && $currParticipant !== null;
         }
         if ($model instanceof Matches) {
             $original = $model->getOriginal('winner_id');
             $current = $model->getAttribute('winner_id');
+
             return $original === null && $current !== null;
         }
         if ($model instanceof QuickMatch) {
             $original = $model->getOriginal('winner');
             $current = $model->getAttribute('winner');
+
             return $original === null && $current !== null;
         }
+
         return false;
     }
 
@@ -89,21 +95,27 @@ class MatchCacheObserver
         if ($model instanceof MiniMatch) {
             $original = $model->getOriginal('team_win_id');
             $current = $model->getAttribute('team_win_id');
-            if ($original !== null && $current === null) return true;
+            if ($original !== null && $current === null) {
+                return true;
+            }
             $origParticipant = $model->getOriginal('participant_win_id');
             $currParticipant = $model->getAttribute('participant_win_id');
+
             return $origParticipant !== null && $currParticipant === null;
         }
         if ($model instanceof Matches) {
             $original = $model->getOriginal('winner_id');
             $current = $model->getAttribute('winner_id');
+
             return $original !== null && $current === null;
         }
         if ($model instanceof QuickMatch) {
             $original = $model->getOriginal('winner');
             $current = $model->getAttribute('winner');
+
             return $original !== null && $current === null;
         }
+
         return false;
     }
 
@@ -233,7 +245,7 @@ class MatchCacheObserver
      */
     protected function recordAchievementIfComplete(Tournament $tournament, int $matchId): void
     {
-        if (! $tournament->hasAllMatchesCompleted()) {
+        if (!$tournament->hasAllMatchesCompleted()) {
             return;
         }
 
@@ -276,7 +288,7 @@ class MatchCacheObserver
         // match must not close a tournament whose end_time is still in the
         // future. session_status is flipped separately in
         // MiniMatchController::checkRoundActivation.
-        if (! $miniTournament->hasAllMatchesCompleted()) {
+        if (!$miniTournament->hasAllMatchesCompleted()) {
             return;
         }
 
@@ -297,7 +309,7 @@ class MatchCacheObserver
      */
     protected function recordMiniAchievementIfComplete(MiniTournament $miniTournament, int $matchId): void
     {
-        if (! $miniTournament->hasAllMatchesCompleted()) {
+        if (!$miniTournament->hasAllMatchesCompleted()) {
             return;
         }
 
@@ -398,7 +410,7 @@ class MatchCacheObserver
             ->where('is_bye', false)
             ->where(function ($q) {
                 $q->whereNull('team_win_id')
-                  ->whereNull('participant_win_id');
+                    ->whereNull('participant_win_id');
             })
             ->exists();
 
@@ -425,7 +437,7 @@ class MatchCacheObserver
 
     public function deleted($match): void
     {
-        if (! $this->hadWinner($match)) {
+        if (!$this->hadWinner($match)) {
             return;
         }
 
@@ -455,6 +467,7 @@ class MatchCacheObserver
         if ($model instanceof Matches) {
             return $model->getOriginal('winner_id') !== null;
         }
+
         return false;
     }
 
@@ -463,6 +476,7 @@ class MatchCacheObserver
         if ($match instanceof MiniMatch) {
             // miniTournament() is the relationship method — NOT mini_tournament (snake_case).
             $sportId = $match->miniTournament?->sport_id;
+
             return $sportId;
         }
         if ($match instanceof QuickMatch) {
@@ -473,8 +487,10 @@ class MatchCacheObserver
             $tournamentTypeLoaded = $groupLoaded && $match->group?->relationLoaded('tournamentType');
             $tournamentLoaded = $tournamentTypeLoaded && $match->group?->tournamentType?->relationLoaded('tournament');
             $sportId = $match->group?->tournamentType?->tournament?->sport_id;
+
             return $sportId;
         }
+
         return null;
     }
 
@@ -507,6 +523,7 @@ class MatchCacheObserver
                     $this->matchCounter->incrementForQuickMatchUser($userId, $sportId);
                 }
             }
+
             return;
         }
 
@@ -517,6 +534,7 @@ class MatchCacheObserver
             foreach ($match->team_b ?? [] as $userId) {
                 $this->matchCounter->incrementForQuickMatchUser($userId, $sportId);
             }
+
             return;
         }
 
@@ -556,6 +574,7 @@ class MatchCacheObserver
                     $this->matchCounter->decrementForQuickMatchUser($userId, $sportId);
                 }
             }
+
             return;
         }
 
@@ -566,6 +585,7 @@ class MatchCacheObserver
             foreach ($match->team_b ?? [] as $userId) {
                 $this->matchCounter->decrementForQuickMatchUser($userId, $sportId);
             }
+
             return;
         }
 
@@ -590,6 +610,7 @@ class MatchCacheObserver
         if ($match instanceof Matches) {
             return $this->extractTournamentMatchUserIds($match);
         }
+
         return [];
     }
 

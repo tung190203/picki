@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Helpers\ResponseHelper;
+use App\Http\Controllers\Controller;
 use App\Http\Resources\NotificationResource;
-use App\Models\User;
 use Illuminate\Http\Request;
 
 class AdminNotificationController extends Controller

@@ -6,15 +6,15 @@ use App\Helpers\ResponseHelper;
 use App\Http\Resources\FollowResource;
 use App\Http\Resources\UserResource;
 use App\Jobs\SendPushJob;
-use App\Models\CompetitionLocation;
 use App\Models\Club\Club;
+use App\Models\CompetitionLocation;
 use App\Models\Follow;
 use App\Models\User;
 use App\Notifications\FollowNotification;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class FollowController extends Controller
 {
@@ -37,7 +37,7 @@ class FollowController extends Controller
         $follows = Follow::where('user_id', $userId)
             ->with('followable')
             ->get()
-            ->groupBy(fn($f) => strtolower(class_basename($f->followable_type)));
+            ->groupBy(fn ($f) => strtolower(class_basename($f->followable_type)));
 
         $result = [];
         $meta = [];
@@ -78,6 +78,7 @@ class FollowController extends Controller
 
         return ResponseHelper::success($result, 'Lấy danh sách theo dõi thành công', 200, $meta);
     }
+
     /**
      * Theo dõi một đối tượng
      */
@@ -123,6 +124,7 @@ class FollowController extends Controller
             'Theo dõi thành công'
         );
     }
+
     protected function follow(int $userId, string $type, int $id): ?Follow
     {
         $map = [
@@ -151,6 +153,7 @@ class FollowController extends Controller
             'followable_type' => $model,
         ]);
     }
+
     /**
      * Hủy theo dõi một đối tượng
      */

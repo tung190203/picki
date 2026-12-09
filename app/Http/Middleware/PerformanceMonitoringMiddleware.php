@@ -46,7 +46,7 @@ class PerformanceMonitoringMiddleware
             return $response;
         }
 
-        if (! $this->shouldLog()) {
+        if (!$this->shouldLog()) {
             return $response;
         }
 
@@ -120,6 +120,7 @@ class PerformanceMonitoringMiddleware
         foreach ($logs as $log) {
             $total += ($log['time'] ?? 0) / 1000;
         }
+
         return $total;
     }
 
@@ -161,7 +162,7 @@ class PerformanceMonitoringMiddleware
     private function extractClubId(Request $request): ?int
     {
         $route = $request->route();
-        if (! $route) {
+        if (!$route) {
             return null;
         }
 

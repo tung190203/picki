@@ -3,23 +3,23 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Exceptions\BusinessException;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\SuperAdminDraft;
 use App\Models\User;
-use App\Jobs\SendPushJob;
+use App\Models\UserSportScore;
 use App\Notifications\ClubInvitationCancelledNotification;
 use App\Notifications\ClubInvitationNotification;
+use App\Notifications\ClubJoinRequestApprovedNotification;
 use App\Notifications\ClubMemberKickedNotification;
 use App\Notifications\ClubRoleChangeNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
-use App\Models\UserSportScore;
-use App\Notifications\ClubJoinRequestApprovedNotification;
 use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Support\Facades\DB;
 
 class ClubMemberManagementService
 {
@@ -31,10 +31,8 @@ class ClubMemberManagementService
      * Get paginated members with inline projection (no FULL_RELATIONS constant).
      * Supports cursor pagination via `cursor` parameter.
      *
-     * @param  Club  $club
      * @param  array  $filters  Supports: search, role, status, per_page, cursor
      * @param  bool  $useCursor  If true, uses cursorPaginate instead of paginate
-     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator|\Illuminate\Pagination\CursorPaginator
      */
     public function getMembers(Club $club, array $filters, bool $useCursor = false): LengthAwarePaginator|CursorPaginator
     {
@@ -68,17 +66,20 @@ class ClubMemberManagementService
         if ($useCursor && empty($filters['cursor'])) {
             $result = $query->cursorPaginate($filters['per_page'] ?? 20);
             $this->loadMemberSportsRelations($result->items());
+
             return $result;
         }
 
         if ($useCursor && !empty($filters['cursor'])) {
             $result = $query->cursorPaginate($filters['per_page'] ?? 20);
             $this->loadMemberSportsRelations($result->items());
+
             return $result;
         }
 
         $result = $query->paginate($filters['per_page'] ?? 15);
         $this->loadMemberSportsRelations($result->items());
+
         return $result;
     }
 
@@ -86,7 +87,7 @@ class ClubMemberManagementService
      * Load scores and sport stats for member users — canonical source, same as /me.
      * Call after fetching paginated/cursor results.
      *
-     * @param array $items Array of ClubMember models
+     * @param  array  $items  Array of ClubMember models
      */
     protected function loadMemberSportsRelations(array $items): void
     {

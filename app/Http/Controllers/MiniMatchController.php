@@ -22,7 +22,6 @@ use App\Notifications\MiniMatchUpdatedNotification;
 use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
 use App\Services\MiniTournamentService;
-use App\Services\RoundRobinSchedulerService;
 use App\Services\Tournament\ByeResolver;
 use App\Support\MiniTeamNameBuilder;
 use Exception;
@@ -30,12 +29,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class MiniMatchController extends Controller
 {
     private const VALIDATION_RULE = 'sometimes';
+
     /**
      * Lấy danh sách trận đấu trong mini tournament (theo vòng, thời gian, lọc theo người chơi)
      */
@@ -90,6 +89,7 @@ class MiniMatchController extends Controller
             } elseif ($p->player_group === 'b') {
                 $carry['group_b']++;
             }
+
             return $carry;
         }, ['confirmed' => 0, 'male' => 0, 'female' => 0, 'group_a' => 0, 'group_b' => 0]);
 
@@ -162,6 +162,7 @@ class MiniMatchController extends Controller
                     'total_count' => $totalCount,
                     'matches' => (function ($matches) use ($isExtraPlayerFlags) {
                         MiniMatchResource::setExtraPlayerFlags($isExtraPlayerFlags);
+
                         return MiniMatchResource::collection($matches);
                     })($roundMatches),
                 ];
@@ -198,7 +199,7 @@ class MiniMatchController extends Controller
                     'start_time' => $miniTournament->start_time?->toIsoString(),
                     'end_time' => $miniTournament->end_time?->toIsoString(),
                 ],
-                'participants' => $participants->map(fn($p) => [
+                'participants' => $participants->map(fn ($p) => [
                     'id' => $p->id,
                     'user_id' => $p->user_id,
                     'name' => $p->user?->full_name ?? $p->guest_name ?? 'Khách',
@@ -227,6 +228,7 @@ class MiniMatchController extends Controller
         return ResponseHelper::success([
             'matches' => (function ($matches) use ($isExtraPlayerFlags) {
                 MiniMatchResource::setExtraPlayerFlags($isExtraPlayerFlags);
+
                 return MiniMatchResource::collection($matches);
             })($matches),
             'rounds' => [],
@@ -258,7 +260,7 @@ class MiniMatchController extends Controller
                 'start_time' => $miniTournament->start_time?->toIsoString(),
                 'end_time' => $miniTournament->end_time?->toIsoString(),
             ],
-            'participants' => $participants->map(fn($p) => [
+            'participants' => $participants->map(fn ($p) => [
                 'id' => $p->id,
                 'user_id' => $p->user_id,
                 'name' => $p->user?->full_name ?? $p->guest_name ?? 'Khách',
@@ -280,6 +282,7 @@ class MiniMatchController extends Controller
             ],
         ], 'Lấy danh sách trận đấu thành công');
     }
+
     /**
      * Lấy danh sách sân (court_number) đã được gán cho các trận đấu trong mini tournament
      */
@@ -292,7 +295,7 @@ class MiniMatchController extends Controller
             ->distinct()
             ->orderBy('court_number')
             ->pluck('court_number')
-            ->map(fn($n) => (int) $n)
+            ->map(fn ($n) => (int) $n)
             ->values()
             ->toArray();
 
@@ -314,6 +317,7 @@ class MiniMatchController extends Controller
 
         return ResponseHelper::success(new MiniMatchResource($match), 'Lấy thông tin trận đấu thành công');
     }
+
     public function store(Request $request, $miniTournamentId)
     {
         $miniTournament = MiniTournament::findOrFail($miniTournamentId);
@@ -422,13 +426,14 @@ class MiniMatchController extends Controller
             return ResponseHelper::success(new MiniMatchResource($match->loadFullRelations()), 'Tạo trận đấu thành công', 201);
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi tạo trận đấu', 500);
         }
     }
+
     /**
      * Cập nhật thông tin trận đấu trong kèo đấu
      */
-
     public function update(Request $request, $matchId)
     {
         $match = MiniMatch::withFullRelations()->findOrFail($matchId);
@@ -537,9 +542,11 @@ class MiniMatchController extends Controller
             );
         } catch (BusinessException $e) {
             DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật trận đấu', 500);
         }
     }
@@ -773,7 +780,7 @@ class MiniMatchController extends Controller
                 return ResponseHelper::error('Người dùng không có quyền xoá trận đấu này', 403);
             }
             if (!$match->isEditable()) {
-                return ResponseHelper::error("Không thể xóa trận đấu đã xác nhận kết quả", 400);
+                return ResponseHelper::error('Không thể xóa trận đấu đã xác nhận kết quả', 400);
             }
         }
 
@@ -788,7 +795,6 @@ class MiniMatchController extends Controller
     /**
      * Tạo QR code để xác nhận kết quả trận đấu
      */
-
     public function generateQr($matchId)
     {
         $match = MiniMatch::with('miniTournament')->findOrFail($matchId);
@@ -809,10 +815,10 @@ class MiniMatchController extends Controller
 
         return ResponseHelper::success(['qr_url' => $url], 'Thành công');
     }
+
     /**
      * Xác nhận kết quả trận đấu (thông qua QR code)
      */
-
     public function confirmResult($matchId)
     {
         $match = MiniMatch::withFullRelations()->findOrFail($matchId);
@@ -877,8 +883,12 @@ class MiniMatchController extends Controller
                 $match->team1_confirm = true;
                 $match->team2_confirm = true;
             } else {
-                if ($userTeam->id === $match->team1_id) $match->team1_confirm = true;
-                if ($userTeam->id === $match->team2_id) $match->team2_confirm = true;
+                if ($userTeam->id === $match->team1_id) {
+                    $match->team1_confirm = true;
+                }
+                if ($userTeam->id === $match->team2_id) {
+                    $match->team2_confirm = true;
+                }
             }
 
             $matchFullyConfirmed = $match->team1_confirm && $match->team2_confirm;
@@ -889,6 +899,7 @@ class MiniMatchController extends Controller
             }
 
             $match->save();
+
             return $match;
         });
 
@@ -908,7 +919,7 @@ class MiniMatchController extends Controller
         }
 
         $confirmedByOrganizer = $isOrganizer || $isReferee;
-        $confirmedByPlayer    = !$isOrganizer && !$isReferee && $userTeam;
+        $confirmedByPlayer = !$isOrganizer && !$isReferee && $userTeam;
         $actorName = auth()->user()->full_name;
 
         // Thông báo riêng về việc ai đã xác nhận (chỉ khi chưa fully confirmed)
@@ -964,7 +975,7 @@ class MiniMatchController extends Controller
         $currentRound = $match->round_number;
 
         // Count non-bye matches per round
-        $nonByeQuery = fn($status) => MiniMatch::where('mini_tournament_id', $tournamentId)
+        $nonByeQuery = fn ($status) => MiniMatch::where('mini_tournament_id', $tournamentId)
             ->whereNotNull('round_number')
             ->where('is_bye', false)
             ->where('status', $status);
@@ -1108,6 +1119,7 @@ class MiniMatchController extends Controller
                     if ($actualDiff < 1) {
                         return "Set {$sNum}: Tỉ số hòa ({$scoreA}-{$scoreB}) không hợp lệ";
                     }
+
                     continue;
                 }
                 if ($actualDiff < $pointsDiff) {
@@ -1147,18 +1159,17 @@ class MiniMatchController extends Controller
         return null;
     }
 
-
     /**
      * Logic xử lý khi trận đấu hoàn tất (Tính winner, Elo/VNDUPR)
      *
-     * @param bool $disableScoring If true, records history/scores but keeps values unchanged
+     * @param  bool  $disableScoring  If true, records history/scores but keeps values unchanged
      */
     private function processMatchCompletion($match, $sportId, bool $disableScoring = false)
     {
         // A. Xác định đội thắng
         $wins = $match->results->where('won_set', true)->groupBy('team_id')->map->count();
         $maxWins = $wins->max();
-        $winnerTeams = $wins->filter(fn($c) => $c === $maxWins)->keys();
+        $winnerTeams = $wins->filter(fn ($c) => $c === $maxWins)->keys();
 
         $team1WonSets = $wins->get($match->team1_id, 0);
         $team2WonSets = $wins->get($match->team2_id, 0);
@@ -1202,11 +1213,12 @@ class MiniMatchController extends Controller
         // ===== GUEST: skip everything (no history, no anchor, no rating) =====
         $tournament = $match->miniTournament;
         if ($tournament) {
-            $hasGuest = $match->team1->members->contains(fn($m) => $m->is_guest)
-                || $match->team2->members->contains(fn($m) => $m->is_guest);
+            $hasGuest = $match->team1->members->contains(fn ($m) => $m->is_guest)
+                || $match->team2->members->contains(fn ($m) => $m->is_guest);
             if ($hasGuest) {
                 // Still mark qualified status (badge presence decides it, guests don't)
                 app(LeaderboardQualifierService::class)->markQualified($match);
+
                 return;
             }
         }
@@ -1256,7 +1268,7 @@ class MiniMatchController extends Controller
             ->take(15 * $allMemberUserIds->count())
             ->get()
             ->groupBy('user_id')
-            ->map(fn($col) => $col->sortBy('id')->values());
+            ->map(fn ($col) => $col->sortBy('id')->values());
 
         // Helper lấy rating hiện tại (sàn mặc định 1.0)
         $getUserRawRating = function ($user) use ($userSportRecords, $scoreMap, $historyMap): float {
@@ -1272,6 +1284,7 @@ class MiniMatchController extends Controller
                     $rating = (float) $history->last()->score_after;
                 }
             }
+
             return $rating !== null ? (float) $rating : 1.0;
         };
 
@@ -1334,7 +1347,7 @@ class MiniMatchController extends Controller
 
             if ($hasAnchorInMatch) {
                 $nonAnchorIds = collect($allUserIds)
-                    ->filter(fn($userId) => !$badgeService->has_any_badge($userId))
+                    ->filter(fn ($userId) => !$badgeService->has_any_badge($userId))
                     ->values();
 
                 if ($nonAnchorIds->isNotEmpty()) {
@@ -1355,6 +1368,7 @@ class MiniMatchController extends Controller
                 $total += $rating;
                 $count++;
             }
+
             return $count > 0 ? $total / $count : 1.0;
         };
 
@@ -1491,8 +1505,8 @@ class MiniMatchController extends Controller
             'fee',
             'min_price',
             'max_price',
-            'slot_status'
-        ])->some(fn($key) => $request->filled($key));
+            'slot_status',
+        ])->some(fn ($key) => $request->filled($key));
 
         if (!$hasFilter && (!empty($validated['minLat']) || !empty($validated['maxLat']) || !empty($validated['minLng']) || !empty($validated['maxLng']))) {
             $query->inBounds(
@@ -1530,6 +1544,7 @@ class MiniMatchController extends Controller
         return ResponseHelper::success(
             ['matches' => (function ($matches) {
                 MiniMatchResource::setExtraPlayerFlags([]);
+
                 return MiniMatchResource::collection($matches);
             })($matches)],
             'Lấy danh sách Mini Match thành công',
@@ -1763,9 +1778,11 @@ class MiniMatchController extends Controller
             );
         } catch (BusinessException $e) {
             DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi tạo trận đấu', 500);
         }
     }

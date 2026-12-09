@@ -9,7 +9,7 @@ enum SendType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::IMMEDIATE => 'Gửi ngay',
             self::SCHEDULED => 'Lên lịch',
         };

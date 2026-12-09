@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('tournaments', function(Blueprint $table){
+        Schema::table('tournaments', function (Blueprint $table) {
             $table->boolean('is_own_score')->default(false)->after('is_public_branch');
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('tournaments', function(Blueprint $table){
+        Schema::table('tournaments', function (Blueprint $table) {
             $table->dropColumn('is_own_score');
         });
     }

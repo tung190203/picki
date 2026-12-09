@@ -16,6 +16,7 @@ class MiniTournamentJoinConfirmedNotification extends Notification implements Sh
      * Create a new notification instance.
      */
     protected $participant;
+
     protected ?int $confirmedBy;
 
     public function __construct(MiniParticipant $participant, ?int $confirmedBy = null)

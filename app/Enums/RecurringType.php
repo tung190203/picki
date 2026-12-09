@@ -14,7 +14,7 @@ enum RecurringType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Weekly => 'Hàng tuần',
             self::Monthly => 'Hàng tháng',
             self::Quarterly => 'Hàng quý',
@@ -29,14 +29,14 @@ enum RecurringType: string
 
     /**
      * Parse recurring_date string from various formats
-     * 
-     * @param string $dateString Format: dd/MM/yyyy, dd-MM-yyyy, or yyyy-MM-dd
+     *
+     * @param  string  $dateString  Format: dd/MM/yyyy, dd-MM-yyyy, or yyyy-MM-dd
      * @return array|null ['day' => int, 'month' => int, 'year' => int]
      */
     public static function parseRecurringDate(string $dateString): ?array
     {
         $formats = ['d/m/Y', 'd-m-Y', 'Y-m-d'];
-        
+
         foreach ($formats as $format) {
             try {
                 $date = Carbon::createFromFormat($format, $dateString);
@@ -57,15 +57,14 @@ enum RecurringType: string
 
     /**
      * Format recurring_date to Vietnamese description
-     * 
-     * @param string $period 'monthly', 'quarterly', or 'yearly'
-     * @param int $day Day of month
-     * @param int $month Month (for yearly only)
-     * @return string|null
+     *
+     * @param  string  $period  'monthly', 'quarterly', or 'yearly'
+     * @param  int  $day  Day of month
+     * @param  int  $month  Month (for yearly only)
      */
     public static function formatRecurringDate(string $period, int $day, ?int $month = null): ?string
     {
-        return match($period) {
+        return match ($period) {
             'monthly' => "ngày {$day} hàng tháng",
             'quarterly' => "ngày {$day} tháng đầu tiên hàng quý",
             'yearly' => $month ? "ngày {$day}/{$month} hàng năm" : null,

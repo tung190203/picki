@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -27,9 +26,9 @@ return new class extends Migration
         Schema::table('mini_tournaments', function (Blueprint $table) {
             $table->unsignedBigInteger('created_by')->nullable()->after('sport_id');
             $table->foreign('created_by')
-                  ->references('id')
-                  ->on('users')
-                  ->nullOnDelete();
+                ->references('id')
+                ->on('users')
+                ->nullOnDelete();
             $table->index('created_by');
         });
     }

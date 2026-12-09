@@ -12,8 +12,7 @@ class ClubFundContributionApprovedNotification extends ClubNotificationBase
         public Club $club,
         public ClubFundCollection $collection,
         public ClubFundContribution $contribution
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

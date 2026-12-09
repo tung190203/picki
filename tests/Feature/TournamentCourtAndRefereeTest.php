@@ -13,6 +13,7 @@ use App\Models\TournamentCourt;
 use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use App\Models\User;
+use App\Services\EventEditGuardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -22,11 +23,17 @@ class TournamentCourtAndRefereeTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $ref1;
+
     private User $ref2;
+
     private User $player1;
+
     private User $player2;
+
     private User $player3;
+
     private User $player4;
 
     protected function setUp(): void
@@ -395,14 +402,14 @@ class TournamentCourtAndRefereeTest extends TestCase
         $t2 = $this->makeTeam($tournament, $this->player2, 'T2');
         $m1 = $this->makeMatch($type, $groupA, $t1, $t2);
 
-        $guard = app(\App\Services\EventEditGuardService::class);
+        $guard = app(EventEditGuardService::class);
 
         // Generated matches without results -> deletion is allowed
         $this->assertNull($guard->deletionBlockReason($tournament));
 
         // Once a match has a winner/result -> blocked with "Giải ..." message (not "Kèo/giải ...")
         $m1->update(['status' => Matches::STATUS_COMPLETED, 'winner_id' => $t1->id]);
-        $freshGuard = new \App\Services\EventEditGuardService();
+        $freshGuard = new EventEditGuardService;
         $reason = $freshGuard->deletionBlockReason($tournament->fresh());
         $this->assertNotNull($reason);
         $this->assertStringStartsWith('Giải ', $reason);

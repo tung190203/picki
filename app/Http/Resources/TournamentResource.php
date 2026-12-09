@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Services\EventEditGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Services\EventEditGuardService;
 
 class TournamentResource extends JsonResource
 {
@@ -17,7 +17,7 @@ class TournamentResource extends JsonResource
     {
         $guard = app(EventEditGuardService::class);
 
-        return  [
+        return [
             'id' => $this->id,
             'poster' => $this->poster_url,
             'sport_id' => $this->sport_id,
@@ -69,7 +69,7 @@ class TournamentResource extends JsonResource
 
             // Quyền sửa / xoá: đã hoàn thành → khoá cả hai; đã thu tiền hoặc
             // đã nhập trận → chỉ sửa thông tin chung, không xoá.
-            'can_edit' => ! $guard->isUpdateLocked($this->resource),
+            'can_edit' => !$guard->isUpdateLocked($this->resource),
             'can_delete' => $guard->deletionBlockReason($this->resource) === null,
             'delete_block_reason' => $guard->deletionBlockReason($this->resource),
             'description' => $this->description,
@@ -89,7 +89,7 @@ class TournamentResource extends JsonResource
                 ];
             }),
             'tournament_staff' => TournamentStaffResource::collection($this->whenLoaded('tournamentStaffs')),
-            'tournament_participants' => $this->whenLoaded('participants', function() {
+            'tournament_participants' => $this->whenLoaded('participants', function () {
                 return ParticipantResource::collection($this->participants);
             }),
             'tournament_types' => TournamentTypeResource::collection($this->whenLoaded('tournamentTypes')) ?? [],
@@ -101,6 +101,7 @@ class TournamentResource extends JsonResource
                 if (!$participant) {
                     return null;
                 }
+
                 return [
                     'rating_before' => $participant->rating_before ? (float) $participant->rating_before : null,
                     'rating_after' => $participant->rating_after ? (float) $participant->rating_after : null,

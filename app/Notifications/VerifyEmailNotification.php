@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +13,9 @@ class VerifyEmailNotification extends Notification
     use Queueable;
 
     protected string $type;
+
     protected string $identifier;
+
     protected ?string $otp = null;
 
     public function __construct(string $type, string $identifier)

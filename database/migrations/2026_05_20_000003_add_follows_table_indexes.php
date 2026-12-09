@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -14,17 +14,17 @@ return new class extends Migration
         // - friends() method: WHERE followable_id = ? (reverse follow lookup)
         // - followable_type filter: WHERE followable_type = ? (User vs Club vs Team)
         Schema::table('follows', function (Blueprint $table) {
-            if (! $this->indexExists('follows', 'idx_follows_user')) {
+            if (!$this->indexExists('follows', 'idx_follows_user')) {
                 $table->index('user_id', 'idx_follows_user');
             }
-            if (! $this->indexExists('follows', 'idx_follows_followable')) {
+            if (!$this->indexExists('follows', 'idx_follows_followable')) {
                 $table->index('followable_id', 'idx_follows_followable');
             }
-            if (! $this->indexExists('follows', 'idx_follows_type')) {
+            if (!$this->indexExists('follows', 'idx_follows_type')) {
                 $table->index('followable_type', 'idx_follows_type');
             }
             // Composite for common filter: user_id + followable_type (most queries in visibleFor/friends)
-            if (! $this->indexExists('follows', 'idx_follows_user_type')) {
+            if (!$this->indexExists('follows', 'idx_follows_user_type')) {
                 $table->index(['user_id', 'followable_type'], 'idx_follows_user_type');
             }
         });

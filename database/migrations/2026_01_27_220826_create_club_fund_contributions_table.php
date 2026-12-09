@@ -19,7 +19,7 @@ return new class extends Migration
             $table->unsignedBigInteger('wallet_transaction_id')->nullable()->comment('Link đến wallet transaction');
             $table->enum('status', ['pending', 'confirmed', 'rejected'])->default('pending');
             $table->timestamps();
-            
+
             $table->foreign('club_fund_collection_id')->references('id')->on('club_fund_collections')->onDelete('cascade');
             $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
             $table->foreign('wallet_transaction_id')->references('id')->on('club_wallet_transactions')->onDelete('set null');

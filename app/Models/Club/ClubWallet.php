@@ -53,6 +53,7 @@ class ClubWallet extends Model
         });
         $in = (clone $base)->where('direction', ClubWalletTransactionDirection::In)->sum('amount');
         $out = (clone $base)->where('direction', ClubWalletTransactionDirection::Out)->sum('amount');
+
         return $in - $out;
     }
 }

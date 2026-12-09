@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
-use App\Http\Requests\Club\GetExpenseStatisticsRequest;
 use App\Http\Requests\Club\GetExpensesRequest;
+use App\Http\Requests\Club\GetExpenseStatisticsRequest;
 use App\Http\Requests\Club\StoreExpenseRequest;
 use App\Http\Requests\Club\UpdateExpenseRequest;
 use App\Http\Resources\Club\ClubExpenseResource;
@@ -19,8 +19,7 @@ class ClubExpenseController extends Controller
 {
     public function __construct(
         protected ClubExpenseService $expenseService
-    ) {
-    }
+    ) {}
 
     public function index(GetExpensesRequest $request, $clubId)
     {
@@ -100,6 +99,7 @@ class ClubExpenseController extends Controller
 
         try {
             $this->expenseService->deleteExpense($expense, $userId);
+
             return ResponseHelper::success('Xóa chi phí thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

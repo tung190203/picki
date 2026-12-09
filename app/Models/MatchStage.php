@@ -35,6 +35,7 @@ class MatchStage extends Model
     ];
 
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_COMPLETED = 'completed';
 
     public function match(): BelongsTo
@@ -69,7 +70,6 @@ class MatchStage extends Model
     /**
      * Get members belonging to a specific team in this stage.
      *
-     * @param int $teamId
      * @return Collection
      */
     public function getMembersForTeam(int $teamId)

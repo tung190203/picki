@@ -59,8 +59,7 @@ class StoreFundCollectionRequest extends FormRequest
             'qr_code_url' => 'nullable|string',
             'qr_image' => [
                 // Chỉ yêu cầu qr_image nếu không bật thu vào quỹ chung VÀ không có qr_code_url (URL cũ) VÀ không dùng cached QR
-                Rule::requiredIf(fn () =>
-                    $this->input('included_in_club_fund') === false &&
+                Rule::requiredIf(fn () => $this->input('included_in_club_fund') === false &&
                     empty($this->input('qr_code_url')) &&
                     empty($this->input('use_cached_qr'))
                 ),

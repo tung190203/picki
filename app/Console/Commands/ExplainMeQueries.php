@@ -24,14 +24,14 @@ class ExplainMeQueries extends Command
 
         foreach ($queries as $index => $info) {
             $this->newLine();
-            $this->info("Query " . ($index + 1) . ": {$info['name']}");
+            $this->info('Query ' . ($index + 1) . ": {$info['name']}");
             $this->line(str_repeat('-', 60));
 
             try {
                 $explain = DB::select("EXPLAIN {$info['sql']}", $info['bindings']);
                 $this->table(
                     ['type', 'table', 'possible_keys', 'key', 'key_len', 'rows', 'Extra'],
-                    array_map(fn($row) => [
+                    array_map(fn ($row) => [
                         $row->type ?? '',
                         $row->table ?? '',
                         $row->possible_keys ?? '',

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Admin\AdminPushNotification;
 
 use App\Services\Admin\AdminPushNotification\CampaignRecipientResolverFactory;
+use App\Services\Admin\AdminPushNotification\PushNotificationRecipientResolver;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,7 +12,7 @@ class CampaignResource extends JsonResource
     public function toArray(Request $request): array
     {
         $resolverData = CampaignRecipientResolverFactory::makeWithConfig($this->resource);
-        /** @var \App\Services\Admin\AdminPushNotification\PushNotificationRecipientResolver $resolver */
+        /** @var PushNotificationRecipientResolver $resolver */
         $resolver = $resolverData['resolver'];
         $config = $resolverData['config'];
 
@@ -25,7 +26,7 @@ class CampaignResource extends JsonResource
         $failedUsers = [];
         if ($this->relationLoaded('results')) {
             $failedResults = $this->results->where('status', 'failed')->take(50);
-            $failedUsers = $failedResults->map(fn($r) => [
+            $failedUsers = $failedResults->map(fn ($r) => [
                 'id' => $r->user_id,
                 'name' => $r->user?->full_name,
             ])->values()->toArray();
@@ -53,7 +54,7 @@ class CampaignResource extends JsonResource
             'success_rate' => $successRate,
             'failed_users' => $failedUsers,
             'created_by' => $this->created_by,
-            'creator_name' => $this->whenLoaded('creator', fn() => $this->creator?->full_name),
+            'creator_name' => $this->whenLoaded('creator', fn () => $this->creator?->full_name),
             'created_at' => $this->created_at?->toIsoString(),
         ];
     }

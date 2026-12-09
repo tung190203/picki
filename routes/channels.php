@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Matches;
+use App\Models\Chat\ConversationParticipant;
 use App\Models\MiniTournament;
 use App\Models\QuickMatch;
 use App\Models\Tournament;
@@ -19,7 +19,9 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
 
 Broadcast::channel('mini-tournament.{tournamentId}', function ($user, $tournamentId) {
     $tournament = MiniTournament::find($tournamentId);
-    if (!$tournament) return false;
+    if (!$tournament) {
+        return false;
+    }
 
     $hasAccess = $tournament?->all_users->pluck('id')->contains($user->id);
 
@@ -42,7 +44,7 @@ Broadcast::channel('chat.{userId}', function ($user, $userId) {
 });
 
 Broadcast::channel('club.{clubId}', function ($user, $clubId) {
-    return \DB::table('club_members')
+    return DB::table('club_members')
         ->where('club_id', $clubId)
         ->where('user_id', $user->id)
         ->where('membership_status', 'joined')
@@ -119,7 +121,7 @@ Broadcast::channel('match.{matchId}', function ($user, $matchId) {
 */
 
 Broadcast::channel('conversation.{conversationId}', function ($user, $conversationId) {
-    return \App\Models\Chat\ConversationParticipant::where('conversation_id', $conversationId)
+    return ConversationParticipant::where('conversation_id', $conversationId)
         ->where('user_id', $user->id)
         ->exists();
 });

@@ -3,7 +3,6 @@
 namespace App\Services\Chat;
 
 use App\Helpers\StringHelper;
-use App\Http\Resources\Chat\ChatMessageResource;
 use App\Http\Resources\Chat\ConversationResource;
 use App\Http\Resources\NotificationResource;
 use App\Models\Chat\ChatMessage;
@@ -13,8 +12,6 @@ use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\User;
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 
 class InboxService
 {
@@ -55,9 +52,9 @@ class InboxService
         $this->applyConversationKeywordFilter($query, $user, $keyword);
 
         $query->with([
-                'participants.user',
-                'lastMessage.sender',
-            ])
+            'participants.user',
+            'lastMessage.sender',
+        ])
             ->orderByDesc('last_message_at')
             ->orderByDesc('updated_at');
 
@@ -255,9 +252,9 @@ class InboxService
         $this->applyConversationKeywordFilter($query, $user, $keyword);
 
         $query->with([
-                'participants.user',
-                'lastMessage.sender',
-            ])
+            'participants.user',
+            'lastMessage.sender',
+        ])
             ->orderByDesc('last_message_at')
             ->orderByDesc('updated_at');
 
@@ -332,34 +329,34 @@ class InboxService
                 $p2->where('user_id', '!=', $user->id)
                     ->whereHas('user', fn ($u) => StringHelper::applyWhereLikeIgnoreAccents($u, 'full_name', $keyword));
             })
-            ->orWhereHas('messages', fn ($m) => StringHelper::applyWhereLikeIgnoreAccents($m, 'content', $keyword))
-            ->orWhere(function ($mt) use ($keyword) {
-                $mt->where('type', Conversation::TYPE_MINI_TOURNAMENT)
-                    ->whereIn(
-                        'target_id',
-                        MiniTournament::query()
-                            ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
-                            ->select('id')
-                    );
-            })
-            ->orWhere(function ($t) use ($keyword) {
-                $t->where('type', Conversation::TYPE_TOURNAMENT)
-                    ->whereIn(
-                        'target_id',
-                        Tournament::query()
-                            ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
-                            ->select('id')
-                    );
-            })
-            ->orWhere(function ($c) use ($keyword) {
-                $c->where('type', Conversation::TYPE_CLUB)
-                    ->whereIn(
-                        'target_id',
-                        Club::query()
-                            ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
-                            ->select('id')
-                    );
-            });
+                ->orWhereHas('messages', fn ($m) => StringHelper::applyWhereLikeIgnoreAccents($m, 'content', $keyword))
+                ->orWhere(function ($mt) use ($keyword) {
+                    $mt->where('type', Conversation::TYPE_MINI_TOURNAMENT)
+                        ->whereIn(
+                            'target_id',
+                            MiniTournament::query()
+                                ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
+                                ->select('id')
+                        );
+                })
+                ->orWhere(function ($t) use ($keyword) {
+                    $t->where('type', Conversation::TYPE_TOURNAMENT)
+                        ->whereIn(
+                            'target_id',
+                            Tournament::query()
+                                ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
+                                ->select('id')
+                        );
+                })
+                ->orWhere(function ($c) use ($keyword) {
+                    $c->where('type', Conversation::TYPE_CLUB)
+                        ->whereIn(
+                            'target_id',
+                            Club::query()
+                                ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
+                                ->select('id')
+                        );
+                });
         });
     }
 

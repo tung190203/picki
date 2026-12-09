@@ -2,8 +2,8 @@
 
 namespace App\Services\Club;
 
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Models\Club\Club;
 use App\Models\Sport;
@@ -22,14 +22,17 @@ use Illuminate\Support\Facades\DB;
 class ClubSuggestService
 {
     private const GROUP_LIMIT = 10;
+
     private const TOTAL_LIMIT = 40;
+
     private const SUIT_LEVEL_TOLERANCE = 0.3;
+
     private const NEARBY_RADIUS_KM = 10.0;
 
     public function suggest(int $userId, ?float $lat, ?float $lng, ?string $keyword = null): Collection
     {
         // Phase 1 enricher yêu cầu Eloquent Collection để set dirty attributes
-        $result = new EloquentCollection();
+        $result = new EloquentCollection;
         $seen = [];
         $keyword = is_string($keyword) ? trim($keyword) : '';
 
@@ -81,6 +84,7 @@ class ClubSuggestService
                 $creatorName = $club->relationLoaded('creator') && $club->creator
                     ? $club->creator->full_name
                     : User::where('id', $club->created_by)->value('full_name');
+
                 return $creatorName !== null && stripos($creatorName, $keyword) !== false;
             });
             $result = new EloquentCollection($matched->values()->all());
@@ -105,13 +109,13 @@ class ClubSuggestService
      */
     private function attachDistance(EloquentCollection $clubs, float $lat, float $lng): void
     {
-        $haversine = "(6371 * acos(cos(radians(?))
+        $haversine = '(6371 * acos(cos(radians(?))
                 * cos(radians(latitude))
                 * cos(radians(longitude) - radians(?))
                 + sin(radians(?))
-                * sin(radians(latitude))))";
+                * sin(radians(latitude))))';
 
-        $ids = $clubs->filter(fn($c) => $c->latitude !== null && $c->longitude !== null && !isset($c->distance))->pluck('id')->all();
+        $ids = $clubs->filter(fn ($c) => $c->latitude !== null && $c->longitude !== null && !isset($c->distance))->pluck('id')->all();
         if (empty($ids)) {
             return;
         }
@@ -185,6 +189,7 @@ class ClubSuggestService
                 $result[] = $c;
             }
         }
+
         return new EloquentCollection($result);
     }
 
@@ -264,7 +269,7 @@ class ClubSuggestService
 
         // Step 3: hydrate + sort + cap
         $byId = $ranked->keyBy('club_id');
-        $hydrated = new EloquentCollection();
+        $hydrated = new EloquentCollection;
         foreach ($ids as $id) {
             if (!isset($clubs[$id])) {
                 continue;
@@ -299,11 +304,11 @@ class ClubSuggestService
         $minLng = $lng - $kmToDegLng - 0.5;
         $maxLng = $lng + $kmToDegLng + 0.5;
 
-        $haversine = "(6371 * acos(cos(radians(?))
+        $haversine = '(6371 * acos(cos(radians(?))
                 * cos(radians(latitude))
                 * cos(radians(longitude) - radians(?))
                 + sin(radians(?))
-                * sin(radians(latitude))))";
+                * sin(radians(latitude))))';
 
         $rows = DB::table('clubs')
             ->whereBetween('latitude', [$minLat, $maxLat])
@@ -328,7 +333,7 @@ class ClubSuggestService
         $clubs = Club::query()->whereIn('id', $ids)->get()->keyBy('id');
         $distanceById = $rows->pluck('distance', 'id');
 
-        $result = new EloquentCollection();
+        $result = new EloquentCollection;
         foreach ($ids as $id) {
             if (!isset($clubs[$id])) {
                 continue;
@@ -339,6 +344,7 @@ class ClubSuggestService
             $club->setAttribute('category_text', 'CLB gần bạn');
             $result->push($club);
         }
+
         return $result->values();
     }
 
@@ -349,6 +355,7 @@ class ClubSuggestService
             return null;
         }
         $score = $user->vnduprScoresBySport(Sport::PICKLEBALL_ID)->max('score_value');
+
         return $score !== null ? (float) $score : null;
     }
 }

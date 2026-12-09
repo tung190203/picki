@@ -24,7 +24,9 @@ class TournamentFundContribution extends Model
     ];
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_CONFIRMED = 'confirmed';
+
     const STATUS_REJECTED = 'rejected';
 
     public function collection()

@@ -7,10 +7,11 @@
 
 require __DIR__ . '/../vendor/autoload.php';
 $app = require_once __DIR__ . '/../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 use App\Models\Club\Club;
 use App\Models\Club\ClubGuestProfile;
+use Illuminate\Contracts\Console\Kernel;
 
 $baseUrl = 'http://localhost:8000';
 $endpoint = '/api/search';
@@ -22,6 +23,7 @@ function fetch(string $url): array
     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
     $body = curl_exec($ch);
     curl_close($ch);
+
     return json_decode($body, true) ?? [];
 }
 
@@ -46,9 +48,9 @@ $url = "$baseUrl$endpoint?tab=user&sub_tab=same_club&per_page=20&page=1&club_id=
 $resp = fetch($url);
 
 $items = $resp['data']['data'] ?? [];
-$guests = array_values(array_filter($items, fn($i) => !empty($i['is_guest'])));
+$guests = array_values(array_filter($items, fn ($i) => !empty($i['is_guest'])));
 
-echo "API returned " . count($items) . " total items, " . count($guests) . " CLB guest(s)\n";
+echo 'API returned ' . count($items) . ' total items, ' . count($guests) . " CLB guest(s)\n";
 
 if (count($guests) !== $expectedGuests->count()) {
     fwrite(STDERR, "FAIL: expected {$expectedGuests->count()} guests, got " . count($guests) . "\n");
@@ -58,7 +60,7 @@ if (count($guests) !== $expectedGuests->count()) {
 // Each guest must have id, full_name, is_guest=true, club_guest_profile_id
 foreach ($guests as $g) {
     if (!isset($g['id'], $g['full_name'], $g['is_guest'], $g['club_guest_profile_id']) || $g['is_guest'] !== true) {
-        fwrite(STDERR, "FAIL: guest item missing fields: " . json_encode($g) . "\n");
+        fwrite(STDERR, 'FAIL: guest item missing fields: ' . json_encode($g) . "\n");
         exit(1);
     }
 }
@@ -67,8 +69,8 @@ foreach ($guests as $g) {
 $url2 = "$baseUrl$endpoint?tab=user&sub_tab=same_club&per_page=20&page=2&club_id=$clubId";
 $resp2 = fetch($url2);
 $page2Items = $resp2['data']['data'] ?? [];
-$page2Guests = array_values(array_filter($page2Items, fn($i) => !empty($i['is_guest'])));
-echo "Page 2 returned " . count($page2Items) . " items, " . count($page2Guests) . " guest(s)\n";
+$page2Guests = array_values(array_filter($page2Items, fn ($i) => !empty($i['is_guest'])));
+echo 'Page 2 returned ' . count($page2Items) . ' items, ' . count($page2Guests) . " guest(s)\n";
 
 if (count($page2Guests) > 0) {
     fwrite(STDERR, "FAIL: page 2 should not have CLB guests (would duplicate)\n");
@@ -78,7 +80,7 @@ if (count($page2Guests) > 0) {
 // non-same_club subtab must not return guests
 $url3 = "$baseUrl$endpoint?tab=user&sub_tab=all&per_page=20&page=1&club_id=$clubId";
 $resp3 = fetch($url3);
-$allGuests = array_values(array_filter($resp3['data']['data'] ?? [], fn($i) => !empty($i['is_guest'])));
+$allGuests = array_values(array_filter($resp3['data']['data'] ?? [], fn ($i) => !empty($i['is_guest'])));
 if (count($allGuests) > 0) {
     fwrite(STDERR, "FAIL: non-same_club subtab should not return CLB guests\n");
     exit(1);

@@ -10,6 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class UserListResource extends JsonResource
 {
     private ?int $tournamentId = null;
+
     private ?int $miniTournamentId = null;
 
     private bool $includeSports = true;
@@ -30,12 +31,14 @@ class UserListResource extends JsonResource
     public function forTournament(?int $tournamentId): static
     {
         $this->tournamentId = $tournamentId;
+
         return $this;
     }
 
     public function forMiniTournament(?int $miniTournamentId): static
     {
         $this->miniTournamentId = $miniTournamentId;
+
         return $this;
     }
 
@@ -47,6 +50,7 @@ class UserListResource extends JsonResource
     {
         if (empty($userIds)) {
             self::$batchGuestStatuses = [];
+
             return;
         }
 
@@ -73,6 +77,7 @@ class UserListResource extends JsonResource
     {
         if (empty($userIds)) {
             self::$batchGuestStatuses = [];
+
             return;
         }
 
@@ -149,14 +154,14 @@ class UserListResource extends JsonResource
                 $this->includeSports,
                 fn () => UserSportResource::collection($this->whenLoaded('sports')) ?? []
             ),
-            'is_manager' => $this->whenPivotLoaded('club_members', fn() => (bool)$this->pivot->is_manager, false),
+            'is_manager' => $this->whenPivotLoaded('club_members', fn () => (bool) $this->pivot->is_manager, false),
             'rank_in_club' => $this->whenPivotLoaded(
                 'club_members',
                 fn () => $this->pivot->rank_in_club ?? null
             ),
             'is_anchor' => (bool) $this->is_anchor,
             'is_verify' => (bool) ($this->total_matches_has_anchor >= 10),
-            'is_guest'  => (bool) $this->is_guest,
+            'is_guest' => (bool) $this->is_guest,
             'guest_name' => $guestName,
             'guest_avatar' => $guestAvatar,
         ];

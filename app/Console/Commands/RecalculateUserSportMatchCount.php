@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 class RecalculateUserSportMatchCount extends Command
 {
     protected $signature = 'user-sport:recalculate-matches {--sport-id= : Recalculate only for specific sport ID}';
+
     protected $description = 'Recalculate total_matches for all user_sport records based on actual completed matches';
 
     public function handle(): int

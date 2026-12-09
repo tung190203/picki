@@ -24,8 +24,7 @@ class ClubMemberController extends Controller
 {
     public function __construct(
         protected ClubMemberManagementService $memberManagementService
-    ) {
-    }
+    ) {}
 
     public function index(GetMembersRequest $request, $clubId)
     {
@@ -38,7 +37,7 @@ class ClubMemberController extends Controller
 
         // Only call getMemberStatistics when it's the main page (not subsequent cursor pages)
         // For cursor pagination, statistics should be on the /statistics endpoint
-        $includeStats = ! $useCursor;
+        $includeStats = !$useCursor;
         $statistics = $includeStats
             ? $this->memberManagementService->getMemberStatistics($club)
             : null;
@@ -159,6 +158,7 @@ class ClubMemberController extends Controller
         try {
             if ($member->membership_status === ClubMembershipStatus::Pending && $member->invited_by === $userId) {
                 $this->memberManagementService->cancelInvitation($member, $userId);
+
                 return ResponseHelper::success([], 'Đã hủy lời mời tham gia CLB');
             }
 
@@ -167,6 +167,7 @@ class ClubMemberController extends Controller
             }
 
             $this->memberManagementService->kickMember($member, $userId);
+
             return ResponseHelper::success([], 'Đã đuổi thành viên khỏi CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -207,7 +208,7 @@ class ClubMemberController extends Controller
         // 🎯 Tùy theo phạm vi (scope)
         switch ($scope) {
             case 'club':
-                $query->whereHas('clubs', fn($q) => $q->where('clubs.id', $validated['source_club_id']));
+                $query->whereHas('clubs', fn ($q) => $q->where('clubs.id', $validated['source_club_id']));
                 break;
 
             case 'friends':
@@ -219,29 +220,29 @@ class ClubMemberController extends Controller
                             ->where('f1.user_id', $user->id)
                             ->where('f1.followable_type', User::class);
                     })
-                    ->whereExists(function ($sub) use ($user) {
-                        $sub->select(DB::raw(1))
-                            ->from('follows as f2')
-                            ->whereColumn('f2.user_id', 'users.id')
-                            ->where('f2.followable_id', $user->id)
-                            ->where('f2.followable_type', User::class);
-                    });
-                })
-                ->orWhere(function ($q) use ($user) {
-                    $q->where('users.id', '!=', $user->id)
                         ->whereExists(function ($sub) use ($user) {
                             $sub->select(DB::raw(1))
-                                ->from('club_members as cm1')
-                                ->join('club_members as cm2', 'cm1.club_id', '=', 'cm2.club_id')
-                                ->whereColumn('cm1.user_id', 'users.id')
-                                ->where('cm1.user_id', '!=', $user->id)
-                                ->where('cm1.membership_status', 'joined')
-                                ->where('cm1.status', 'active')
-                                ->where('cm2.user_id', $user->id)
-                                ->where('cm2.membership_status', 'joined')
-                                ->where('cm2.status', 'active');
+                                ->from('follows as f2')
+                                ->whereColumn('f2.user_id', 'users.id')
+                                ->where('f2.followable_id', $user->id)
+                                ->where('f2.followable_type', User::class);
                         });
-                });
+                })
+                    ->orWhere(function ($q) use ($user) {
+                        $q->where('users.id', '!=', $user->id)
+                            ->whereExists(function ($sub) use ($user) {
+                                $sub->select(DB::raw(1))
+                                    ->from('club_members as cm1')
+                                    ->join('club_members as cm2', 'cm1.club_id', '=', 'cm2.club_id')
+                                    ->whereColumn('cm1.user_id', 'users.id')
+                                    ->where('cm1.user_id', '!=', $user->id)
+                                    ->where('cm1.membership_status', 'joined')
+                                    ->where('cm1.status', 'active')
+                                    ->where('cm2.user_id', $user->id)
+                                    ->where('cm2.membership_status', 'joined')
+                                    ->where('cm2.status', 'active');
+                            });
+                    });
                 break;
 
             case 'area':
@@ -249,13 +250,13 @@ class ClubMemberController extends Controller
                 $lng = $validated['lng'];
                 $radius = $validated['radius'];
 
-                $haversine = "(6371 * acos(
+                $haversine = '(6371 * acos(
                         cos(radians(?))
                         * cos(radians(users.latitude))
                         * cos(radians(users.longitude) - radians(?))
                         + sin(radians(?))
                         * sin(radians(users.latitude))
-                    ))";
+                    ))';
 
                 $query->whereNotNull('users.latitude')
                     ->whereNotNull('users.longitude')
@@ -263,12 +264,12 @@ class ClubMemberController extends Controller
                         $lat,
                         $lng,
                         $lat,
-                        $radius
+                        $radius,
                     ])
                     ->orderByRaw("$haversine asc", [
                         $lat,
                         $lng,
-                        $lat
+                        $lat,
                     ]);
                 break;
             case 'all':
@@ -279,7 +280,7 @@ class ClubMemberController extends Controller
         if ($scope !== 'all') {
             $query->whereIn('users.visibility', [
                 User::VISIBILITY_PUBLIC,
-                User::VISIBILITY_FRIEND_ONLY
+                User::VISIBILITY_FRIEND_ONLY,
             ]);
         } else {
             $query->whereIn('users.visibility', [User::VISIBILITY_PUBLIC]);
@@ -316,8 +317,8 @@ class ClubMemberController extends Controller
                         'sport_name' => $userSport->sport?->name,
                         'scores' => [
                             'personal_score' => $scores['personal_score'] ?? '0.000',
-                            'dupr_score'     => $scores['dupr_score'] ?? '0.000',
-                            'vndupr_score'   => $scores['vndupr_score'] ?? '0.000',
+                            'dupr_score' => $scores['dupr_score'] ?? '0.000',
+                            'vndupr_score' => $scores['vndupr_score'] ?? '0.000',
                         ],
                     ];
                 }),
@@ -329,9 +330,9 @@ class ClubMemberController extends Controller
             'result' => $candidates,
         ], 'Danh sách ứng viên', 200, [
             'current_page' => $paginated->currentPage(),
-            'last_page'    => $paginated->lastPage(),
-            'per_page'     => $paginated->perPage(),
-            'total'        => $paginated->total(),
+            'last_page' => $paginated->lastPage(),
+            'per_page' => $paginated->perPage(),
+            'total' => $paginated->total(),
         ]);
     }
 

@@ -12,7 +12,6 @@ use App\Models\Tournament;
 use App\Models\TournamentType;
 use App\Models\User;
 use App\Models\UserAchievement;
-use App\Services\Club\UserAchievementRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

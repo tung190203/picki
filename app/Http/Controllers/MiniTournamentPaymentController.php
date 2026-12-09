@@ -7,31 +7,28 @@ use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\PaymentConfirmed;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MiniParticipantPaymentResource;
-use App\Http\Resources\MiniTournamentResource;
 use App\Models\Club\ClubFundContribution;
 use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
-
 use App\Notifications\PaymentConfirmedNotification;
 use App\Notifications\PaymentRejectedNotification;
 use App\Notifications\PaymentReminderNotification;
 use App\Services\Club\ClubFundContributionService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Exception;
 use Throwable;
 
 class MiniTournamentPaymentController extends Controller
 {
     public function __construct(
         protected ClubFundContributionService $fundContributionService,
-    ) {
-    }
+    ) {}
 
     /**
      * Lấy chi tiết khoản thu phí của kèo
@@ -51,10 +48,10 @@ class MiniTournamentPaymentController extends Controller
             ->get();
 
         // Group payments by status
-        $pendingPayments = $payments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_PENDING);
-        $paidPayments = $payments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_PAID);
-        $confirmedPayments = $payments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_CONFIRMED);
-        $rejectedPayments = $payments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_REJECTED);
+        $pendingPayments = $payments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_PENDING);
+        $paidPayments = $payments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_PAID);
+        $confirmedPayments = $payments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_CONFIRMED);
+        $rejectedPayments = $payments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_REJECTED);
 
         $organizerIds = $miniTournament->staff()
             ->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER)
@@ -73,8 +70,8 @@ class MiniTournamentPaymentController extends Controller
                     $feePerPerson = $miniTournament->final_fee_per_person;
                 } else {
                     // Chia tự động: tổng tiền / số người đã confirmed
-                $participantCount = $miniTournament->participants()->where('is_confirmed', true)->count();
-                $feePerPerson = $participantCount > 0 ? round($miniTournament->fee_amount / $participantCount) : 0;
+                    $participantCount = $miniTournament->participants()->where('is_confirmed', true)->count();
+                    $feePerPerson = $participantCount > 0 ? round($miniTournament->fee_amount / $participantCount) : 0;
                 }
             } else {
                 // Tiền cố định mỗi người
@@ -90,7 +87,7 @@ class MiniTournamentPaymentController extends Controller
         // Đảm bảo organizer luôn có payment record STATUS_CONFIRMED (khi auto_split_fee = false)
         if ($miniTournament->has_fee && !$miniTournament->auto_split_fee && !$miniTournament->use_club_fund) {
             foreach ($organizerIds as $orgId) {
-                $hasPayment = $payments->contains(fn($p) => $p->user_id === $orgId);
+                $hasPayment = $payments->contains(fn ($p) => $p->user_id === $orgId);
                 if (!$hasPayment) {
                     $existingParticipant = MiniParticipant::where('mini_tournament_id', $miniTournamentId)
                         ->where('user_id', $orgId)
@@ -119,10 +116,10 @@ class MiniTournamentPaymentController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $confirmedPayments = $allRefreshedPayments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_CONFIRMED);
-        $pendingPayments = $allRefreshedPayments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_PENDING);
-        $paidPayments = $allRefreshedPayments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_PAID);
-        $rejectedPayments = $allRefreshedPayments->filter(fn($p) => $p->status === MiniParticipantPayment::STATUS_REJECTED);
+        $confirmedPayments = $allRefreshedPayments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_CONFIRMED);
+        $pendingPayments = $allRefreshedPayments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_PENDING);
+        $paidPayments = $allRefreshedPayments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_PAID);
+        $rejectedPayments = $allRefreshedPayments->filter(fn ($p) => $p->status === MiniParticipantPayment::STATUS_REJECTED);
 
         // total_expected = tổng phí kỳ vọng (đã trừ organizer vì họ CONFIRMED)
         $organizerCount = count($organizerIds);
@@ -294,6 +291,7 @@ class MiniTournamentPaymentController extends Controller
                     if ($existingPayment) {
                         if (in_array($existingPayment->status, [MiniParticipantPayment::STATUS_CONFIRMED])) {
                             DB::rollBack();
+
                             return ResponseHelper::error('Thanh toán của bạn đã được xác nhận, không thể cập nhật', 400);
                         }
 
@@ -343,6 +341,7 @@ class MiniTournamentPaymentController extends Controller
                     if ($existingGuestPayment) {
                         if ($existingGuestPayment->status === MiniParticipantPayment::STATUS_CONFIRMED) {
                             DB::rollBack();
+
                             return ResponseHelper::error("Thanh toán cho guest {$guest->guest_name} đã được xác nhận", 400);
                         }
 
@@ -407,6 +406,7 @@ class MiniTournamentPaymentController extends Controller
             if ($existingPayment) {
                 if (in_array($existingPayment->status, [MiniParticipantPayment::STATUS_CONFIRMED])) {
                     DB::rollBack();
+
                     return ResponseHelper::error('Thanh toán đã được xác nhận, không thể cập nhật', 400);
                 }
 
@@ -459,12 +459,12 @@ class MiniTournamentPaymentController extends Controller
                     ]);
                     $payment->user?->notify(new PaymentConfirmedNotification($payment));
                 }
-                }
+            }
 
             DB::commit();
 
-                // === Sync ClubFundContribution cho kèo CLB ===
-                $this->syncClubFundContributionForTournament($miniTournament, $userId, Auth::id(), $receiptImage);
+            // === Sync ClubFundContribution cho kèo CLB ===
+            $this->syncClubFundContributionForTournament($miniTournament, $userId, Auth::id(), $receiptImage);
 
             $message = $miniTournament->auto_approve
                 ? 'Thanh toán thành công, đã được xác nhận'
@@ -477,6 +477,7 @@ class MiniTournamentPaymentController extends Controller
             );
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi xử lý thanh toán');
         }
     }
@@ -533,6 +534,7 @@ class MiniTournamentPaymentController extends Controller
                 // Cập nhật payment record có sẵn
                 if ($payment->status === MiniParticipantPayment::STATUS_CONFIRMED) {
                     DB::rollBack();
+
                     return ResponseHelper::error('Thanh toán đã được xác nhận trước đó', 400);
                 }
 
@@ -598,6 +600,7 @@ class MiniTournamentPaymentController extends Controller
             );
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
         }
     }
@@ -635,6 +638,7 @@ class MiniTournamentPaymentController extends Controller
             foreach ($participants as $participant) {
                 if ($participant->payment_status === PaymentStatusEnum::CONFIRMED) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
                     continue;
                 }
 
@@ -645,6 +649,7 @@ class MiniTournamentPaymentController extends Controller
                 if ($payment) {
                     if ($payment->status === MiniParticipantPayment::STATUS_CONFIRMED) {
                         $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
                         continue;
                     }
                     $payment->update([
@@ -796,6 +801,7 @@ class MiniTournamentPaymentController extends Controller
             );
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
         }
     }
@@ -1010,6 +1016,7 @@ class MiniTournamentPaymentController extends Controller
                 );
             } catch (Throwable $e) {
                 DB::rollBack();
+
                 return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
             }
         }
@@ -1058,11 +1065,6 @@ class MiniTournamentPaymentController extends Controller
      * Sync ClubFundContribution khi thanh toán kèo CLB.
      * Tạo/update ClubFundContribution CONFIRMED + ClubWalletTransaction IN nếu use_club_fund=true.
      * Đồng bộ receipt_url từ MiniParticipantPayment sang ClubFundContribution.
-     *
-     * @param  MiniTournament  $tournament
-     * @param  int  $userId
-     * @param  int  $confirmerId
-     * @param  string|null  $receiptUrl
      */
     private function syncClubFundContributionForTournament(
         MiniTournament $tournament,

@@ -18,20 +18,20 @@ class SearchCourtActiveTournamentsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-11 12:00:00'));
 
-        $location = (new CompetitionLocation())->forceFill([
+        $location = (new CompetitionLocation)->forceFill([
             'id' => 1,
             'name' => 'Sân Cầu Lông ABC',
             'address' => '123 Đường 1',
         ]);
 
-        $creator = (new User())->forceFill([
+        $creator = (new User)->forceFill([
             'id' => 99,
             'full_name' => 'John Doe',
             'avatar_url' => 'https://example.com/avatar.jpg',
         ]);
 
         // 1. Upcoming tournament (start in future)
-        $upcomingTour = (new Tournament())->forceFill([
+        $upcomingTour = (new Tournament)->forceFill([
             'id' => 101,
             'name' => 'Giải Sắp Diễn Ra',
             'status' => Tournament::OPEN,
@@ -41,7 +41,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $upcomingTour->setRelation('creator', $creator);
 
         // 2. Ongoing tournament (started yesterday, ends tomorrow)
-        $ongoingTour = (new Tournament())->forceFill([
+        $ongoingTour = (new Tournament)->forceFill([
             'id' => 102,
             'name' => 'Giải Đang Diễn Ra',
             'status' => Tournament::OPEN,
@@ -51,7 +51,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $ongoingTour->setRelation('creator', $creator);
 
         // 3. Past tournament (ended yesterday)
-        $pastTour = (new Tournament())->forceFill([
+        $pastTour = (new Tournament)->forceFill([
             'id' => 103,
             'name' => 'Giải Đã Kết Thúc',
             'status' => Tournament::OPEN,
@@ -61,7 +61,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $pastTour->setRelation('creator', $creator);
 
         // 4. Closed tournament
-        $closedTour = (new Tournament())->forceFill([
+        $closedTour = (new Tournament)->forceFill([
             'id' => 104,
             'name' => 'Giải Đã Đóng',
             'status' => Tournament::CLOSED,
@@ -70,7 +70,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         ]);
 
         // 5. Cancelled tournament
-        $cancelledTour = (new Tournament())->forceFill([
+        $cancelledTour = (new Tournament)->forceFill([
             'id' => 105,
             'name' => 'Giải Đã Hủy',
             'status' => Tournament::CANCELLED,
@@ -79,7 +79,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         ]);
 
         // 6. Null end_date but old start_date (abandoned)
-        $oldNullEndTour = (new Tournament())->forceFill([
+        $oldNullEndTour = (new Tournament)->forceFill([
             'id' => 106,
             'name' => 'Giải Cũ Không Có End Date',
             'status' => Tournament::OPEN,
@@ -89,7 +89,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
 
         // --- Mini Tournaments ---
         // 7. Upcoming mini tournament
-        $upcomingMini = (new MiniTournament())->forceFill([
+        $upcomingMini = (new MiniTournament)->forceFill([
             'id' => 201,
             'name' => 'Kèo Sắp Diễn Ra',
             'status' => MiniTournament::STATUS_OPEN,
@@ -99,7 +99,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $upcomingMini->setRelation('creator', $creator);
 
         // 8. Ongoing mini tournament (started 1 hour ago, ends in 1 hour)
-        $ongoingMini = (new MiniTournament())->forceFill([
+        $ongoingMini = (new MiniTournament)->forceFill([
             'id' => 202,
             'name' => 'Kèo Đang Diễn Ra',
             'status' => MiniTournament::STATUS_OPEN,
@@ -109,7 +109,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $ongoingMini->setRelation('creator', $creator);
 
         // 9. Past mini tournament (ended 1 hour ago)
-        $pastMini = (new MiniTournament())->forceFill([
+        $pastMini = (new MiniTournament)->forceFill([
             'id' => 203,
             'name' => 'Kèo Đã Kết Thúc',
             'status' => MiniTournament::STATUS_OPEN,
@@ -118,7 +118,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         ]);
 
         // 10. Finished session status
-        $finishedMini = (new MiniTournament())->forceFill([
+        $finishedMini = (new MiniTournament)->forceFill([
             'id' => 204,
             'name' => 'Kèo Đã Xong Session',
             'status' => MiniTournament::STATUS_OPEN,
@@ -128,7 +128,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         ]);
 
         // 11. Closed mini tournament
-        $closedMini = (new MiniTournament())->forceFill([
+        $closedMini = (new MiniTournament)->forceFill([
             'id' => 205,
             'name' => 'Kèo Đã Đóng',
             'status' => MiniTournament::STATUS_CLOSED,
@@ -194,7 +194,7 @@ class SearchCourtActiveTournamentsTest extends TestCase
         $this->assertNotNull($firstMini['created_by']);
 
         // Test with un-loaded relations
-        $emptyLocation = (new CompetitionLocation())->forceFill([
+        $emptyLocation = (new CompetitionLocation)->forceFill([
             'id' => 2,
             'name' => 'Sân Trống',
         ]);

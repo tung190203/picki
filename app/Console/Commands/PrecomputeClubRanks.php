@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Club\Club;
 use App\Services\Club\ClubLeaderboardService;
 use Illuminate\Console\Command;
 
@@ -21,7 +20,7 @@ class PrecomputeClubRanks extends Command
 
         $ranks = $leaderboardService->precomputeMonthlyClubRanks($month, $year);
 
-        $this->info("Computed ranks for " . count($ranks) . " clubs (Year: {$year}, Month: {$month})");
+        $this->info('Computed ranks for ' . count($ranks) . " clubs (Year: {$year}, Month: {$month})");
 
         return Command::SUCCESS;
     }

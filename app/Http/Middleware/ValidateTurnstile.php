@@ -3,11 +3,11 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
-use Exception;
 
 class ValidateTurnstile
 {
@@ -28,15 +28,15 @@ class ValidateTurnstile
             return $next($request);
         }
 
-        $token = $request->input('cf-turnstile-response') 
-            ?: $request->input('turnstile_token') 
+        $token = $request->input('cf-turnstile-response')
+            ?: $request->input('turnstile_token')
             ?: $request->header('X-Turnstile-Token');
 
         if (!$token) {
             return response()->json([
                 'success' => false,
                 'message' => 'Vui lòng hoàn thành xác thực an toàn (Turnstile token thiếu).',
-                'status_code' => 'TURNSTILE_TOKEN_MISSING'
+                'status_code' => 'TURNSTILE_TOKEN_MISSING',
             ], 422);
         }
 
@@ -50,14 +50,14 @@ class ValidateTurnstile
             if (!$response->successful() || !$response->json('success')) {
                 Log::warning('Turnstile verification failed', [
                     'ip' => $request->ip(),
-                    'errors' => $response->json('error-codes')
+                    'errors' => $response->json('error-codes'),
                 ]);
 
                 return response()->json([
                     'success' => false,
                     'message' => 'Xác thực an toàn không thành công. Vui lòng thử lại.',
                     'status_code' => 'TURNSTILE_VERIFICATION_FAILED',
-                    'errors' => $response->json('error-codes')
+                    'errors' => $response->json('error-codes'),
                 ], 422);
             }
         } catch (Exception $e) {

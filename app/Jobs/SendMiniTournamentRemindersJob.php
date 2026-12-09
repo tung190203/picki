@@ -2,15 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Models\MiniTournament;
+use App\Models\MiniTournamentUserNotification;
+use App\Notifications\MiniTournamentReminder;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use App\Models\MiniTournament;
-use App\Models\MiniTournamentUserNotification;
-use App\Notifications\MiniTournamentReminder;
-use Carbon\Carbon;
 
 class SendMiniTournamentRemindersJob implements ShouldQueue
 {

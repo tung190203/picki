@@ -11,7 +11,7 @@ enum PaymentMethod: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Cash => 'Tiền mặt',
             self::BankTransfer => 'Chuyển khoản',
             self::QrCode => 'QR Code',

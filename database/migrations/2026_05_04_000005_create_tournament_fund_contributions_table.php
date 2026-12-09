@@ -20,7 +20,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('tournament_fund_collection_id', 'tfc_tournament_fund_collection_id_foreign')
-                  ->references('id')->on('tournament_fund_collections')->cascadeOnDelete();
+                ->references('id')->on('tournament_fund_collections')->cascadeOnDelete();
             $table->foreign('user_id', 'tfc_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
             $table->foreign('created_by', 'tfc_created_by_foreign')->references('id')->on('users')->nullOnDelete();
         });

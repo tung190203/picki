@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Helpers\ResponseHelper;
+use App\Http\Controllers\Controller;
 use App\Services\Admin\SettingsService;
 use Illuminate\Http\Request;
 
@@ -16,6 +16,7 @@ class SettingsController extends Controller
     public function index()
     {
         $settings = $this->settingsService->get();
+
         return ResponseHelper::single($settings, 'Lay settings thanh cong');
     }
 
@@ -47,6 +48,7 @@ class SettingsController extends Controller
     public function mapProvider()
     {
         $data = $this->settingsService->getMapProvider();
+
         return ResponseHelper::success($data, 'Lay map provider settings thanh cong');
     }
 }

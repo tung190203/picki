@@ -21,7 +21,7 @@ class NotificationTemplateResource extends JsonResource
             'recipient_type_label' => $this->recipient_type?->label(),
             'recipient_config' => $this->recipient_config,
             'created_by' => $this->created_by,
-            'creator_name' => $this->whenLoaded('creator', fn() => $this->creator?->full_name),
+            'creator_name' => $this->whenLoaded('creator', fn () => $this->creator?->full_name),
             'created_at' => $this->created_at?->toIsoString(),
             'updated_at' => $this->updated_at?->toIsoString(),
         ];

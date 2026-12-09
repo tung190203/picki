@@ -3,8 +3,8 @@
 namespace App\Models\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +15,7 @@ class ClubMember extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'club_members';
+
     protected $perPage = 10;
 
     protected $fillable = [

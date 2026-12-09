@@ -25,7 +25,6 @@ use App\Services\GeocodingService;
 use App\Services\ImageOptimizationService;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -40,7 +39,9 @@ class UserController extends Controller
     {
         $this->imageService = $imageService;
     }
+
     private const VALIDATION_RULE = 'nullable';
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -105,7 +106,7 @@ class UserController extends Controller
             'same_club_id',
             'verify_profile',
             'achievement',
-        ])->some(fn($key) => $request->filled($key));
+        ])->some(fn ($key) => $request->filled($key));
 
         if (
             !$hasFilter &&
@@ -144,10 +145,10 @@ class UserController extends Controller
                 'data' => MapUserResource::collection($users),
                 'meta' => [
                     'current_page' => 1,
-                    'per_page'     => $users->count(),
-                    'total'        => $users->count(),
-                    'last_page'    => 1,
-                    'map_mode'     => true,
+                    'per_page' => $users->count(),
+                    'total' => $users->count(),
+                    'last_page' => 1,
+                    'map_mode' => true,
                 ],
             ], 'Lấy danh sách người dùng thành công');
         }
@@ -176,9 +177,9 @@ class UserController extends Controller
 
         $meta = [
             'current_page' => $paginated->currentPage(),
-            'per_page'     => $paginated->perPage(),
-            'total'        => $paginated->total(),
-            'last_page'    => $paginated->lastPage(),
+            'per_page' => $paginated->perPage(),
+            'total' => $paginated->total(),
+            'last_page' => $paginated->lastPage(),
         ];
 
         return ResponseHelper::success($data, 'Lấy danh sách người dùng thành công', 200, $meta);
@@ -219,10 +220,10 @@ class UserController extends Controller
         }
 
         $validated = $request->validate([
-            'role'   => 'nullable|array',
+            'role' => 'nullable|array',
             'role.*' => [Rule::enum(ClubMemberRole::class)],
             'per_page' => 'nullable|integer|min:1|max:100',
-            'page'   => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $query = Club::where(function ($q) use ($user, $validated) {
@@ -231,8 +232,8 @@ class UserController extends Controller
             $roleFilter = $validated['role'] ?? null;
             $q->orWhereHas('members', function ($q2) use ($user, $roleFilter) {
                 $q2->where('user_id', $user->id)
-                   ->where('membership_status', ClubMembershipStatus::Joined)
-                   ->where('status', ClubMemberStatus::Active);
+                    ->where('membership_status', ClubMembershipStatus::Joined)
+                    ->where('status', ClubMemberStatus::Active);
                 if ($roleFilter) {
                     $q2->whereIn('role', $roleFilter);
                 }
@@ -253,24 +254,25 @@ class UserController extends Controller
             200,
             [
                 'current_page' => $clubs->currentPage(),
-                'last_page'    => $clubs->lastPage(),
-                'per_page'     => $clubs->perPage(),
-                'total'        => $clubs->total(),
+                'last_page' => $clubs->lastPage(),
+                'per_page' => $clubs->perPage(),
+                'total' => $clubs->total(),
             ]
         );
     }
+
     public function update(Request $request)
     {
         $authUser = $request->user();
 
         // Xác định target user trước validation để phone unique check đúng user
         $targetUserId = $request->input('user_id');
-        if ($targetUserId && (int)$targetUserId !== $authUser->id && !$authUser->is_super_admin) {
+        if ($targetUserId && (int) $targetUserId !== $authUser->id && !$authUser->is_super_admin) {
             return ResponseHelper::error('Bạn không có quyền cập nhật thông tin người dùng khác', 403);
         }
         // Nếu là superadmin update user khác, dùng user_id từ request
         // Nếu không có user_id hoặc là chính mình, dùng authUser->id
-        if (!$targetUserId || (int)$targetUserId === $authUser->id) {
+        if (!$targetUserId || (int) $targetUserId === $authUser->id) {
             $targetUserId = $authUser->id;
         }
 
@@ -308,6 +310,7 @@ class UserController extends Controller
 
         if (empty($data) && !$hasFileUploads && !$hasSportUpdate) {
             $user->refresh();
+
             return ResponseHelper::success(
                 new UserResource($user->load('sports', 'clubs')),
                 'Cập nhật thông tin thành công'
@@ -462,6 +465,7 @@ class UserController extends Controller
 
         return ResponseHelper::success(null, 'Xóa người dùng thành công');
     }
+
     public function changeEmail(Request $request)
     {
         $request->validate([
@@ -477,7 +481,7 @@ class UserController extends Controller
 
         if (!Hash::check($request->password, $user->password)) {
             return ResponseHelper::error('Mật khẩu không đúng', 401, [
-                'status_code' => 'INVALID_PASSWORD'
+                'status_code' => 'INVALID_PASSWORD',
             ]);
         }
 
@@ -497,12 +501,12 @@ class UserController extends Controller
             Mail::to($request->new_email)->send(new VerifyNewEmailMail($otp));
         } catch (Exception $e) {
             return ResponseHelper::error('Không thể gửi email xác minh', 500, [
-                'status_code' => 'EMAIL_SEND_FAILED'
+                'status_code' => 'EMAIL_SEND_FAILED',
             ]);
         }
 
         return ResponseHelper::success([
-            'status_code' => 'OTP_SENT'
+            'status_code' => 'OTP_SENT',
         ], 'Mã OTP đã được gửi đến email mới');
     }
 
@@ -526,25 +530,25 @@ class UserController extends Controller
 
         if (!$record) {
             return ResponseHelper::error('Không tìm thấy mã xác minh', 404, [
-                'status_code' => 'OTP_NOT_FOUND'
+                'status_code' => 'OTP_NOT_FOUND',
             ]);
         }
 
         if ($record->otp !== $request->otp) {
             return ResponseHelper::error('Mã OTP không đúng', 400, [
-                'status_code' => 'OTP_INVALID'
+                'status_code' => 'OTP_INVALID',
             ]);
         }
 
         if (now()->greaterThan($record->expires_at)) {
             return ResponseHelper::error('Mã OTP đã hết hạn', 400, [
-                'status_code' => 'OTP_EXPIRED'
+                'status_code' => 'OTP_EXPIRED',
             ]);
         }
 
         if (User::where('email', $request->new_email)->where('id', '!=', $user->id)->exists()) {
             return ResponseHelper::error('Email đã được sử dụng', 400, [
-                'status_code' => 'EMAIL_EXISTS'
+                'status_code' => 'EMAIL_EXISTS',
             ]);
         }
 
@@ -558,7 +562,7 @@ class UserController extends Controller
 
         return ResponseHelper::success([
             'status_code' => 'COMPLETED',
-            'user' => new UserResource($user->loadFullRelations())
+            'user' => new UserResource($user->loadFullRelations()),
         ], 'Đổi email thành công');
     }
 
@@ -579,7 +583,7 @@ class UserController extends Controller
 
         if (!$record) {
             return ResponseHelper::error('Không tìm thấy yêu cầu đổi email', 404, [
-                'status_code' => 'REQUEST_NOT_FOUND'
+                'status_code' => 'REQUEST_NOT_FOUND',
             ]);
         }
 
@@ -598,12 +602,12 @@ class UserController extends Controller
             Mail::to($request->new_email)->send(new VerifyNewEmailMail($otp));
         } catch (Exception $e) {
             return ResponseHelper::error('Không thể gửi email xác minh', 500, [
-                'status_code' => 'EMAIL_SEND_FAILED'
+                'status_code' => 'EMAIL_SEND_FAILED',
             ]);
         }
 
         return ResponseHelper::success([
-            'status_code' => 'OTP_SENT'
+            'status_code' => 'OTP_SENT',
         ], 'Mã OTP mới đã được gửi');
     }
 
@@ -616,18 +620,18 @@ class UserController extends Controller
     public function tournamentsList(Request $request)
     {
         $validated = $request->validate([
-            'user_id'   => 'required|exists:users,id',
-            'sport_id'  => 'nullable|exists:sports,id',
-            'per_page'  => 'nullable|integer|min:1|max:200',
-            'page'      => 'nullable|integer|min:1',
+            'user_id' => 'required|exists:users,id',
+            'sport_id' => 'nullable|exists:sports,id',
+            'per_page' => 'nullable|integer|min:1|max:200',
+            'page' => 'nullable|integer|min:1',
             'date_from' => 'nullable|date',
-            'date_to'   => 'nullable|date|after_or_equal:date_from',
+            'date_to' => 'nullable|date|after_or_equal:date_from',
         ]);
 
         $userId = $validated['user_id'];
         $sportId = 1; // Luôn luôn dùng sport_id = 1
         $dateFrom = $validated['date_from'] ?? null;
-        $dateTo   = $validated['date_to'] ?? null;
+        $dateTo = $validated['date_to'] ?? null;
 
         // Lấy user đang request (auth)
         $authUserId = auth()->id();
@@ -638,24 +642,24 @@ class UserController extends Controller
         // Tính overview với filter thống nhất: loại trừ ongoing tournament và private (nếu xem profile người khác)
         $overview = $this->getUserTournamentOverview($userId, $isOwnProfile);
 
-            // Sort: open → upcoming → finished → canceled (ongoing tách riêng)
+        // Sort: open → upcoming → finished → canceled (ongoing tách riêng)
         $query = Tournament::query()
             ->with([
                 'createdBy', 'club', 'sport',
                 'tournamentStaffs', 'competitionLocation',
-                'teams' => fn($q) => $q->withCount(['members', 'guestMembers']),
+                'teams' => fn ($q) => $q->withCount(['members', 'guestMembers']),
                 'participants',
                 'tournamentTypes.groups.matches.homeTeam',
                 'tournamentTypes.groups.matches.awayTeam',
                 'tournamentTypes.groups.matches.results',
             ])
             ->where(function ($q) use ($userId) {
-                $q->whereHas('participants', fn($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true))
-                  ->orWhereHas('tournamentStaffs', fn($sq) => $sq->where('user_id', $userId)->whereIn('role', [1, 2]));
+                $q->whereHas('participants', fn ($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true))
+                    ->orWhereHas('tournamentStaffs', fn ($sq) => $sq->where('user_id', $userId)->whereIn('role', [1, 2]));
             })
-            ->when($sportId, fn($q) => $q->where('sport_id', $sportId))
-            ->when($dateFrom, fn($q) => $q->where('start_date', '>=', $dateFrom))
-            ->when($dateTo, fn($q) => $q->where('end_date', '<=', $dateTo))
+            ->when($sportId, fn ($q) => $q->where('sport_id', $sportId))
+            ->when($dateFrom, fn ($q) => $q->where('start_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->where('end_date', '<=', $dateTo))
             ->where('start_date', '<=', now())
             ->where('status', '!=', 1)
             ->where(function ($q) {
@@ -667,8 +671,8 @@ class UserController extends Controller
             //   - MIXED/ROUND_ROBIN: có bất kỳ trận nào chưa có kết quả
             ->where(function ($q) {
                 $q->where('status', '!=', 3)
-                  ->orWhereDoesntHave('tournamentTypes.groups.matches')
-                  ->orWhereRaw("NOT EXISTS (
+                    ->orWhereDoesntHave('tournamentTypes.groups.matches')
+                    ->orWhereRaw('NOT EXISTS (
                       SELECT 1 FROM tournament_types tt2
                       JOIN `groups` g2 ON g2.tournament_type_id = tt2.id
                       JOIN matches m2 ON m2.group_id = g2.id
@@ -680,10 +684,10 @@ class UserController extends Controller
                           tt2.format != ?
                           OR (tt2.format = ? AND m2.round != 4)
                         )
-                  )", [TournamentType::FORMAT_ELIMINATION, TournamentType::FORMAT_ELIMINATION]);
+                  )', [TournamentType::FORMAT_ELIMINATION, TournamentType::FORMAT_ELIMINATION]);
             })
             ->select('tournaments.*')
-            ->selectRaw("
+            ->selectRaw('
                 CASE
                     WHEN status = 2 THEN 0
                     WHEN status = 0 AND start_date > NOW() THEN 1
@@ -700,7 +704,7 @@ class UserController extends Controller
                     WHEN status IN (2, 0) THEN 0
                     ELSE 1
                 END AS date_sort_dir
-            ")
+            ')
             ->orderByRaw('sort_order ASC')
             ->orderByRaw('date_sort_dir ASC, sort_date DESC')
             ->orderBy('start_date', 'desc');
@@ -710,22 +714,22 @@ class UserController extends Controller
             ->with([
                 'createdBy', 'club', 'sport',
                 'tournamentStaffs', 'competitionLocation',
-                'teams' => fn($q) => $q->withCount(['members', 'guestMembers']),
+                'teams' => fn ($q) => $q->withCount(['members', 'guestMembers']),
                 'participants',
                 'tournamentTypes.groups.matches.homeTeam',
                 'tournamentTypes.groups.matches.awayTeam',
                 'tournamentTypes.groups.matches.results',
             ])
             ->where(function ($q) use ($userId) {
-                $q->whereHas('participants', fn($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true))
-                  ->orWhereHas('tournamentStaffs', fn($sq) => $sq->where('user_id', $userId)->whereIn('role', [1, 2]));
+                $q->whereHas('participants', fn ($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true))
+                    ->orWhereHas('tournamentStaffs', fn ($sq) => $sq->where('user_id', $userId)->whereIn('role', [1, 2]));
             })
-            ->when($sportId, fn($q) => $q->where('sport_id', $sportId))
+            ->when($sportId, fn ($q) => $q->where('sport_id', $sportId))
             ->whereRaw('status = 2 AND start_date <= NOW() AND end_date IS NOT NULL AND end_date >= NOW()')
             ->where(function ($q) {
-                $q->whereHas('tournamentTypes.groups.matches', fn($mq) => $mq->where('round', 4)->whereHas('results'))
-                  ->orWhereDoesntHave('tournamentTypes.groups.matches')
-                  ->orWhereDoesntHave('tournamentTypes', fn($tt) => $tt->where('format', TournamentType::FORMAT_ELIMINATION));
+                $q->whereHas('tournamentTypes.groups.matches', fn ($mq) => $mq->where('round', 4)->whereHas('results'))
+                    ->orWhereDoesntHave('tournamentTypes.groups.matches')
+                    ->orWhereDoesntHave('tournamentTypes', fn ($tt) => $tt->where('format', TournamentType::FORMAT_ELIMINATION));
             })
             ->orderBy('start_date', 'ASC')
             ->first();
@@ -742,16 +746,16 @@ class UserController extends Controller
         $tournaments = UserTournamentResource::collection($paginator->getCollection());
 
         $data = [
-            'overview'            => $overview,
+            'overview' => $overview,
             'current_tournament' => $ongoingTournament ? new UserTournamentResource($ongoingTournament) : null,
-            'tournaments'        => $tournaments,
+            'tournaments' => $tournaments,
         ];
 
         $meta = [
             'current_page' => $paginator->currentPage(),
-            'last_page'    => $paginator->lastPage(),
-            'per_page'    => $paginator->perPage(),
-            'total'       => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
         ];
 
         return ResponseHelper::paginated($data, $meta, 'Lấy lịch sử giải đấu thành công');
@@ -766,18 +770,18 @@ class UserController extends Controller
     public function miniTournamentsList(Request $request)
     {
         $validated = $request->validate([
-            'user_id'  => 'required|exists:users,id',
+            'user_id' => 'required|exists:users,id',
             'sport_id' => 'nullable|exists:sports,id',
             'per_page' => 'nullable|integer|min:1|max:200',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
             'date_from' => 'nullable|date',
-            'date_to'   => 'nullable|date|after_or_equal:date_from',
+            'date_to' => 'nullable|date|after_or_equal:date_from',
         ]);
 
         $userId = $validated['user_id'];
         $sportId = 1; // Luôn luôn dùng sport_id = 1
         $dateFrom = $validated['date_from'] ?? null;
-        $dateTo   = $validated['date_to'] ?? null;
+        $dateTo = $validated['date_to'] ?? null;
 
         $authUserId = auth()->id();
         $isOwnProfile = ($authUserId && $authUserId == $userId);
@@ -797,19 +801,19 @@ class UserController extends Controller
                 'miniTournamentStaffs',
             ])
             ->where(function ($q) use ($userId) {
-                $q->whereHas('participants', fn($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true)->whereNull('declined_at'))
-                  ->orWhereHas('miniTournamentStaffs', fn($sq) => $sq->where('user_id', $userId)->whereIn('role', [1]));
+                $q->whereHas('participants', fn ($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true)->whereNull('declined_at'))
+                    ->orWhereHas('miniTournamentStaffs', fn ($sq) => $sq->where('user_id', $userId)->whereIn('role', [1]));
             })
-            ->when($sportId, fn($q) => $q->where('sport_id', $sportId))
-            ->when($dateFrom, fn($q) => $q->where('start_time', '>=', $dateFrom))
-            ->when($dateTo, fn($q) => $q->where('end_time', '<=', $dateTo))
+            ->when($sportId, fn ($q) => $q->where('sport_id', $sportId))
+            ->when($dateFrom, fn ($q) => $q->where('start_time', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->where('end_time', '<=', $dateTo))
             ->where('start_time', '<=', now())
             ->where('status', '!=', 1)
             ->where(function ($q) {
                 $q->whereRaw('NOT (status = 2 AND start_time <= NOW() AND end_time IS NOT NULL AND end_time >= NOW())');
             })
             ->select('mini_tournaments.*')
-            ->selectRaw("
+            ->selectRaw('
                 CASE
                     WHEN status = 2 THEN 0
                     WHEN status = 0 AND start_time > NOW() THEN 1
@@ -826,7 +830,7 @@ class UserController extends Controller
                     WHEN status IN (2, 0) THEN 0
                     ELSE 1
                 END AS date_sort_dir
-            ")
+            ')
             ->orderByRaw('sort_order ASC')
             ->orderByRaw('date_sort_dir ASC, sort_date DESC')
             ->orderBy('start_time', 'desc');
@@ -843,10 +847,10 @@ class UserController extends Controller
                 'miniTournamentStaffs',
             ])
             ->where(function ($q) use ($userId) {
-                $q->whereHas('participants', fn($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true)->whereNull('declined_at'))
-                  ->orWhereHas('miniTournamentStaffs', fn($sq) => $sq->where('user_id', $userId)->whereIn('role', [1]));
+                $q->whereHas('participants', fn ($pq) => $pq->where('user_id', $userId)->where('is_confirmed', true)->whereNull('declined_at'))
+                    ->orWhereHas('miniTournamentStaffs', fn ($sq) => $sq->where('user_id', $userId)->whereIn('role', [1]));
             })
-            ->when($sportId, fn($q) => $q->where('sport_id', $sportId))
+            ->when($sportId, fn ($q) => $q->where('sport_id', $sportId))
             ->whereRaw('status = 2 AND start_time <= NOW() AND end_time IS NOT NULL AND end_time >= NOW()')
             ->orderBy('start_time', 'ASC')
             ->first();
@@ -863,16 +867,16 @@ class UserController extends Controller
         $miniTournaments = UserMiniTournamentResource::collection($paginator->getCollection());
 
         $data = [
-            'overview'                 => $overview,
+            'overview' => $overview,
             'current_mini_tournament' => $ongoingMiniTournament ? new UserMiniTournamentResource($ongoingMiniTournament) : null,
-            'mini_tournaments'        => $miniTournaments,
+            'mini_tournaments' => $miniTournaments,
         ];
 
         $meta = [
             'current_page' => $paginator->currentPage(),
-            'last_page'    => $paginator->lastPage(),
-            'per_page'    => $paginator->perPage(),
-            'total'       => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
         ];
 
         return ResponseHelper::paginated($data, $meta, 'Lấy lịch sử mini tournament thành công');
@@ -896,13 +900,10 @@ class UserController extends Controller
                   AND EXISTS (SELECT 1 FROM match_results mr WHERE mr.match_id = m.id)
             )";
         };
-        $hasElimination = fn (string $table): string =>
-            "EXISTS (SELECT 1 FROM tournament_types tt WHERE tt.tournament_id = {$table}.id AND tt.format = 2)";
-        $noMatches = fn (string $table): string =>
-            "NOT EXISTS (SELECT 1 FROM tournament_types tt JOIN `groups` g ON g.tournament_type_id = tt.id JOIN matches m ON m.group_id = g.id WHERE tt.tournament_id = {$table}.id)";
+        $hasElimination = fn (string $table): string => "EXISTS (SELECT 1 FROM tournament_types tt WHERE tt.tournament_id = {$table}.id AND tt.format = 2)";
+        $noMatches = fn (string $table): string => "NOT EXISTS (SELECT 1 FROM tournament_types tt JOIN `groups` g ON g.tournament_type_id = tt.id JOIN matches m ON m.group_id = g.id WHERE tt.tournament_id = {$table}.id)";
 
-        $finalMatchCondition = fn (string $table): string =>
-            "({$hasFinalMatchWithResult($table)} OR NOT {$hasElimination($table)} OR {$noMatches($table)})";
+        $finalMatchCondition = fn (string $table): string => "({$hasFinalMatchWithResult($table)} OR NOT {$hasElimination($table)} OR {$noMatches($table)})";
 
         // Lấy tournament IDs user tham gia với vai trò VDV (sport_id = 1, đã confirm, đã bắt đầu, không ongoing, không private nếu không phải chính mình)
         $tournamentIdsAsParticipant = DB::table('participants')
@@ -952,7 +953,7 @@ class UserController extends Controller
                     ->join('tournaments', 'tournament_types.tournament_id', '=', 'tournaments.id')
                     ->where(function ($q) use ($userTeamIds) {
                         $q->whereIn('matches.home_team_id', $userTeamIds)
-                          ->orWhereIn('matches.away_team_id', $userTeamIds);
+                            ->orWhereIn('matches.away_team_id', $userTeamIds);
                     })
                     ->where('matches.status', 'completed')
                     ->whereIn('tournaments.id', $tournamentIdsAsParticipant)
@@ -964,11 +965,11 @@ class UserController extends Controller
         }
 
         return [
-            'total_joined'   => $totalJoined,
-            'total_created'  => $totalCreated,
-            'total_matches'  => $totalMatches,
-            'total_win'      => $totalWin,
-            'total_lose'     => $totalLose,
+            'total_joined' => $totalJoined,
+            'total_created' => $totalCreated,
+            'total_matches' => $totalMatches,
+            'total_win' => $totalWin,
+            'total_lose' => $totalLose,
         ];
     }
 
@@ -1025,7 +1026,7 @@ class UserController extends Controller
                     ->join('mini_tournaments', 'mini_matches.mini_tournament_id', '=', 'mini_tournaments.id')
                     ->where(function ($q) use ($userMiniTeamIds) {
                         $q->whereIn('mini_matches.team1_id', $userMiniTeamIds)
-                          ->orWhereIn('mini_matches.team2_id', $userMiniTeamIds);
+                            ->orWhereIn('mini_matches.team2_id', $userMiniTeamIds);
                     })
                     ->where('mini_matches.status', 'completed')
                     ->whereIn('mini_tournaments.id', $miniTournamentIdsAsParticipant)
@@ -1037,11 +1038,11 @@ class UserController extends Controller
         }
 
         return [
-            'total_joined'   => $totalJoined,
-            'total_created'  => $totalCreated,
-            'total_matches'  => $totalMatches,
-            'total_win'      => $totalWin,
-            'total_lose'     => $totalLose,
+            'total_joined' => $totalJoined,
+            'total_created' => $totalCreated,
+            'total_matches' => $totalMatches,
+            'total_win' => $totalWin,
+            'total_lose' => $totalLose,
         ];
     }
 }

@@ -17,8 +17,8 @@ use App\Notifications\ClubDissolvedNotification;
 use App\Notifications\ClubRenamedNotification;
 use App\Services\ImageOptimizationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ClubService
@@ -27,8 +27,7 @@ class ClubService
         protected ImageOptimizationService $imageService,
         protected ClubMemberService $memberService,
         protected ClubWalletService $walletService
-    ) {
-    }
+    ) {}
 
     public function createClub(array $data, int $userId): Club
     {
@@ -81,7 +80,7 @@ class ClubService
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender']);
                 },
                 'profile',
-                'creator'
+                'creator',
             ]);
 
             return $club;
@@ -140,7 +139,7 @@ class ClubService
             }
         }
 
-        return DB::transaction(function () use ($club, $data, $userId) {
+        return DB::transaction(function () use ($club, $data) {
             $oldName = $club->name;
 
             $logoPath = $club->getRawOriginal('logo_url');
@@ -245,7 +244,7 @@ class ClubService
             }
 
             $profileFields = ['description', 'phone', 'email', 'website', 'city', 'province', 'country', 'footer', 'zalo_link', 'zalo_link_enabled', 'qr_zalo_enabled', 'qr_code_enabled'];
-            if (collect($profileFields)->some(fn($field) => isset($data[$field]))) {
+            if (collect($profileFields)->some(fn ($field) => isset($data[$field]))) {
                 if (!$profile) {
                     $profile = $club->profile;
                 }
@@ -317,7 +316,7 @@ class ClubService
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender']);
                 },
                 'profile',
-                'creator'
+                'creator',
             ]);
 
             return $club;
@@ -371,13 +370,14 @@ class ClubService
         }
 
         $club->restore();
-            $club->refresh()->load([
-                'members.user' => function ($q) {
-                    $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender']);
-                },
-                'profile',
-                'creator'
-            ]);
+        $club->refresh()->load([
+            'members.user' => function ($q) {
+                $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender']);
+            },
+            'profile',
+            'creator',
+        ]);
+
         return $club;
     }
 
@@ -423,7 +423,7 @@ class ClubService
     {
         $query = Club::select([
             'id', 'name', 'address', 'latitude', 'longitude', 'logo_url',
-            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at'
+            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at',
         ])
             ->with(['profile:id,club_id,cover_image_url,description'])
             ->withCount('activeMembers')
@@ -504,7 +504,7 @@ class ClubService
         $isSuperAdmin = $userId && User::isSuperAdmin($userId);
         $query = Club::select([
             'id', 'name', 'address', 'latitude', 'longitude', 'logo_url',
-            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at'
+            'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at',
         ])
             ->with(['profile:id,club_id,cover_image_url,description'])
             ->withCount('activeMembers')
@@ -644,21 +644,17 @@ class ClubService
 
         foreach ($clubs as $club) {
             $members = $memberships->get($club->id, collect());
-            $activeMember = $members->first(fn ($m) =>
-                $m->membership_status === ClubMembershipStatus::Joined && $m->status === ClubMemberStatus::Active
+            $activeMember = $members->first(fn ($m) => $m->membership_status === ClubMembershipStatus::Joined && $m->status === ClubMemberStatus::Active
             );
             $club->is_member = $activeMember !== null;
             $club->is_admin = $activeMember && $activeMember->role === ClubMemberRole::Admin;
-            $club->has_pending_request = $members->contains(fn ($m) =>
-                $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by === null
+            $club->has_pending_request = $members->contains(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by === null
             );
-            $club->has_invitation = $members->contains(fn ($m) =>
-                $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by !== null
+            $club->has_invitation = $members->contains(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by !== null
             );
 
             // Pre-load inviter info for getInvitedByInfo()
-            $pendingInvite = $members->first(fn ($m) =>
-                $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by !== null
+            $pendingInvite = $members->first(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending && $m->invited_by !== null
             );
             if ($pendingInvite && $pendingInvite->relationLoaded('invitedBy') && $pendingInvite->invitedBy) {
                 $inviter = $pendingInvite->invitedBy;
@@ -748,6 +744,7 @@ class ClubService
     public function verifyClub(Club $club, bool $isVerified): Club
     {
         $club->update(['is_verified' => $isVerified]);
+
         return $club->refresh();
     }
 
@@ -784,9 +781,6 @@ class ClubService
      * Aggregate MIN/MAX vndupr_score for active club members in a single query.
      * Avoids N+1 when ClubResource renders skill_level for multiple clubs.
      * Pre-sets $club->skill_level on each club so ClubResource reads it directly.
-     *
-     * @param Collection|array $clubs
-     * @return Collection|array
      */
     public function attachSkillLevel(Collection|array $clubs): Collection|array
     {

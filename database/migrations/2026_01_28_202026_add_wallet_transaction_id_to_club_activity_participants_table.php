@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('club_activity_participants', function (Blueprint $table) {
             $table->unsignedBigInteger('wallet_transaction_id')->nullable()->after('status');
-            
+
             $table->foreign('wallet_transaction_id')->references('id')->on('club_wallet_transactions')->onDelete('set null');
             $table->index('wallet_transaction_id');
         });

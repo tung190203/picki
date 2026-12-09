@@ -11,6 +11,7 @@ class CourtAssignment extends Model
     use HasFactory;
 
     public const UNIT_GROUP = 'group';
+
     public const UNIT_SLOT = 'slot';
 
     protected $fillable = [

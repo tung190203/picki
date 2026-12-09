@@ -5,13 +5,12 @@ namespace App\Services\TournamentType;
 use App\Models\Group;
 use App\Models\Matches;
 use App\Models\MatchResult;
+use App\Models\MatchStage;
 use App\Models\Team;
 use App\Models\TournamentType;
 use App\Services\TournamentService;
-use App\Services\TournamentType\GroupStandingRanker;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use App\Models\MatchStage;
 
 /**
  * Service tính toán CROSS-GROUP COMPARISON RANKING (read-only).
@@ -30,6 +29,7 @@ use App\Models\MatchStage;
 class CrossGroupComparisonService
 {
     public const CANDIDATE_TYPE_RUNNER_UP = 'runner_up';
+
     public const CANDIDATE_TYPE_THIRD_PLACE = 'third_place';
 
     /** Một trận đã hoàn thành có tỷ số đầy đủ → counted cho comparison. */
@@ -84,6 +84,7 @@ class CrossGroupComparisonService
             $payload = $this->notAppliedResponse();
             // Vẫn truyền enabled flag để FE biết có đang bật setting hay không.
             $payload['enabled'] = $evaluation['enabled'];
+
             return $payload;
         }
 
@@ -149,8 +150,8 @@ class CrossGroupComparisonService
                 'third_place_candidates' => $thirdPlaceCount,
             ],
             'candidates' => $rankedCandidates
-                ->filter(fn($c) => ($c['status'] ?? null) !== 'not_applicable')
-                ->map(fn($c) => $this->formatCandidate($c))
+                ->filter(fn ($c) => ($c['status'] ?? null) !== 'not_applicable')
+                ->map(fn ($c) => $this->formatCandidate($c))
                 ->values()
                 ->all(),
         ];
@@ -173,6 +174,7 @@ class CrossGroupComparisonService
     public function buildRankedCandidates(TournamentType $type, ?int $minimumGroupSize = null): Collection
     {
         $effectiveMin = $minimumGroupSize ?? 0;
+
         return $this->buildAndRankCandidates($type, $effectiveMin);
     }
 
@@ -186,13 +188,14 @@ class CrossGroupComparisonService
         $rankingRules = $this->extractRankingRules($type);
         $candidates = $this->buildCandidates($groups, $type, $rankingRules);
         $candidates = $this->buildComparisonStats($candidates, $minimumGroupSize, $rankingRules);
+
         return $this->rankCandidates($type, $candidates, $rankingRules);
     }
 
     /**
      * Build candidate detail cho một team cụ thể — dùng cho API 2.
      *
-     * @return array|null  null nếu team không phải candidate (không ở top 2/3 group)
+     * @return array|null null nếu team không phải candidate (không ở top 2/3 group)
      */
     public function buildTeamComparison(TournamentType $type, Team $team): ?array
     {
@@ -256,6 +259,7 @@ class CrossGroupComparisonService
     {
         $config = $type->format_specific_config ?? [];
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : (is_array($config) ? $config : []);
+
         return is_array($mainConfig['cross_group_ranking'] ?? null)
             ? $mainConfig['cross_group_ranking']
             : [];
@@ -267,6 +271,7 @@ class CrossGroupComparisonService
     protected function extractApplyTo(array $rawConfig): array
     {
         $normalized = $this->crossGroupRankingService->normalizeConfig($rawConfig);
+
         return $normalized['apply_to'] ?? [];
     }
 
@@ -281,7 +286,7 @@ class CrossGroupComparisonService
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : (is_array($config) ? $config : []);
 
         $rules = collect($mainConfig['ranking'] ?? [1, 2, 3, 4, 7])
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
 
         // ✅ Auto-fallback các rule thiết yếu cho cross-group comparison:
@@ -307,6 +312,7 @@ class CrossGroupComparisonService
         $config = $type->format_specific_config ?? [];
         $mainConfig = is_array($config) && isset($config[0]) ? $config[0] : (is_array($config) ? $config : []);
         $pool = $mainConfig['pool_stage'] ?? [];
+
         return max(0, (int) ($pool['num_advancing_teams'] ?? 0));
     }
 
@@ -327,8 +333,8 @@ class CrossGroupComparisonService
      *
      * Lưu ý: Kết quả LUÔN được đảm bảo >= numberOfGroups để mỗi bảng có ít nhất 1 Nhất vào round 2.
      *
-     * @param int $numAdvancing   Số đội đi tiếp / bảng (pool_stage.num_advancing_teams)
-     * @param int $numberOfGroups Số bảng
+     * @param  int  $numAdvancing  Số đội đi tiếp / bảng (pool_stage.num_advancing_teams)
+     * @param  int  $numberOfGroups  Số bảng
      */
     protected function getKnockoutSlots(int $numAdvancing, int $numberOfGroups): int
     {
@@ -364,9 +370,8 @@ class CrossGroupComparisonService
      * - `exclude_bottom_team_matches` KHÔNG ảnh hưởng thứ hạng nội bộ —
      *   chỉ ảnh hưởng stats dùng cho cross-group comparison (xử lý ở buildCandidateStats).
      *
-     * @param Collection<int,Group> $groups
-     * @param TournamentType $type
-     * @param array $rankingRules  Ranking rules đã chuẩn hóa
+     * @param  Collection<int,Group>  $groups
+     * @param  array  $rankingRules  Ranking rules đã chuẩn hóa
      */
     protected function buildCandidates(Collection $groups, TournamentType $type, array $rankingRules): Collection
     {
@@ -410,6 +415,7 @@ class CrossGroupComparisonService
     {
         return $candidates->map(function (array $candidate) use ($minimumGroupSize, $rankingRules) {
             $stats = $this->buildCandidateStats($candidate, $minimumGroupSize, $rankingRules);
+
             // attach stats back to candidate
             return array_merge($candidate, $stats);
         });
@@ -447,6 +453,7 @@ class CrossGroupComparisonService
         $original = $matches->count();
         $countedMatches = $matches->reject(function (Matches $m) use ($teamId, $excludedOpponentIds) {
             $opponentId = $m->home_team_id === $teamId ? $m->away_team_id : $m->home_team_id;
+
             return in_array($opponentId, $excludedOpponentIds, true);
         });
 
@@ -469,7 +476,7 @@ class CrossGroupComparisonService
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
                 $awayScore = (int) ($activeStage->cumulative_score_b ?? 0);
@@ -557,10 +564,10 @@ class CrossGroupComparisonService
      * Nếu 2 method xếp hạng khác nhau (do H2H phân biệt), team bị xếp "rank cuối" ở
      * đây sẽ KHÁC với team "Ba" thực sự → loại trận sai.
      *
-     * @param int $groupTeamCount     Số đội trong bảng
-     * @param int $minimumGroupSize   Minimum group size để comparison được apply
-     * @param array $rankingRules     Ranking rules đã chuẩn hóa (optional, fallback mặc định)
-     * @return int[]                  Danh sách opponent_id bị loại
+     * @param  int  $groupTeamCount  Số đội trong bảng
+     * @param  int  $minimumGroupSize  Minimum group size để comparison được apply
+     * @param  array  $rankingRules  Ranking rules đã chuẩn hóa (optional, fallback mặc định)
+     * @return int[] Danh sách opponent_id bị loại
      */
     protected function getExcludedOpponentIds(Group $group, int $groupTeamCount, int $minimumGroupSize, array $rankingRules = []): array
     {
@@ -618,22 +625,16 @@ class CrossGroupComparisonService
 
             foreach ($rankingRules as $ruleId) {
                 $cmp = match ($ruleId) {
-                    TournamentType::RANKING_WIN_DRAW_LOSE_POINTS =>
-                        $this->compareScalar($a, $b, 'points'),
-                    TournamentType::RANKING_WIN_RATE =>
-                        $this->compareScalar($a, $b, 'win_rate'),
-                    TournamentType::RANKING_SETS_WON =>
-                        $this->compareScalar($a, $b, 'sets_diff'),
-                    TournamentType::RANKING_POINTS_WON =>
-                        $this->compareScalar($a, $b, 'point_diff'),
+                    TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => $this->compareScalar($a, $b, 'points'),
+                    TournamentType::RANKING_WIN_RATE => $this->compareScalar($a, $b, 'win_rate'),
+                    TournamentType::RANKING_SETS_WON => $this->compareScalar($a, $b, 'sets_diff'),
+                    TournamentType::RANKING_POINTS_WON => $this->compareScalar($a, $b, 'point_diff'),
                     TournamentType::RANKING_GOALS_SCORED =>
                         // Tổng số bàn/điểm ghi được (DESC). Tie-breaker quan trọng
                         // vì Nhì/Ba chéo bảng không thể so H2H.
                         $this->compareScalar($a, $b, 'points_for'),
-                    TournamentType::RANKING_HEAD_TO_HEAD =>
-                        $this->compareHeadToHead($a, $b, $h2hMatrix),
-                    TournamentType::RANKING_RANDOM_DRAW =>
-                        $a['team_id'] <=> $b['team_id'],
+                    TournamentType::RANKING_HEAD_TO_HEAD => $this->compareHeadToHead($a, $b, $h2hMatrix),
+                    TournamentType::RANKING_RANDOM_DRAW => $a['team_id'] <=> $b['team_id'],
                     default => 0,
                 };
 
@@ -685,6 +686,7 @@ class CrossGroupComparisonService
         if ($av === $bv) {
             return 0;
         }
+
         return $bv <=> $av; // DESC
     }
 
@@ -712,6 +714,7 @@ class CrossGroupComparisonService
         if ($aWins === $bWins) {
             return 0;
         }
+
         return $aWins < $bWins ? 1 : -1; // người thắng nhiều hơn xếp trên
     }
 
@@ -736,6 +739,7 @@ class CrossGroupComparisonService
                 return false;
             }
         }
+
         return true;
     }
 
@@ -771,6 +775,7 @@ class CrossGroupComparisonService
                 $matrix[$pairKey]['wins'][$winner] = ($matrix[$pairKey]['wins'][$winner] ?? 0) + 1;
             }
         }
+
         return $matrix;
     }
 
@@ -797,9 +802,9 @@ class CrossGroupComparisonService
      *
      * Status gắn in-place giữ nguyên order từ rankCandidates.
      *
-     * @param int $knockoutSlots   Số slot knockout (= 2^n gần nhất)
-     * @param int $numberOfGroups  Số bảng (= số Nhất tự nhiên)
-     * @param int $totalFromPool   Tổng số đội từ pool stage (numAdvancing × numberOfGroups)
+     * @param  int  $knockoutSlots  Số slot knockout (= 2^n gần nhất)
+     * @param  int  $numberOfGroups  Số bảng (= số Nhất tự nhiên)
+     * @param  int  $totalFromPool  Tổng số đội từ pool stage (numAdvancing × numberOfGroups)
      */
     protected function assignQualifiedStatus(
         Collection $candidates,
@@ -878,6 +883,7 @@ class CrossGroupComparisonService
             } else {
                 $candidate['status'] = 'not_qualified';
             }
+
             return $candidate;
         });
     }
@@ -967,7 +973,7 @@ class CrossGroupComparisonService
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
                 $awayScore = (int) ($activeStage->cumulative_score_b ?? 0);
@@ -1052,11 +1058,11 @@ class CrossGroupComparisonService
             ->whereNotExists(function ($q) {
                 // Loại slot nào đã có REAL rule (is_virtual=false) cùng position.
                 $q->select(DB::raw(1))
-                  ->from('pool_advancement_rules as par')
-                  ->whereColumn('par.next_match_id', 'matches.id')
-                  ->where(function ($qq) {
-                      $qq->whereNull('par.is_virtual')->orWhere('par.is_virtual', false);
-                  });
+                    ->from('pool_advancement_rules as par')
+                    ->whereColumn('par.next_match_id', 'matches.id')
+                    ->where(function ($qq) {
+                        $qq->whereNull('par.is_virtual')->orWhere('par.is_virtual', false);
+                    });
             })
             ->where(function ($q) {
                 $q->whereNull('home_team_id')->orWhereNull('away_team_id');
@@ -1097,8 +1103,8 @@ class CrossGroupComparisonService
     {
         $min = min(array_filter($groupTeamCounts));
         $sizes = implode(', ', $groupTeamCounts);
+
         return "Các bảng có số đội: {$sizes}. Bảng nhỏ nhất có {$min} đội. "
             . 'Các trận gặp đội xếp cuối bảng ở các bảng lớn hơn được loại để so sánh công bằng.';
     }
-
 }

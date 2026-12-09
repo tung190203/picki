@@ -2,13 +2,12 @@
 
 namespace App\Services\Club;
 
-use App\Enums\ClubFundContributionStatus;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
-use App\Enums\ClubNotificationStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\PaymentStatusEnum;
+use App\Exceptions\BusinessException;
+use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubFundCollection;
 use App\Models\Club\ClubFundContribution;
@@ -16,15 +15,14 @@ use App\Models\Club\ClubMember;
 use App\Models\Follow;
 use App\Models\MiniTournament;
 use App\Models\User;
-use App\Jobs\SendPushJob;
 use App\Notifications\ClubInvitationDeclinedNotification;
 use App\Notifications\ClubJoinRequestApprovedNotification;
 use App\Notifications\ClubJoinRequestReceivedNotification;
 use App\Notifications\ClubJoinRequestRejectedNotification;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Exception;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ClubJoinRequestService
 {
@@ -60,6 +58,7 @@ class ClubJoinRequestService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -102,6 +101,7 @@ class ClubJoinRequestService
                         'reviewed_by' => null,
                         'reviewed_at' => null,
                     ]);
+
                     return $existing->fresh(['user' => function ($q) {
                         $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
                     }, 'club']);

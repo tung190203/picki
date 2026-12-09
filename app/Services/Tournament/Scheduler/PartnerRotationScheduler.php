@@ -2,8 +2,6 @@
 
 namespace App\Services\Tournament\Scheduler;
 
-use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
-use App\Services\Tournament\Scheduler\RoundBuilder;
 use InvalidArgumentException;
 
 /**
@@ -22,7 +20,7 @@ class PartnerRotationScheduler
     /**
      * Generate a partner rotation schedule for doubles format.
      *
-     * @param array $playerIds Array of MiniParticipant IDs
+     * @param  array  $playerIds  Array of MiniParticipant IDs
      * @return array{rounds: array, summary: array}
      */
     public function generate(array $playerIds): array
@@ -42,7 +40,7 @@ class PartnerRotationScheduler
         $rawRounds = RoundBuilder::buildPartnerRotationRounds($playerIds);
 
         // Step 3: Pair partnerships into doubles matches
-        $oppHistory = new OpponentHistoryTracker();
+        $oppHistory = new OpponentHistoryTracker;
         $byeCount = [];
         $rounds = [];
         $allMatches = [];
@@ -110,8 +108,6 @@ class PartnerRotationScheduler
     /**
      * Calculate how many matches each player participates in.
      *
-     * @param array $allMatches
-     * @param array $playerIds
      * @return array<int, int> [participantId => matchCount]
      */
     private function calculateMatchesPerPlayer(array $allMatches, array $playerIds): array

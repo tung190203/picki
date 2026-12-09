@@ -4,9 +4,9 @@ namespace App\Enums;
 
 /**
  * Player tier based on color ring and skill level.
- * 
+ *
  * Priority: Purple (highest) > Red > Yellow > Green (lowest)
- * 
+ *
  * Used for:
  * - Match quality assessment (prefer_high_tier_match)
  * - Tier scoring in balance calculations

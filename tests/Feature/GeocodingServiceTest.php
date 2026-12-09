@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\SystemSetting;
+use App\Services\Geocoding\GeocodingManager;
 use App\Services\Geocoding\GoongKeyResolver;
+use App\Services\Geocoding\GoongProvider;
+use App\Services\Geocoding\OsmProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 /**
@@ -55,7 +59,7 @@ class GeocodingServiceTest extends TestCase
             ], 200),
         ]);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $results = $manager->search('trung kinh');
 
         $this->assertCount(2, $results);
@@ -84,14 +88,14 @@ class GeocodingServiceTest extends TestCase
             },
         ]);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $manager->search('test');
     }
 
     public function test_search_goong_returns_empty_when_no_api_key(): void
     {
         // DB has no key, env has no key
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $results = $manager->search('test');
 
         $this->assertIsArray($results);
@@ -124,7 +128,7 @@ class GeocodingServiceTest extends TestCase
             ], 200),
         ]);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $result = $manager->placeDetail('abc123');
 
         $this->assertNotNull($result);
@@ -146,7 +150,7 @@ class GeocodingServiceTest extends TestCase
             'rsapi.goong.io/Geocode*' => Http::response(['results' => []], 200),
         ]);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $result = $manager->placeDetail('nonexistent');
 
         $this->assertNull($result);
@@ -236,40 +240,40 @@ class GeocodingServiceTest extends TestCase
     {
         config(['geocoder.driver' => 'goong']);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
 
         // Should not throw
         $provider = $manager->provider();
-        $this->assertInstanceOf(\App\Services\Geocoding\GoongProvider::class, $provider);
+        $this->assertInstanceOf(GoongProvider::class, $provider);
     }
 
     public function test_manager_resolves_osm_driver(): void
     {
         config(['geocoder.driver' => 'osm']);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
 
         $provider = $manager->provider();
-        $this->assertInstanceOf(\App\Services\Geocoding\OsmProvider::class, $provider);
+        $this->assertInstanceOf(OsmProvider::class, $provider);
     }
 
     public function test_manager_aliases_legacy_google_driver_to_goong(): void
     {
         config(['geocoder.driver' => 'google']);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
 
         $provider = $manager->provider();
-        $this->assertInstanceOf(\App\Services\Geocoding\GoongProvider::class, $provider);
+        $this->assertInstanceOf(GoongProvider::class, $provider);
     }
 
     public function test_manager_throws_on_unknown_driver(): void
     {
         config(['geocoder.driver' => 'nonexistent']);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('nonexistent');
 
         $manager->provider();
@@ -294,7 +298,7 @@ class GeocodingServiceTest extends TestCase
 
         config(['geocoder.driver' => 'osm']);
 
-        $manager = app(\App\Services\Geocoding\GeocodingManager::class);
+        $manager = app(GeocodingManager::class);
         $results = $manager->search('hanoi');
 
         $this->assertCount(1, $results);

@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\ManualTiebreakerRank;
 use App\Models\Matches;
 use App\Models\TournamentType;
+use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -32,8 +33,7 @@ class ManualTiebreakerService
      * Tìm các cụm team đồng hạng trên TẤT CẢ ranking keys thực sự
      * (không tính HEAD_TO_HEAD + RANDOM_DRAW).
      *
-     * @param  Collection<int, array> $standings    Đã sort, có 'team_id', 'points', ...
-     * @param  array $rankingRules
+     * @param  Collection<int, array>  $standings  Đã sort, có 'team_id', 'points', ...
      * @return Collection<int, array{indices: int[], team_ids: int[], stats: array}>
      */
     public function findTiedClusters(Collection $standings, array $rankingRules): Collection
@@ -54,7 +54,7 @@ class ManualTiebreakerService
                 $clusters->push([
                     'indices' => range($i, $j - 1),
                     'team_ids' => collect(range($i, $j - 1))
-                        ->map(fn($idx) => (int) $standings[$idx]['team_id'])
+                        ->map(fn ($idx) => (int) $standings[$idx]['team_id'])
                         ->toArray(),
                     'stats' => [
                         'points' => $standings[$i]['points'] ?? 0,
@@ -64,7 +64,7 @@ class ManualTiebreakerService
                         'points_for' => $standings[$i]['points_for'] ?? 0,
                     ],
                     'teams' => collect(range($i, $j - 1))
-                        ->map(fn($idx) => [
+                        ->map(fn ($idx) => [
                             'team_id' => (int) $standings[$idx]['team_id'],
                             'team_name' => $standings[$idx]['team_name'] ?? null,
                             'team_avatar' => $standings[$idx]['team_avatar'] ?? null,
@@ -74,6 +74,7 @@ class ManualTiebreakerService
             }
             $i = $j;
         }
+
         return $clusters;
     }
 
@@ -84,10 +85,7 @@ class ManualTiebreakerService
      * nếu đủ manual_rank cho tất cả team trong cụm → sort theo manual_rank ASC.
      * Nếu thiếu → giữ nguyên thứ tự hiện tại (fallback team_id ASC).
      *
-     * @param  Collection<int, array> $standings  Đã sort sẵn bằng ranking rules
-     * @param  int $tournamentTypeId
-     * @param  int $groupId
-     * @param  array $rankingRules
+     * @param  Collection<int, array>  $standings  Đã sort sẵn bằng ranking rules
      * @return Collection<int, array>
      */
     public function applyManualToGroup(
@@ -125,6 +123,7 @@ class ManualTiebreakerService
                 if ($ra === $rb) {
                     return (int) $a['team_id'] <=> (int) $b['team_id'];
                 }
+
                 return $ra <=> $rb;
             });
 
@@ -141,9 +140,7 @@ class ManualTiebreakerService
      *  - Filter manual ranks theo candidate_type (runner_up / third_place).
      *  - Group clusters theo (candidate_type, ranking keys).
      *
-     * @param  array<int, array> $candidates
-     * @param  int $tournamentTypeId
-     * @param  array $rankingRules
+     * @param  array<int, array>  $candidates
      * @return array<int, array>
      */
     public function applyManualToCandidates(
@@ -159,7 +156,7 @@ class ManualTiebreakerService
             ->whereNotNull('candidate_type')
             ->get()
             ->groupBy('candidate_type')
-            ->map(fn($rows) => $rows->pluck('manual_rank', 'team_id')->toArray())
+            ->map(fn ($rows) => $rows->pluck('manual_rank', 'team_id')->toArray())
             ->toArray();
 
         if (empty($manualRanksByType)) {
@@ -176,13 +173,13 @@ class ManualTiebreakerService
         }
 
         foreach ($byType as $type => $indices) {
-            if (! isset($manualRanksByType[$type])) {
+            if (!isset($manualRanksByType[$type])) {
                 continue;
             }
             $manualRanks = $manualRanksByType[$type];
 
-            $slice = collect($indices)->map(fn($i) => $sorted[$i])->all();
-            usort($slice, function ($a, $b) use ($manualRanks, $rankingRules) {
+            $slice = collect($indices)->map(fn ($i) => $sorted[$i])->all();
+            usort($slice, function ($a, $b) use ($manualRanks) {
                 $ra = $manualRanks[$a['team_id']] ?? null;
                 $rb = $manualRanks[$b['team_id']] ?? null;
 
@@ -190,6 +187,7 @@ class ManualTiebreakerService
                     if ($ra === $rb) {
                         return (int) $a['team_id'] <=> (int) $b['team_id'];
                     }
+
                     return $ra <=> $rb;
                 }
 
@@ -214,7 +212,7 @@ class ManualTiebreakerService
      *  - Tất cả team_id phải nằm trong group.
      *  - Tất cả team phải cùng stats trên TẤT CẢ ranking keys (cùng cụm đồng hạng).
      *
-     * @throws \Exception nếu validate fail
+     * @throws Exception nếu validate fail
      */
     public function storeForGroup(
         TournamentType $type,
@@ -254,8 +252,8 @@ class ManualTiebreakerService
         array $rankings,
         int $userId
     ): void {
-        if (! in_array($candidateType, ['runner_up', 'third_place'], true)) {
-            throw new InvalidArgumentException("candidate_type phải là runner_up hoặc third_place");
+        if (!in_array($candidateType, ['runner_up', 'third_place'], true)) {
+            throw new InvalidArgumentException('candidate_type phải là runner_up hoặc third_place');
         }
 
         DB::transaction(function () use ($type, $group, $candidateType, $rankings, $userId) {
@@ -314,6 +312,7 @@ class ManualTiebreakerService
             return false;
         }
         $completed = $group->matches()->where('status', Matches::STATUS_COMPLETED)->count();
+
         return $total === $completed;
     }
 
@@ -345,6 +344,7 @@ class ManualTiebreakerService
                 return false;
             }
         }
+
         return true;
     }
 }

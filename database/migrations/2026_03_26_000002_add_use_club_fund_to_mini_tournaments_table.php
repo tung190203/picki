@@ -12,9 +12,9 @@ return new class extends Migration
             $table->boolean('use_club_fund')->default(false)->after('qr_code_url');
             $table->unsignedBigInteger('club_fund_collection_id')->nullable()->after('use_club_fund');
             $table->foreign('club_fund_collection_id')
-                  ->references('id')
-                  ->on('club_fund_collections')
-                  ->nullOnDelete();
+                ->references('id')
+                ->on('club_fund_collections')
+                ->nullOnDelete();
         });
     }
 

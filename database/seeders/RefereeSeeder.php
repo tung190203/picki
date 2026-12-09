@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\User;
 use App\Models\Referee;
+use App\Models\User;
+use Illuminate\Database\Seeder;
 
 class RefereeSeeder extends Seeder
 {
@@ -23,7 +23,7 @@ class RefereeSeeder extends Seeder
                 'user_id' => $user->id,
                 'certified_by' => fake()->company(),
                 'certification_lv' => fake()->randomElement(['A', 'B', 'C', 'local', 'pro']),
-                'status' => fake()->randomElement(['pending','active','suspended']),
+                'status' => fake()->randomElement(['pending', 'active', 'suspended']),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

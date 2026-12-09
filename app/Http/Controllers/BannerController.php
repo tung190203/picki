@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHelper;
-use Illuminate\Http\Request;
+use App\Models\Banner;
 use App\Services\ImageOptimizationService;
-use App\Models\Banner; // Giả sử bạn có model Banner
+use Illuminate\Http\Request;
+
+// Giả sử bạn có model Banner
 
 class BannerController extends Controller
 {
@@ -21,7 +23,7 @@ class BannerController extends Controller
         $validated = $request->validate([
             'title' => 'nullable|string',
             'subtitle' => 'nullable|string',
-            'image_url' => 'required|image|max:5120'
+            'image_url' => 'required|image|max:5120',
         ]);
 
         $imagePath = null;
@@ -30,7 +32,7 @@ class BannerController extends Controller
 
         if ($file) {
             $paths = $this->imageService->optimizeThumbnail(
-                $file, 
+                $file,
                 $uploadFolder,
             );
             $imagePath = $paths;
@@ -38,7 +40,7 @@ class BannerController extends Controller
         $banner = Banner::create([
             'title' => $validated['title'] ?? null,
             'subtitle' => $validated['subtitle'] ?? null,
-            'image_url' => $imagePath, 
+            'image_url' => $imagePath,
         ]);
 
         return ResponseHelper::success($banner, 'Tạo banner thành công');

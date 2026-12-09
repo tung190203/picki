@@ -86,7 +86,7 @@ class SettingsService
             $changes['goong_map_key'] = $this->maskValue($data['goong_map_key'] ?? '');
         }
 
-        if (! empty($changes)) {
+        if (!empty($changes)) {
             $auditLogService = app(AuditLogService::class);
             $auditLogService->log(
                 $admin,

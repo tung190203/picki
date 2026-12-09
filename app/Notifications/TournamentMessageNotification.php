@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\TournamentMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class TournamentMessageNotification extends Notification implements ShouldQueue
@@ -16,6 +15,7 @@ class TournamentMessageNotification extends Notification implements ShouldQueue
      * Create a new notification instance.
      */
     protected $message;
+
     public function __construct(TournamentMessage $message)
     {
         $this->message = $message;
@@ -46,7 +46,7 @@ class TournamentMessageNotification extends Notification implements ShouldQueue
     public function toBroadcast(object $notifiable): array
     {
         return [
-            'data' => $this->toDatabase($notifiable)
+            'data' => $this->toDatabase($notifiable),
         ];
     }
 
@@ -59,19 +59,19 @@ class TournamentMessageNotification extends Notification implements ShouldQueue
         $body = match ($this->message->type) {
             'image' => 'Đã gửi một hình ảnh',
             'voice' => 'Đã gửi một đoạn ghi âm',
-            'file'  => 'Đã gửi một tệp đính kèm',
+            'file' => 'Đã gửi một tệp đính kèm',
             default => $this->message->content ?? 'Đã gửi một tin nhắn',
         };
 
         return [
             'title' => "[{$tourName}] {$senderName}",
-            'body'  => $body,
-            'data'  => [
-                'type'          => 'TOURNAMENT_CHAT',
+            'body' => $body,
+            'data' => [
+                'type' => 'TOURNAMENT_CHAT',
                 'tournament_id' => (string) $this->message->tournament_id,
-                'message_id'    => (string) $this->message->id,
-                'sender_id'     => (string) $this->message->user_id,
-                'action'        => 'open_chat',
+                'message_id' => (string) $this->message->id,
+                'sender_id' => (string) $this->message->user_id,
+                'action' => 'open_chat',
             ],
         ];
     }

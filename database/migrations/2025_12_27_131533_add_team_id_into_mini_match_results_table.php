@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::table('mini_match_results', function (Blueprint $table) {
             $table->unsignedBigInteger('team_id')->nullable()->after('mini_match_id');
         });
-        
+
     }
 
     /**
@@ -24,6 +24,6 @@ return new class extends Migration
     {
         Schema::table('mini_match_results', function (Blueprint $table) {
             $table->dropColumn('team_id');
-        });        
+        });
     }
 };

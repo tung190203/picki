@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Http\Requests\ApproveScoreVerificationRequest;
 use App\Http\Requests\UpdateScoreVerificationPickiScoreRequest;
+use App\Models\ScoreVerificationRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
@@ -15,7 +16,7 @@ class ScoreVerificationApproveWithPickiScoreTest extends TestCase
      */
     public function test_picki_score_validation_rules(): void
     {
-        $request = new ApproveScoreVerificationRequest();
+        $request = new ApproveScoreVerificationRequest;
         $rules = $request->rules();
 
         $this->assertArrayHasKey('picki_score', $rules);
@@ -55,7 +56,7 @@ class ScoreVerificationApproveWithPickiScoreTest extends TestCase
      */
     public function test_model_has_picki_score_fillable_and_cast(): void
     {
-        $model = new \App\Models\ScoreVerificationRequest();
+        $model = new ScoreVerificationRequest;
         $this->assertContains('picki_score', $model->getFillable());
         $this->assertEquals('decimal:3', $model->getCasts()['picki_score'] ?? null);
     }
@@ -90,7 +91,7 @@ class ScoreVerificationApproveWithPickiScoreTest extends TestCase
      */
     public function test_update_picki_score_request_validation(): void
     {
-        $request = new UpdateScoreVerificationPickiScoreRequest();
+        $request = new UpdateScoreVerificationPickiScoreRequest;
         $rules = $request->rules();
 
         $this->assertArrayHasKey('picki_score', $rules);

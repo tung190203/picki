@@ -29,18 +29,19 @@ class UserAchievement extends Model
         'partner_names',
     ];
 
-        protected $casts = [
-            'event_date' => 'datetime',
-            'is_club_hosted' => 'boolean',
-            'is_star' => 'boolean',
-            'is_cup' => 'boolean',
-            'is_guest_snapshot' => 'boolean',
-            'rank' => 'integer',
-            'points' => 'integer',
-            'partner_names' => 'array',
-        ];
+    protected $casts = [
+        'event_date' => 'datetime',
+        'is_club_hosted' => 'boolean',
+        'is_star' => 'boolean',
+        'is_cup' => 'boolean',
+        'is_guest_snapshot' => 'boolean',
+        'rank' => 'integer',
+        'points' => 'integer',
+        'partner_names' => 'array',
+    ];
 
     public const TYPE_MINI_TOURNAMENT = 'mini_tournament';
+
     public const TYPE_TOURNAMENT = 'tournament';
 
     public function user()

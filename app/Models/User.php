@@ -77,7 +77,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     const PER_PAGE = 15;
 
     const PLAYER = 'player';
+
     const ADMIN = 'admin';
+
     const REFEREE = 'referee';
 
     const ROLE = [
@@ -87,6 +89,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     ];
 
     const MALE = 1;
+
     const FEMALE = 2;
 
     const OTHER = 0;
@@ -97,36 +100,45 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         self::MALE,
         self::FEMALE,
         self::OTHER,
-        self::NO_PUBLIC
+        self::NO_PUBLIC,
     ];
 
     const MORNING = 'morning';
+
     const AFTERNOON = 'afternoon';
+
     const EVENING = 'evening';
+
     const PLAY_TIME_OPTIONS = [
         self::MORNING,
         self::AFTERNOON,
-        self::EVENING
+        self::EVENING,
     ];
 
     const VISIBILITY_PUBLIC = 'open';
+
     const VISIBILITY_FRIEND_ONLY = 'friend-only';
+
     const VISIBILITY_PRIVATE = 'private';
+
     const VISIBILITY_OPTIONS = [
         self::VISIBILITY_PUBLIC,
         self::VISIBILITY_FRIEND_ONLY,
-        self::VISIBILITY_PRIVATE
+        self::VISIBILITY_PRIVATE,
     ];
 
     const LOW_RATING = 'low';
+
     const MEDIUM_RATING = 'medium';
+
     const HIGH_RATING = 'high';
 
     const RECENT_MATCHES_OPTIONS = [
         self::LOW_RATING,
         self::MEDIUM_RATING,
-        self::HIGH_RATING
+        self::HIGH_RATING,
     ];
+
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -231,6 +243,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         'trust_score' => 'float',
         'settings' => 'array',
     ];
+
     public function setPasswordAttribute($password)
     {
         $this->attributes['password'] = bcrypt($password);
@@ -246,6 +259,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         if (!$this->last_active_at) {
             return false;
         }
+
         return $this->last_active_at->diffInMinutes(now()) <= $minutesThreshold;
     }
 
@@ -272,6 +286,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     public function getFriendsCount(): int
     {
         $userClass = User::class;
+
         return DB::table('follows as f1')
             ->join('follows as f2', function ($join) {
                 $join->on('f1.user_id', '=', 'f2.followable_id')
@@ -339,8 +354,10 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $batch = request()->attributes->get('batch_badges', []);
         if (is_array($batch) && array_key_exists($this->id, $batch)) {
             $pre = $batch[$this->id]['primary_badge'] ?? null;
+
             return is_array($pre) ? $pre : null;
         }
+
         return app(BadgeService::class)->getPrimaryBadge($this->id);
     }
 
@@ -394,6 +411,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         if ($this->relationLoaded('deviceTokens') && $this->deviceTokens->isNotEmpty()) {
             return $this->deviceTokens->first()->platform;
         }
+
         return $this->deviceTokens()->latest('last_seen_at')->value('platform');
     }
 
@@ -410,7 +428,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     public function hasAnyBadge(array $badgeCodes): bool
     {
         return $this->userBadges()
-            ->whereHas('badge', fn($q) => $q->whereIn('code', $badgeCodes))
+            ->whereHas('badge', fn ($q) => $q->whereIn('code', $badgeCodes))
             ->exists();
     }
 
@@ -473,7 +491,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             'participant1_id',
             'id',
             'id'
-        )->orWhereHas('participant2', fn($q) => $q->where('user_id', $this->id));
+        )->orWhereHas('participant2', fn ($q) => $q->where('user_id', $this->id));
     }
 
     public function miniMatches()
@@ -485,7 +503,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             'participant1_id',
             'id',
             'id'
-        )->orWhereHas('participant2', fn($q) => $q->where('user_id', $this->id));
+        )->orWhereHas('participant2', fn ($q) => $q->where('user_id', $this->id));
     }
 
     public function messagesAsSender()
@@ -505,7 +523,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $query = $query->with([
             'referee',
             'follows',
-            'playTimes' => fn($q) => $q->latest('id')->limit(50),
+            'playTimes' => fn ($q) => $q->latest('id')->limit(50),
             'sports',
             'sports.sport',
             'sports.scores',
@@ -540,12 +558,12 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         return $query->with([
             'referee',
             'follows',
-            'playTimes' => fn($q) => $q->latest('id')->limit(50),
+            'playTimes' => fn ($q) => $q->latest('id')->limit(50),
             'sports',
             'sports.sport',
             'sports.scores',
-            'clubs' => fn($q) => $q->withCount([
-                'members as active_members_count' => fn($qq) => $qq
+            'clubs' => fn ($q) => $q->withCount([
+                'members as active_members_count' => fn ($qq) => $qq
                     ->where('membership_status', ClubMembershipStatus::Joined)
                     ->where('status', ClubMemberStatus::Active),
             ])->withCount('guestProfiles'),
@@ -562,7 +580,8 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
     /**
      * Scope: Lọc guest không hoạt động sau N ngày
-     * @param int $days Số ngày không hoạt động
+     *
+     * @param  int  $days  Số ngày không hoạt động
      */
     public function scopeInactiveGuests($query, int $days = 7)
     {
@@ -620,26 +639,28 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
         $visibleIds = $mutualFollowIds->merge($friendInMyClubIds)->unique()->values();
 
-        return $query->where(function ($q) use ($currentUserId, $visibleIds) {
+        return $query->where(function ($q) use ($visibleIds) {
             $q->where('visibility', 'open')
-              ->orWhere(function ($q2) use ($visibleIds) {
-                  $q2->where('visibility', 'friend-only')
-                     ->where(function ($q3) use ($visibleIds) {
-                         // Visible if mutual follow OR same club
-                         if ($visibleIds->isNotEmpty()) {
-                             $q3->whereIn('users.id', $visibleIds);
-                         } else {
-                             // No friends/clubs — fallback to false (user must exist in $visibleIds)
-                             $q3->whereRaw('1 = 0');
-                         }
-                     });
-              });
+                ->orWhere(function ($q2) use ($visibleIds) {
+                    $q2->where('visibility', 'friend-only')
+                        ->where(function ($q3) use ($visibleIds) {
+                            // Visible if mutual follow OR same club
+                            if ($visibleIds->isNotEmpty()) {
+                                $q3->whereIn('users.id', $visibleIds);
+                            } else {
+                                // No friends/clubs — fallback to false (user must exist in $visibleIds)
+                                $q3->whereRaw('1 = 0');
+                            }
+                        });
+                });
         });
     }
 
     public function scopeWithPickleballStats($query, $sportId, bool $skipRank = false)
     {
-        if (!$sportId) return $query;
+        if (!$sportId) {
+            return $query;
+        }
 
         // Dùng cùng nguồn qualified với /api/leaderboard để vn_rank đồng bộ
         $qualifiedUserIds = app(LeaderboardQualifierService::class)->qualifiedUserIds($sportId);
@@ -647,6 +668,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             if ($skipRank) {
                 return $query;
             }
+
             return $query->addSelect(['vn_rank' => DB::raw('NULL')]);
         }
 
@@ -684,12 +706,15 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             // No custom select, use select * with vn_rank
             return $query->select([DB::raw('users.*'), DB::raw($vnRankSql . ' AS vn_rank')]);
         }
+
         return $query->addSelect(DB::raw($vnRankSql . ' AS vn_rank'));
     }
 
     public function scopeWithInteractionStatus($query, $currentUserId)
     {
-        if (!$currentUserId) return $query;
+        if (!$currentUserId) {
+            return $query;
+        }
 
         $isFollowingSubquery = DB::table('follows')
             ->where('user_id', $currentUserId)
@@ -733,55 +758,55 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         return $query
             ->when(
                 !empty($filters['keyword']),
-                fn($query) => $query->where(function ($q) use ($filters) {
+                fn ($query) => $query->where(function ($q) use ($filters) {
                     $keyword = $filters['keyword'];
                     $keywordNoTone = StringHelper::removeVietnameseTones($keyword);
-                    
+
                     // Search với keyword gốc
                     $q->where('full_name', 'like', '%' . $keyword . '%')
                         ->orWhere('email', 'like', '%' . $keyword . '%')
                         ->orWhere('phone', 'like', '%' . $keyword . '%');
-                    
+
                     // Build SQL REPLACE chain for Vietnamese characters để search không dấu
-                    $replaceChain = "full_name";
+                    $replaceChain = 'full_name';
                     $vnChars = [
-                        'à'=>'a','á'=>'a','ạ'=>'a','ả'=>'a','ã'=>'a','â'=>'a','ầ'=>'a','ấ'=>'a','ậ'=>'a','ẩ'=>'a','ẫ'=>'a',
-                        'ă'=>'a','ằ'=>'a','ắ'=>'a','ặ'=>'a','ẳ'=>'a','ẵ'=>'a',
-                        'è'=>'e','é'=>'e','ẹ'=>'e','ẻ'=>'e','ẽ'=>'e','ê'=>'e','ề'=>'e','ế'=>'e','ệ'=>'e','ể'=>'e','ễ'=>'e',
-                        'ì'=>'i','í'=>'i','ị'=>'i','ỉ'=>'i','ĩ'=>'i',
-                        'ò'=>'o','ó'=>'o','ọ'=>'o','ỏ'=>'o','õ'=>'o','ô'=>'o','ồ'=>'o','ố'=>'o','ộ'=>'o','ổ'=>'o','ỗ'=>'o',
-                        'ơ'=>'o','ờ'=>'o','ớ'=>'o','ợ'=>'o','ở'=>'o','ỡ'=>'o',
-                        'ù'=>'u','ú'=>'u','ụ'=>'u','ủ'=>'u','ũ'=>'u','ư'=>'u','ừ'=>'u','ứ'=>'u','ự'=>'u','ử'=>'u','ữ'=>'u',
-                        'ỳ'=>'y','ý'=>'y','ỵ'=>'y','ỷ'=>'y','ỹ'=>'y','đ'=>'d','Đ'=>'d'
+                        'à' => 'a', 'á' => 'a', 'ạ' => 'a', 'ả' => 'a', 'ã' => 'a', 'â' => 'a', 'ầ' => 'a', 'ấ' => 'a', 'ậ' => 'a', 'ẩ' => 'a', 'ẫ' => 'a',
+                        'ă' => 'a', 'ằ' => 'a', 'ắ' => 'a', 'ặ' => 'a', 'ẳ' => 'a', 'ẵ' => 'a',
+                        'è' => 'e', 'é' => 'e', 'ẹ' => 'e', 'ẻ' => 'e', 'ẽ' => 'e', 'ê' => 'e', 'ề' => 'e', 'ế' => 'e', 'ệ' => 'e', 'ể' => 'e', 'ễ' => 'e',
+                        'ì' => 'i', 'í' => 'i', 'ị' => 'i', 'ỉ' => 'i', 'ĩ' => 'i',
+                        'ò' => 'o', 'ó' => 'o', 'ọ' => 'o', 'ỏ' => 'o', 'õ' => 'o', 'ô' => 'o', 'ồ' => 'o', 'ố' => 'o', 'ộ' => 'o', 'ổ' => 'o', 'ỗ' => 'o',
+                        'ơ' => 'o', 'ờ' => 'o', 'ớ' => 'o', 'ợ' => 'o', 'ở' => 'o', 'ỡ' => 'o',
+                        'ù' => 'u', 'ú' => 'u', 'ụ' => 'u', 'ủ' => 'u', 'ũ' => 'u', 'ư' => 'u', 'ừ' => 'u', 'ứ' => 'u', 'ự' => 'u', 'ử' => 'u', 'ữ' => 'u',
+                        'ỳ' => 'y', 'ý' => 'y', 'ỵ' => 'y', 'ỷ' => 'y', 'ỹ' => 'y', 'đ' => 'd', 'Đ' => 'd',
                     ];
                     foreach ($vnChars as $from => $to) {
                         $replaceChain = "REPLACE($replaceChain, '$from', '$to')";
                     }
-                    
+
                     // Luôn search cả full_name không dấu (để "hai dang" match "Hải Đăng")
                     $q->orWhereRaw("LOWER($replaceChain) LIKE ?", ['%' . strtolower($keywordNoTone) . '%']);
                 })
             )
             ->when(
                 !empty($filters['sport_id']),
-                fn($query) => $query->whereHas('sports', function ($q) use ($filters) {
+                fn ($query) => $query->whereHas('sports', function ($q) use ($filters) {
                     $q->where('sport_id', $filters['sport_id']);
                 })
             )
             ->when(
                 !empty($filters['location_id']),
-                fn($query) => $query->where('location_id', $filters['location_id'])
+                fn ($query) => $query->where('location_id', $filters['location_id'])
             )
             ->when(
                 !empty($filters['favourite_player']) && $filters['favourite_player'] == true,
-                fn($query) => $query->whereHas('follows', function ($q) {
+                fn ($query) => $query->whereHas('follows', function ($q) {
                     $q->where('user_id', auth()->id())
                         ->where('followable_type', User::class);
                 })
             )
             ->when(
                 !empty($filters['is_connected']) && $filters['is_connected'] == true,
-                fn($query) => $query->where(function ($q) {
+                fn ($query) => $query->where(function ($q) {
                     $q->whereHas('messagesAsSender', function ($q2) {
                         $q2->where('receiver_id', auth()->id());
                     })->orWhereHas('messagesAsReceiver', function ($q2) {
@@ -795,7 +820,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             )
             ->when(
                 !empty($filters['time_of_day']) && is_array($filters['time_of_day']),
-                fn($query) => $query->whereHas('playTimes', function ($q) use ($filters) {
+                fn ($query) => $query->whereHas('playTimes', function ($q) use ($filters) {
                     $timeOfDayArray = $filters['time_of_day'];
 
                     $q->where(function ($query) use ($timeOfDayArray) {
@@ -830,7 +855,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             )
             ->when(
                 !empty($filters['online_recently']) && $filters['online_recently'] == true,
-                fn($query) => $query->where(
+                fn ($query) => $query->where(
                     'last_active_at',
                     '>=',
                     Carbon::now()->subMinutes($filters['online_before_minutes'] ?? 30)
@@ -838,27 +863,27 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             )
             ->when(
                 !empty($filters['same_club_id']) && is_array($filters['same_club_id']),
-                fn($query) => $query->whereHas('clubs', function ($q) use ($filters) {
+                fn ($query) => $query->whereHas('clubs', function ($q) use ($filters) {
                     $q->whereIn('clubs.id', $filters['same_club_id']);
                 })
             )
             ->when(
                 isset($filters['verify_profile']),
-                fn($query) => $query->where('is_profile_completed', $filters['verify_profile'])
+                fn ($query) => $query->where('is_profile_completed', $filters['verify_profile'])
             )
             ->when(
                 !empty($filters['achievement']) && $filters['achievement'] == true,
-                fn($query) => $query->where(function ($q) {
+                fn ($query) => $query->where(function ($q) {
                     $q->whereHas('badges')
-                        ->orWhereHas('sport', fn($q2) => $q2->whereNotNull('user_sport.tier')); // hoặc có tier
+                        ->orWhereHas('sport', fn ($q2) => $q2->whereNotNull('user_sport.tier')); // hoặc có tier
                 })
             );
         if (!empty($filters['recent_matches']) && is_array($filters['recent_matches'])) {
             $query->withCount([
-                'matches' => fn($q) => $q->where('status', 'completed')
+                'matches' => fn ($q) => $q->where('status', 'completed')
                     ->whereMonth('matches.created_at', now()->month)
                     ->whereYear('matches.created_at', now()->year),
-                'miniMatches' => fn($q) => $q->where('status', 'completed')
+                'miniMatches' => fn ($q) => $q->where('status', 'completed')
                     ->whereMonth('mini_matches.created_at', now()->month)
                     ->whereYear('mini_matches.created_at', now()->year),
             ]);
@@ -895,7 +920,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     {
         return $query
             ->select('*')
-            ->selectRaw("
+            ->selectRaw('
                 (
                     6371 * acos(
                         cos(radians(?))
@@ -905,10 +930,11 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                         * sin(radians(latitude))
                     )
                 ) AS distance
-            ", [$lat, $lng, $lat])
+            ', [$lat, $lng, $lat])
             ->orderByRaw('latitude IS NULL OR longitude IS NULL')
             ->orderBy('distance', 'asc');
     }
+
     // User.php
     public function sharesAnyClubWith(User $otherUser): bool
     {
@@ -937,9 +963,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     public function isFriendWith(User $otherUser): bool
     {
         $mutualFollow = $this->followings()
-                ->where('followable_id', $otherUser->id)
-                ->where('followable_type', User::class)
-                ->exists()
+            ->where('followable_id', $otherUser->id)
+            ->where('followable_type', User::class)
+            ->exists()
             && $otherUser->followings()
                 ->where('followable_id', $this->id)
                 ->where('followable_type', User::class)
@@ -957,6 +983,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         if (!$otherUser) {
             return false;
         }
+
         return $this->followings()
             ->where('followable_id', $otherUser->id)
             ->where('followable_type', User::class)
@@ -977,13 +1004,13 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                         ->where('f1.user_id', $userId)
                         ->where('followable_type', $userClass);
                 })
-                ->whereExists(function ($sub) use ($userId, $userClass) {
-                    $sub->select(DB::raw(1))
-                        ->from('follows as f2')
-                        ->whereColumn('f2.user_id', 'users.id')
-                        ->where('f2.followable_id', $userId)
-                        ->where('followable_type', $userClass);
-                });
+                    ->whereExists(function ($sub) use ($userId, $userClass) {
+                        $sub->select(DB::raw(1))
+                            ->from('follows as f2')
+                            ->whereColumn('f2.user_id', 'users.id')
+                            ->where('f2.followable_id', $userId)
+                            ->where('followable_type', $userClass);
+                    });
             })
             ->orWhere(function ($q) use ($userId) {
                 $q->where('id', '!=', $userId)
@@ -1028,10 +1055,12 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     public function getTotalMatches(int $sportId): int
     {
         $counts = self::countMatchesForBatch([$this->id], $sportId, true);
+
         return $counts[$this->id]['total'] ?? 0;
     }
 
     private static ?int $_cachedRankingMatches = null;
+
     private static ?Carbon $_cachedRankingMatchesAt = null;
 
     /**
@@ -1044,6 +1073,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         }
         self::$_cachedRankingMatches = (int) (SystemSetting::where('key', 'ranking_matches')->first()?->value ?? 10);
         self::$_cachedRankingMatchesAt = now();
+
         return self::$_cachedRankingMatches;
     }
 
@@ -1053,8 +1083,6 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * rank = 1 + count of all users in the system with MAX(vndupr_score) higher
      * (filtered by total_matches >= ranking_matches and excluded email).
      *
-     * @param array $userIds
-     * @param int $sportId
      * @return array [userId => rank|null]
      */
     public static function getBatchVNRanks(array $userIds, int $sportId): array
@@ -1226,6 +1254,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         if (!$userId) {
             return false;
         }
+
         return Cache::remember("user:is_admin:{$userId}", 300, function () use ($userId) {
             return User::where('id', $userId)->where('role', self::ADMIN)->exists();
         });
@@ -1236,6 +1265,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         if (!$userId) {
             return false;
         }
+
         return Cache::remember("user:is_super_admin:{$userId}", 300, function () use ($userId) {
             return User::where('id', $userId)->where('is_super_admin', true)->exists();
         });
@@ -1297,7 +1327,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
             // Thử FULLTEXT trước, fallback về LIKE nếu cần
             return $query->whereRaw(
-                "(MATCH(full_name, email) AGAINST(? IN BOOLEAN MODE) OR full_name LIKE ? OR email LIKE ?)",
+                '(MATCH(full_name, email) AGAINST(? IN BOOLEAN MODE) OR full_name LIKE ? OR email LIKE ?)',
                 [$booleanQuery, "%{$searchTerm}%", "%{$searchTerm}%"]
             );
         }
@@ -1305,8 +1335,8 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         // Fallback cho SQLite hoặc khi không có FULLTEXT index
         return $query->where(function ($q) use ($searchTerm) {
             $q->where('full_name', 'like', "%{$searchTerm}%")
-              ->orWhere('email', 'like', "%{$searchTerm}%")
-              ->orWhere('phone', 'like', "%{$searchTerm}%");
+                ->orWhere('email', 'like', "%{$searchTerm}%")
+                ->orWhere('phone', 'like', "%{$searchTerm}%");
         });
     }
 
@@ -1375,9 +1405,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * Tính thống kê sport (total_matches, total_tournaments, win_rate, performance)
      * cho một user + sport_id cụ thể.
      *
-     * @param bool $isOwnProfile Nếu true: tính cả tournament private của chính mình và không loại ongoing.
-     *                           Nếu false: loại bỏ tournament private (khi xem profile người khác),
-     *                           đồng thời loại bỏ ongoing tournament để align với list API.
+     * @param  bool  $isOwnProfile  Nếu true: tính cả tournament private của chính mình và không loại ongoing.
+     *                              Nếu false: loại bỏ tournament private (khi xem profile người khác),
+     *                              đồng thời loại bỏ ongoing tournament để align với list API.
      */
     public static function getSuccessfulOrganizedMiniTournamentsCount(int $userId): int
     {
@@ -1403,9 +1433,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * cho một user + sport_id cụ thể.
      * OPTIMIZED: Sử dụng single query với aggregates thay vì N+1 queries trong loop.
      *
-     * @param bool $isOwnProfile Nếu true: tính cả tournament private của chính mình và không loại ongoing.
-     *                           Nếu false: loại bỏ tournament private (khi xem profile người khác),
-     *                           đồng thời loại bỏ ongoing tournament để align với list API.
+     * @param  bool  $isOwnProfile  Nếu true: tính cả tournament private của chính mình và không loại ongoing.
+     *                              Nếu false: loại bỏ tournament private (khi xem profile người khác),
+     *                              đồng thời loại bỏ ongoing tournament để align với list API.
      */
     public static function getSportStats(int $userId, int $sportId, bool $isOwnProfile = true): array
     {
@@ -1510,11 +1540,11 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             $userId,
         ]);
 
-        $totalMatches = (int) ($statsResult->total_tournament_matches ?? 0) 
-                      + (int) ($statsResult->total_mini_matches ?? 0) 
+        $totalMatches = (int) ($statsResult->total_tournament_matches ?? 0)
+                      + (int) ($statsResult->total_mini_matches ?? 0)
                       + (int) ($statsResult->total_qm_matches ?? 0);
-        $totalWins = (int) ($statsResult->tournament_wins ?? 0) 
-                    + (int) ($statsResult->mini_wins ?? 0) 
+        $totalWins = (int) ($statsResult->tournament_wins ?? 0)
+                    + (int) ($statsResult->mini_wins ?? 0)
                     + (int) ($statsResult->qm_wins ?? 0);
         $winRate = $totalMatches > 0 ? round(($totalWins / $totalMatches) * 100, 2) : 0;
 
@@ -1621,14 +1651,23 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
     private static function isUserWinTournamentMatch($match, int $userId): bool
     {
-        if (!$match->winner_id) return false;
+        if (!$match->winner_id) {
+            return false;
+        }
         $homeIds = self::getTeamMemberIds($match->home_team_id);
         $awayIds = self::getTeamMemberIds($match->away_team_id);
         $isInHome = in_array($userId, $homeIds);
         $isInAway = in_array($userId, $awayIds);
-        if (!$isInHome && !$isInAway) return false;
-        if ($isInHome && $match->winner_id == $match->home_team_id) return true;
-        if ($isInAway && $match->winner_id == $match->away_team_id) return true;
+        if (!$isInHome && !$isInAway) {
+            return false;
+        }
+        if ($isInHome && $match->winner_id == $match->home_team_id) {
+            return true;
+        }
+        if ($isInAway && $match->winner_id == $match->away_team_id) {
+            return true;
+        }
+
         return false;
     }
 
@@ -1638,15 +1677,26 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $isTeam2 = isset($miniTeamMembers[$mm->team2_id]) && in_array($userId, $miniTeamMembers[$mm->team2_id]->pluck('user_id')->all());
         $isParticipant1 = $mm->participant1_id && isset($miniParticipants[$mm->participant1_id]) && $miniParticipants[$mm->participant1_id]->user_id == $userId;
         $isParticipant2 = $mm->participant2_id && isset($miniParticipants[$mm->participant2_id]) && $miniParticipants[$mm->participant2_id]->user_id == $userId;
-        if (!$isTeam1 && !$isTeam2 && !$isParticipant1 && !$isParticipant2) return false;
+        if (!$isTeam1 && !$isTeam2 && !$isParticipant1 && !$isParticipant2) {
+            return false;
+        }
         if ($mm->team_win_id) {
-            if ($isTeam1 && $mm->team_win_id == $mm->team1_id) return true;
-            if ($isTeam2 && $mm->team_win_id == $mm->team2_id) return true;
+            if ($isTeam1 && $mm->team_win_id == $mm->team1_id) {
+                return true;
+            }
+            if ($isTeam2 && $mm->team_win_id == $mm->team2_id) {
+                return true;
+            }
         }
         if ($mm->participant_win_id) {
-            if ($isParticipant1 && $mm->participant_win_id == $mm->participant1_id) return true;
-            if ($isParticipant2 && $mm->participant_win_id == $mm->participant2_id) return true;
+            if ($isParticipant1 && $mm->participant_win_id == $mm->participant1_id) {
+                return true;
+            }
+            if ($isParticipant2 && $mm->participant_win_id == $mm->participant2_id) {
+                return true;
+            }
         }
+
         return false;
     }
 
@@ -1659,11 +1709,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * NOTE: Does NOT call getBatchVNRanks internally. Ranks should be computed separately
      * and passed to loadSportStatsOnUsers / AuthController::me as $currentRanks.
      *
-     * @param array $userIds
-     * @param int $sportId
-     * @param bool $isOwnProfile
-     * @param array|null $currentRanks Pre-computed ranks (accepted for API consistency, not used here)
-     * @return array
+     * @param  array|null  $currentRanks  Pre-computed ranks (accepted for API consistency, not used here)
      */
     public static function getBatchSportStats(array $userIds, int $sportId, bool $isOwnProfile = true, ?array $currentRanks = null): array
     {
@@ -1894,7 +1940,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                 JOIN tournaments t ON t.id = ts.tournament_id
                 WHERE ts.user_id IN ({$userIdsCsv}) AND ts.role IN (1,2)
                   AND t.sport_id = ? AND t.status != 1 AND t.start_date <= NOW()
-                  " . $tPrivateAndOngoing . "
+                  " . $tPrivateAndOngoing . '
                   AND (
                     EXISTS (SELECT 1 FROM tournament_types tt
                       JOIN `groups` g ON g.tournament_type_id = tt.id
@@ -1905,7 +1951,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                     OR NOT EXISTS (SELECT 1 FROM tournament_types tt JOIN `groups` g ON g.tournament_type_id = tt.id JOIN matches m ON m.group_id = g.id WHERE tt.tournament_id = t.id)
                   )
             ) AS combined GROUP BY user_id
-        ";
+        ';
         $tournamentRows = DB::select($tournamentSql, [$sportId, $sportId]);
 
         // Mini-tournament counts
@@ -1921,9 +1967,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                 JOIN mini_tournaments mnt ON mnt.id = mts.mini_tournament_id
                 WHERE mts.user_id IN ({$userIdsCsv}) AND mts.role = 1
                   AND mnt.sport_id = ? AND mnt.status != 1 AND mnt.start_time <= NOW()
-                  " . $mntPrivateAndOngoing . "
+                  " . $mntPrivateAndOngoing . '
             ) AS combined GROUP BY user_id
-        ";
+        ';
         $miniTournamentRows = DB::select($miniTournamentSql, [$sportId, $sportId]);
 
         // Build lookup maps
@@ -1982,9 +2028,6 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * Đếm tổng số match (tournament + mini + quick) cho một nhóm user.
      * Dùng chung logic đếm với matches/list API để đảm bảo con số nhất quán.
      *
-     * @param array $userIds
-     * @param int $sportId
-     * @param bool $isOwnProfile
      * @return array [$userId => ['total' => int, 'tournament' => int, 'mini' => int, 'quick' => int]]
      */
     public static function countMatchesForBatch(array $userIds, int $sportId, bool $isOwnProfile = true): array
@@ -2028,9 +2071,13 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $tAwayRows = DB::select($tAwaySql, [$sportId]);
 
         $tMap = [];
-        foreach ($tRows as $r) { $tMap[$r->user_id] = (int) $r->cnt; }
+        foreach ($tRows as $r) {
+            $tMap[$r->user_id] = (int) $r->cnt;
+        }
         $tAwayMap = [];
-        foreach ($tAwayRows as $r) { $tAwayMap[$r->user_id] = (int) $r->cnt; }
+        foreach ($tAwayRows as $r) {
+            $tAwayMap[$r->user_id] = (int) $r->cnt;
+        }
 
         // Mini matches: đếm qua mini_team_members như list API
         // Filter bye: loại bỏ matches có 1 trong 2 team NULL
@@ -2074,9 +2121,15 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $mSoloRows = DB::select($mSoloSql, [$sportId]);
 
         $mMap = [];
-        foreach ($mRows as $r) { $mMap[$r->user_id] = (int) $r->cnt; }
-        foreach ($mAwayRows as $r) { $mMap[$r->user_id] = ($mMap[$r->user_id] ?? 0) + (int) $r->cnt; }
-        foreach ($mSoloRows as $r) { $mMap[$r->user_id] = ($mMap[$r->user_id] ?? 0) + (int) $r->cnt; }
+        foreach ($mRows as $r) {
+            $mMap[$r->user_id] = (int) $r->cnt;
+        }
+        foreach ($mAwayRows as $r) {
+            $mMap[$r->user_id] = ($mMap[$r->user_id] ?? 0) + (int) $r->cnt;
+        }
+        foreach ($mSoloRows as $r) {
+            $mMap[$r->user_id] = ($mMap[$r->user_id] ?? 0) + (int) $r->cnt;
+        }
 
         // Quick matches
         $qmSql = "
@@ -2092,7 +2145,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         ";
         $qmRows = DB::select($qmSql, [$sportId, $sportId]);
         $qmMap = [];
-        foreach ($qmRows as $r) { $qmMap[$r->user_id] = (int) $r->cnt; }
+        foreach ($qmRows as $r) {
+            $qmMap[$r->user_id] = (int) $r->cnt;
+        }
 
         // Assemble
         $result = [];
@@ -2116,9 +2171,8 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      * Avoids N+1 when rendering UserSportResource for a list of users.
      * Calls getBatchSportStats per unique sport_id and merges results.
      *
-     * @param array $pairs Array of ['user_id' => X, 'sport_id' => Y] pairs
-     * @param bool $isOwnProfile
-     * @param array|null $currentRanks Pre-computed ranks from getBatchVNRanks to avoid duplicate query
+     * @param  array  $pairs  Array of ['user_id' => X, 'sport_id' => Y] pairs
+     * @param  array|null  $currentRanks  Pre-computed ranks from getBatchVNRanks to avoid duplicate query
      * @return array Nested array: $result[$userId][$sportId] = stats
      */
     public static function getBatchSportStatsByUserSport(array $pairs, bool $isOwnProfile = true, ?array $currentRanks = null): array
@@ -2156,10 +2210,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      *   - stats to each User model (for SearchPlayerResource / MapUserResource top-level fields)
      *   - flat stats array to each UserSport model (for UserSportResource)
      *
-     * @param Collection|array $users
-     * @param int $pickleballSportId The sport_id of pickleball (default 1)
-     * @param bool $isOwnProfile
-     * @param array|null $currentRanks Pre-computed ranks from getBatchVNRanks to avoid duplicate query
+     * @param  Collection|array  $users
+     * @param  int  $pickleballSportId  The sport_id of pickleball (default 1)
+     * @param  array|null  $currentRanks  Pre-computed ranks from getBatchVNRanks to avoid duplicate query
      */
     public static function loadSportStatsOnUsers($users, int $pickleballSportId = 1, bool $isOwnProfile = true, ?array $currentRanks = null): void
     {
@@ -2221,10 +2274,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     }
 
     /**
-     * @param array $userIds
-     * @param int $sportId
-     * @param array|null $currentRanks Optional - pass from getBatchVNRanks to avoid duplicate query
-     * @return array
+     * @param  array|null  $currentRanks  Optional - pass from getBatchVNRanks to avoid duplicate query
      */
     public static function getBatchWeeklyChanges(array $userIds, int $sportId, ?array $currentRanks = null): array
     {

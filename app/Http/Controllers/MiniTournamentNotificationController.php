@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHelper;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentUserNotification;
+use Illuminate\Http\JsonResponse;
 
 class MiniTournamentNotificationController extends Controller
 {
     /**
      * Đăng ký nhắc nhở giải đấu nhỏ.
      *
-     * @param int $miniTournamentId
-     * @return \Illuminate\Http\JsonResponse
+     * @param  int  $miniTournamentId
+     * @return JsonResponse
      */
     public function subscribe($miniTournamentId)
     {
@@ -29,11 +30,12 @@ class MiniTournamentNotificationController extends Controller
 
         return ResponseHelper::success($data, 'Đăng ký nhắc nhở thành công');
     }
+
     /**
      * Hủy đăng ký nhắc nhở giải đấu nhỏ.
      *
-     * @param int $miniTournamentId
-     * @return \Illuminate\Http\JsonResponse
+     * @param  int  $miniTournamentId
+     * @return JsonResponse
      */
     public function unsubscribe($miniTournamentId)
     {

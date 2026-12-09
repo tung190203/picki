@@ -3,12 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\Sport;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WeeklyRank;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use App\Models\SystemSetting;
 
 class SnapshotWeeklyRanks extends Command
 {
@@ -23,6 +23,7 @@ class SnapshotWeeklyRanks extends Command
         $sport = Sport::where('slug', 'pickleball')->first();
         if (!$sport) {
             $this->error('Pickleball sport not found.');
+
             return Command::FAILURE;
         }
 
@@ -48,6 +49,7 @@ class SnapshotWeeklyRanks extends Command
 
         if (empty($userIds)) {
             $this->info('No ranked users found.');
+
             return Command::SUCCESS;
         }
 
@@ -87,10 +89,11 @@ class SnapshotWeeklyRanks extends Command
                 );
             }
         });
-        $this->info("Archived previous snapshot with recorded_at = {$lastSunday} and inserted " . count($records) . " current rank records.");
+        $this->info("Archived previous snapshot with recorded_at = {$lastSunday} and inserted " . count($records) . ' current rank records.');
         $this->call('ranks:prune-weekly', ['--keep' => 2]);
 
         $this->info('Weekly rank snapshot completed.');
+
         return Command::SUCCESS;
     }
 }

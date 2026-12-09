@@ -47,7 +47,7 @@ class MiniTournamentJoinRequestNotification extends Notification implements Shou
     public function toBroadcast($notifiable)
     {
         return [
-            'data' => $this->toDatabase($notifiable)
+            'data' => $this->toDatabase($notifiable),
         ];
     }
 

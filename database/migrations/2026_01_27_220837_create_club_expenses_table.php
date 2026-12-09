@@ -22,7 +22,7 @@ return new class extends Migration
             $table->text('note')->nullable();
             $table->softDeletes();
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
             $table->foreign('spent_by')->references('id')->on('users')->onDelete('set null');
             $table->foreign('wallet_transaction_id')->references('id')->on('club_wallet_transactions')->onDelete('set null');

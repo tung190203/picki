@@ -13,6 +13,7 @@ class DisputeResolved implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public string $action = 'resolved';
+
     public string $eventType = 'dispute';
 
     public function __construct(

@@ -27,7 +27,7 @@ return new class extends Migration
             $table->json('social_links')->nullable()->comment('Facebook, Instagram, etc.');
             $table->json('settings')->nullable()->comment('Các cài đặt tùy chỉnh');
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
         });
     }

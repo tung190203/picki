@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('participant1_id')->constrained('participants');
             $table->foreignId('participant2_id')->constrained('participants');
             $table->foreignId('referee_id')->nullable()->constrained('users');
-            $table->enum('status', ['pending','completed','disputed'])->default('pending');
+            $table->enum('status', ['pending', 'completed', 'disputed'])->default('pending');
             $table->timestamp('scheduled_at')->nullable();
             $table->timestamps();
         });

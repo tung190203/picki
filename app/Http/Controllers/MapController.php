@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 class MapController extends Controller
 {
     private const VALIDATION_RULE = 'nullable';
+
     public function getMatch(Request $request)
     {
         $validated = $request->validate([
@@ -57,13 +58,13 @@ class MapController extends Controller
             'sport_id', 'location_id', 'date_from', 'keyword',
             'lat', 'lng', 'radius', 'type', 'rating', 'fee',
             'min_price', 'max_price', 'time_of_day', 'slot_status',
-        ])->some(fn($key) => $request->filled($key));
+        ])->some(fn ($key) => $request->filled($key));
 
         $hasTournamentFilter = collect([
             'sport_id', 'location_id', 'date_from', 'keyword',
             'lat', 'lng', 'radius', 'rating', 'fee',
             'min_price', 'max_price', 'time_of_day', 'slot_status',
-        ])->some(fn($key) => $request->filled($key));
+        ])->some(fn ($key) => $request->filled($key));
 
         if (!$hasMiniTournamentFilter && (!empty($validated['minLat']) || !empty($validated['maxLat']) || !empty($validated['minLng']) || !empty($validated['maxLng']))) {
             $miniTournamentQuery->inBounds(
@@ -84,7 +85,7 @@ class MapController extends Controller
         if (!empty($validated['lat']) && !empty($validated['lng'])) {
             $miniTournamentQuery->orderByDistanceFromLocation($validated['lat'], $validated['lng']);
             $tournamentQuery->orderByDistanceFromLocation($validated['lat'], $validated['lng']);
-        }        
+        }
         if (!empty($validated['lat']) && !empty($validated['lng']) && !empty($validated['radius'])) {
             $miniTournamentQuery->nearBy($validated['lat'], $validated['lng'], $validated['radius']);
             $tournamentQuery->nearBy($validated['lat'], $validated['lng'], $validated['radius']);

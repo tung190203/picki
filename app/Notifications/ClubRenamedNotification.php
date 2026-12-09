@@ -10,8 +10,7 @@ class ClubRenamedNotification extends ClubNotificationBase
         public Club $club,
         public string $oldName,
         public string $newName
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

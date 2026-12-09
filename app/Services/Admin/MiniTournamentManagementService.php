@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 class MiniTournamentManagementService
 {
     private const PLAYERS_COUNT_SQL = '(SELECT COUNT(*) FROM mini_participants WHERE mini_participants.mini_tournament_id = mini_tournaments.id) as players_count';
+
     private const HAS_DISPUTE_SQL = "(SELECT COUNT(*) FROM disputes WHERE disputes.match_id IN (SELECT id FROM mini_matches WHERE mini_matches.mini_tournament_id = mini_tournaments.id) AND disputes.status = 'open') as has_dispute";
 
     public function __construct(
@@ -53,7 +54,7 @@ class MiniTournamentManagementService
                 DB::raw(self::PLAYERS_COUNT_SQL),
                 DB::raw(self::HAS_DISPUTE_SQL),
             ])
-            ->orderByRaw("FIELD(status, " . MiniTournament::STATUS_OPEN . ", " . MiniTournament::STATUS_DRAFT . ", " . MiniTournament::STATUS_CLOSED . ") ASC")
+            ->orderByRaw('FIELD(status, ' . MiniTournament::STATUS_OPEN . ', ' . MiniTournament::STATUS_DRAFT . ', ' . MiniTournament::STATUS_CLOSED . ') ASC')
             ->orderBy('mini_tournaments.created_at', 'desc');
 
         if ($status !== null && $status !== '') {

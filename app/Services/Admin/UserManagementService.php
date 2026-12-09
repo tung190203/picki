@@ -8,7 +8,6 @@ use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Models\VnduprHistory;
 use App\Services\BadgeService;
-
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -156,13 +155,13 @@ class UserManagementService
                      LIKE ?",
                     ['%' . $keywordAscii . '%']
                 )
-                    ->orWhereRaw("phone COLLATE utf8mb4_bin LIKE ?", ["%{$keyword}%"])
-                    ->orWhereRaw("email COLLATE utf8mb4_bin LIKE ?", ["%{$keyword}%"]);
+                    ->orWhereRaw('phone COLLATE utf8mb4_bin LIKE ?', ["%{$keyword}%"])
+                    ->orWhereRaw('email COLLATE utf8mb4_bin LIKE ?', ["%{$keyword}%"]);
             });
         }
 
         $query->orderByRaw(
-            "IF(last_active_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE), 0, 1), last_active_at DESC"
+            'IF(last_active_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE), 0, 1), last_active_at DESC'
         );
 
         $paginated = $query->paginate($limit, ['*'], 'page', $page);
@@ -403,7 +402,7 @@ class UserManagementService
             ->limit(1)
             ->first();
 
-        DB::transaction(function () use ($user, $oldScores) {
+        DB::transaction(function () use ($user) {
             VnduprHistory::where('user_id', $user->id)->delete();
 
             $user->update([

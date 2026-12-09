@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::table('club_activities', function (Blueprint $table) {
             $table->text('cancellation_reason')->nullable()->after('status');
             $table->unsignedBigInteger('cancelled_by')->nullable()->after('cancellation_reason');
-            
+
             $table->foreign('cancelled_by')->references('id')->on('users')->onDelete('set null');
         });
     }

@@ -12,6 +12,7 @@ class MiniTournamentRemovedNotification extends Notification implements ShouldQu
     use Queueable;
 
     protected $participantData;
+
     protected $removedBy;
 
     public function __construct($participantData, $removedBy = null)

@@ -219,7 +219,7 @@ class RefereeMatchService
     }
 
     /**
-     * @throws \RuntimeException with code 409 or 403
+     * @throws RuntimeException with code 409 or 403
      */
     public function claimMatch(int $matchId, User $user): Matches
     {
@@ -532,6 +532,7 @@ class RefereeMatchService
             $groupName = str_starts_with(mb_strtolower($m->group->name), 'bảng')
                 ? $m->group->name
                 : "Bảng {$m->group->name}";
+
             return "{$groupName} · Lượt {$m->round}";
         }
 
@@ -553,6 +554,7 @@ class RefereeMatchService
         }
 
         $filtered = $names->filter()->values();
+
         return $filtered->isNotEmpty() ? $filtered->implode(' - ') : ($team->name ?: $fallback);
     }
 

@@ -26,14 +26,14 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function(Blueprint $table) {
+        Schema::table('users', function (Blueprint $table) {
             $table->dropColumn([
                 'dupr_score',
                 'gender',
                 'date_of_birth',
                 'latitute',
                 'longitute',
-                'address'
+                'address',
             ]);
         });
     }

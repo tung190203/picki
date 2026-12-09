@@ -13,8 +13,11 @@ class TournamentDeleted implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public int $tournamentId;
+
     public string $tournamentName;
+
     public string $action = 'deleted';
+
     public string $eventType = 'tournament';
 
     public function __construct(int $tournamentId, string $tournamentName)

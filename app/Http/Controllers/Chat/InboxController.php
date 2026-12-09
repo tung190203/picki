@@ -12,8 +12,7 @@ class InboxController extends Controller
 {
     public function __construct(
         protected InboxService $inboxService
-    ) {
-    }
+    ) {}
 
     /**
      * Lấy danh sách Inbox hợp nhất theo tab (all, messages, alerts), lọc chưa đọc và tìm kiếm theo từ khóa q.

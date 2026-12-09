@@ -3,9 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\CompetitionLocation;
+use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Exception;
 
 class ImportLocationIntoCompetitionLocation extends Command
 {
@@ -30,20 +30,21 @@ class ImportLocationIntoCompetitionLocation extends Command
     {
         try {
             $sportId = 1; // sport cố định
-    
+
             $locations = CompetitionLocation::all();
-    
+
             if ($locations->isEmpty()) {
-                $this->info("Không có CompetitionLocation nào!");
+                $this->info('Không có CompetitionLocation nào!');
+
                 return 0;
             }
-    
+
             // ⚠️ Xóa sạch bảng trước khi insert
             DB::table('competition_location_sport')->truncate();
-    
+
             $now = now();
             $data = [];
-    
+
             foreach ($locations as $item) {
                 $data[] = [
                     'competition_location_id' => $item->id,
@@ -52,16 +53,18 @@ class ImportLocationIntoCompetitionLocation extends Command
                     'updated_at' => $now,
                 ];
             }
-    
+
             // Insert bulk cho cực nhanh
             DB::table('competition_location_sport')->insert($data);
-    
+
             $this->info("Đã nhập mới toàn bộ competition_location_sport với sport_id = {$sportId}");
+
             return 0;
-    
+
         } catch (Exception $e) {
-            $this->error("Exception occurred: " . $e->getMessage());
+            $this->error('Exception occurred: ' . $e->getMessage());
+
             return 1;
         }
-    }       
+    }
 }

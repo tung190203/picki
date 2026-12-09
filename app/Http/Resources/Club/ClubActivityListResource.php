@@ -36,8 +36,8 @@ class ClubActivityListResource extends JsonResource
             'fee_amount' => $this->fee_amount ? (float) $this->fee_amount : null,
             'guest_fee' => $this->guest_fee ? (float) $this->guest_fee : null,
             'currency' => $this->currency ?? 'VND',
-            'participants_count' => $this->whenLoaded('participants', fn() => $this->participants->count()),
-            'participants' => $this->whenLoaded('participants', fn() => ClubActivityParticipantResource::collection($this->participants)),
+            'participants_count' => $this->whenLoaded('participants', fn () => $this->participants->count()),
+            'participants' => $this->whenLoaded('participants', fn () => ClubActivityParticipantResource::collection($this->participants)),
         ];
 
         return $data;

@@ -23,7 +23,9 @@ class SendAdminPushNotificationCampaignJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 1800; // 30 minutes for large campaigns
+
     public int $tries = 3;
+
     public int $backoff = 60;
 
     public function __construct(public int $campaignId) {}
@@ -36,6 +38,7 @@ class SendAdminPushNotificationCampaignJob implements ShouldQueue
             Log::warning('SendAdminPushNotificationCampaignJob: campaign not found', [
                 'campaign_id' => $this->campaignId,
             ]);
+
             return;
         }
 
@@ -53,6 +56,7 @@ class SendAdminPushNotificationCampaignJob implements ShouldQueue
                 'campaign_id' => $this->campaignId,
                 'status' => $campaign->status->value,
             ]);
+
             return;
         }
 

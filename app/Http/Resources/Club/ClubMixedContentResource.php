@@ -2,11 +2,11 @@
 
 namespace App\Http\Resources\Club;
 
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 use App\Models\Club\ClubActivity;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 class ClubMixedContentResource extends JsonResource
 {
@@ -94,6 +94,7 @@ class ClubMixedContentResource extends JsonResource
 
         // Model format
         $activity = $this->resource;
+
         return [
             'club_id' => $activity->club_id ?? null,
             'mini_tournament_id' => $activity->mini_tournament_id ?? null,
@@ -160,6 +161,7 @@ class ClubMixedContentResource extends JsonResource
 
         // Model format
         $tournament = $this->resource;
+
         return [
             'club_id' => $tournament->club_id ?? null,
             'name' => $tournament->name ?? null,
@@ -214,6 +216,7 @@ class ClubMixedContentResource extends JsonResource
 
         // Model format
         $tournament = $this->resource;
+
         return [
             'club_id' => $tournament->club_id ?? null,
             'name' => $tournament->name ?? null,

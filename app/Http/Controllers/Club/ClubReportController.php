@@ -18,8 +18,7 @@ class ClubReportController extends Controller
 {
     public function __construct(
         protected ClubReportService $reportService
-    ) {
-    }
+    ) {}
 
     /**
      * Báo cáo CLB (user đăng nhập, gửi báo cáo gọn - không cần lý do)

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table("mini_participants", function (Blueprint $table) {
+        Schema::table('mini_participants', function (Blueprint $table) {
             if (Schema::hasColumn('mini_participants', 'team_id')) {
                 $table->dropForeign(['team_id']);
                 $table->dropColumn('team_id');
@@ -27,7 +27,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table("mini_participants", function (Blueprint $table) {
+        Schema::table('mini_participants', function (Blueprint $table) {
             $table->enum('type', ['user', 'team'])->default('user')->after('mini_tournament_id');
             $table->foreignId('team_id')->nullable()->after('user_id')->constrained('mini_teams')->cascadeOnDelete();
         });

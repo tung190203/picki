@@ -7,9 +7,9 @@ use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\User;
 use App\Models\UserAchievement;
+use App\Services\BadgeService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use App\Services\BadgeService;
 
 /**
  * BXH + lịch sử thành tích của CLB, đọc thẳng từ bảng user_achievements.
@@ -81,6 +81,7 @@ class ClubAchievementLeaderboardService
 
         $scored = $rows->map(function ($row) use ($users, $primaryBadges) {
             $user = $users->get($row->user_id);
+
             return [
                 'user_id' => (int) $row->user_id,
                 'is_guest' => (bool) $row->is_guest,
@@ -98,18 +99,31 @@ class ClubAchievementLeaderboardService
         //      star → total_points DESC > gold DESC > silver DESC > bronze DESC.
         $sorted = $scored->sort(function ($a, $b) use ($isCup) {
             if ($isCup) {
-                if ($a['gold'] !== $b['gold']) return $b['gold'] <=> $a['gold'];
-                if ($a['silver'] !== $b['silver']) return $b['silver'] <=> $a['silver'];
+                if ($a['gold'] !== $b['gold']) {
+                    return $b['gold'] <=> $a['gold'];
+                }
+                if ($a['silver'] !== $b['silver']) {
+                    return $b['silver'] <=> $a['silver'];
+                }
+
                 return $b['bronze'] <=> $a['bronze'];
             }
-            if ($a['total_points'] !== $b['total_points']) return $b['total_points'] <=> $a['total_points'];
-            if ($a['gold'] !== $b['gold']) return $b['gold'] <=> $a['gold'];
-            if ($a['silver'] !== $b['silver']) return $b['silver'] <=> $a['silver'];
+            if ($a['total_points'] !== $b['total_points']) {
+                return $b['total_points'] <=> $a['total_points'];
+            }
+            if ($a['gold'] !== $b['gold']) {
+                return $b['gold'] <=> $a['gold'];
+            }
+            if ($a['silver'] !== $b['silver']) {
+                return $b['silver'] <=> $a['silver'];
+            }
+
             return $b['bronze'] <=> $a['bronze'];
         })->values();
 
         return $sorted->map(function ($item, $index) {
             $item['rank'] = $index + 1;
+
             return $item;
         });
     }
@@ -154,6 +168,7 @@ class ClubAchievementLeaderboardService
     private function getStartDateForTimeFrame(string $timeFrame): ?Carbon
     {
         $now = Carbon::now();
+
         return match ($timeFrame) {
             'month' => $now->copy()->startOfMonth(),
             'quarter' => $now->copy()->startOfQuarter(),
@@ -165,6 +180,7 @@ class ClubAchievementLeaderboardService
     private function summarizeUser(int $userId): array
     {
         $user = User::find($userId);
+
         return [
             'id' => $userId,
             'full_name' => $user?->full_name,

@@ -12,8 +12,7 @@ class ClubActivityPaymentRequestNotification extends ClubNotificationBase
         public Club $club,
         public ClubActivity $activity,
         public ClubWalletTransaction $transaction
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

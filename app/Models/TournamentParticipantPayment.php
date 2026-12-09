@@ -30,8 +30,11 @@ class TournamentParticipantPayment extends Model
     ];
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_PAID = 'paid';
+
     const STATUS_CONFIRMED = 'confirmed';
+
     const STATUS_REJECTED = 'rejected';
 
     const STATUS = [

@@ -2,7 +2,9 @@
 
 namespace App\Http\Resources\Admin\AdminPushNotification;
 
+use App\Models\AdminPushNotificationCampaign;
 use App\Services\Admin\AdminPushNotification\CampaignRecipientResolverFactory;
+use App\Services\Admin\AdminPushNotification\PushNotificationRecipientResolver;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -10,13 +12,13 @@ class CampaignDetailResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        /** @var \App\Models\AdminPushNotificationCampaign $campaign */
+        /** @var AdminPushNotificationCampaign $campaign */
         $campaign = $this->resource;
 
         $base = (new CampaignResource($campaign))->toArray($request);
 
         $resolverData = CampaignRecipientResolverFactory::makeWithConfig($campaign);
-        /** @var \App\Services\Admin\AdminPushNotification\PushNotificationRecipientResolver $resolver */
+        /** @var PushNotificationRecipientResolver $resolver */
         $resolver = $resolverData['resolver'];
         $config = $resolverData['config'];
 
@@ -27,6 +29,7 @@ class CampaignDetailResource extends JsonResource
         $base['error_message'] = $campaign->error_message;
         $base['creator'] = $this->whenLoaded('creator', function () use ($campaign) {
             $campaign->loadMissing('creator');
+
             return [
                 'id' => $campaign->creator->id,
                 'full_name' => $campaign->creator->full_name,

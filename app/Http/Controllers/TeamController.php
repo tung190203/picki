@@ -9,8 +9,8 @@ use App\Models\Club\ClubGuestProfile;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\Participant;
-use App\Models\TeamMember;
 use App\Models\Team;
+use App\Models\TeamMember;
 use App\Models\Tournament;
 use App\Services\ImageOptimizationService;
 use App\Services\TournamentRealtimeService;
@@ -61,6 +61,7 @@ class TeamController extends Controller
                 if (!in_array($pid, $validParticipantIds)) {
                     $errors[] = "Thành viên ID {$pid} không hợp lệ hoặc đã nằm trong đội khác";
                 }
+
                 continue;
             }
 
@@ -81,7 +82,7 @@ class TeamController extends Controller
             foreach ($validParticipantIds as $pid) {
                 TeamMember::firstOrCreate(
                     [
-                        'team_id'       => $team->id,
+                        'team_id' => $team->id,
                         'participant_id' => $pid,
                     ],
                     [
@@ -105,6 +106,7 @@ class TeamController extends Controller
         // Kiểm tra nếu giải đấu đã có trận đấu với kết quả
         if ($tournament->hasMatchesWithResults()) {
             $errors[] = 'Không thể thay đổi thành viên đội. Giải đấu đã có trận đấu đang diễn ra/hoàn thành';
+
             return $errors;
         }
 
@@ -114,6 +116,7 @@ class TeamController extends Controller
             ->get();
         if ($matches->isNotEmpty() && MatchResult::whereIn('match_id', $matches->pluck('id'))->exists()) {
             $errors[] = 'Không thể thay đổi thành viên đội. Đội đã có trận đấu đang diễn ra/hoàn thành';
+
             return $errors;
         }
 
@@ -127,6 +130,7 @@ class TeamController extends Controller
         // Kiểm tra số lượng
         if ($maxPlayers && count($participantIds) > $maxPlayers) {
             $errors[] = "Số lượng thành viên vượt quá tối đa {$maxPlayers}";
+
             return $errors;
         }
 
@@ -149,8 +153,8 @@ class TeamController extends Controller
                 continue;
             }
             TeamMember::create([
-                'team_id'        => $team->id,
-                'user_id'        => $participants[$pid]->user_id,
+                'team_id' => $team->id,
+                'user_id' => $participants[$pid]->user_id,
                 'participant_id' => $pid,
             ]);
         }
@@ -178,9 +182,9 @@ class TeamController extends Controller
 
         $meta = [
             'current_page' => $teams->currentPage(),
-            'last_page'    => $teams->lastPage(),
-            'per_page'     => $teams->perPage(),
-            'total'        => $teams->total(),
+            'last_page' => $teams->lastPage(),
+            'per_page' => $teams->perPage(),
+            'total' => $teams->total(),
         ];
 
         return ResponseHelper::success($data, 'Lấy danh sách đội thành công', 200, $meta);
@@ -333,13 +337,13 @@ class TeamController extends Controller
     {
         $request->validate(
             [
-                'user_id'                 => 'sometimes|nullable|integer',
-                'participant_id'          => 'sometimes|nullable|integer',
-                'club_guest_profile_id'   => 'sometimes|nullable|integer|exists:club_guest_profiles,id',
+                'user_id' => 'sometimes|nullable|integer',
+                'participant_id' => 'sometimes|nullable|integer',
+                'club_guest_profile_id' => 'sometimes|nullable|integer|exists:club_guest_profiles,id',
             ],
             [
-                'user_id.integer'               => 'user_id phải là số nguyên',
-                'participant_id.integer'        => 'participant_id phải là số nguyên',
+                'user_id.integer' => 'user_id phải là số nguyên',
+                'participant_id.integer' => 'participant_id phải là số nguyên',
                 'club_guest_profile_id.integer' => 'club_guest_profile_id phải là số nguyên',
             ]
         );
@@ -387,8 +391,8 @@ class TeamController extends Controller
         }
 
         TeamMember::create([
-            'team_id'        => $team->id,
-            'user_id'        => $participant->user_id,
+            'team_id' => $team->id,
+            'user_id' => $participant->user_id,
             'participant_id' => $participant->id,
         ]);
 
@@ -443,15 +447,15 @@ class TeamController extends Controller
 
             // Tạo participant mới gắn với user thật (is_guest=true) + snapshot
             return Participant::create([
-                'tournament_id'            => $tournament->id,
-                'user_id'                  => $user->id,
-                'is_guest'                 => true,
-                'is_confirmed'             => true,
-                'guest_name'               => $user->full_name,
-                'guest_avatar'             => $user->avatar_url,
-                'guest_phone'              => $user->phone,
-                'guarantor_user_id'        => Auth::id(),
-                'is_pending_confirmation'  => false,
+                'tournament_id' => $tournament->id,
+                'user_id' => $user->id,
+                'is_guest' => true,
+                'is_confirmed' => true,
+                'guest_name' => $user->full_name,
+                'guest_avatar' => $user->avatar_url,
+                'guest_phone' => $user->phone,
+                'guarantor_user_id' => Auth::id(),
+                'is_pending_confirmation' => false,
             ]);
         }
 
@@ -654,6 +658,7 @@ class TeamController extends Controller
                 400
             );
         }
+
         return $this->forceDeleteTeam($team);
     }
 

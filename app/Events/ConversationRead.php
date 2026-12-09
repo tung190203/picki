@@ -2,9 +2,7 @@
 
 namespace App\Events;
 
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -15,7 +13,9 @@ class ConversationRead implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public $readerId;
+
     public $senderId;
+
     public $readAt;
 
     public function __construct($readerId, $senderId, $readAt)

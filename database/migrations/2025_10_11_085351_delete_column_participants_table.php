@@ -27,7 +27,7 @@ return new class extends Migration
     {
         Schema::table('participants', function (Blueprint $table) {
             $table->foreignId('tournament_type_id')->constrained('tournament_types')->onDelete('cascade');
-            $table->enum('type', ['user','team']);
+            $table->enum('type', ['user', 'team']);
             $table->foreignId('team_id')->nullable()->constrained('teams')->onDelete('cascade');
         });
     }

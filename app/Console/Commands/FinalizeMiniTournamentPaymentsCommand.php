@@ -4,10 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\MiniTournament;
 use App\Services\MiniTournamentPaymentService;
+use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
-use Exception;
 
 class FinalizeMiniTournamentPaymentsCommand extends Command
 {

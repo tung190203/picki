@@ -25,6 +25,7 @@ class PruneWeeklyRanks extends Command
 
         if ($distinctDates->count() <= $keep) {
             $this->info("No pruning needed. Historical snapshot count ({$distinctDates->count()}) is <= {$keep}.");
+
             return Command::SUCCESS;
         }
 
@@ -37,6 +38,7 @@ class PruneWeeklyRanks extends Command
             ->delete();
 
         $this->info("Successfully pruned {$deleted} old weekly rank record(s) older than {$oldestKeptDate}.");
+
         return Command::SUCCESS;
     }
 }

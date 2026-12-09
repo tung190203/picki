@@ -23,6 +23,6 @@ return new class extends Migration
     {
         Schema::table('matches', function (Blueprint $table) {
             $table->dropColumn('winner_id');
-        });   
+        });
     }
 };

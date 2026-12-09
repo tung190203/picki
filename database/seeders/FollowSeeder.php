@@ -14,10 +14,11 @@ class FollowSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::where('email','tung19022003@gmail.com')->first();
+        $user = User::where('email', 'tung19022003@gmail.com')->first();
 
         if (!$user) {
             $this->command->warn('⚠️ Không có user nào trong DB.');
+
             return;
         }
         $competitions = CompetitionLocation::take(3)->get();

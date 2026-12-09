@@ -2,8 +2,9 @@
 
 namespace Tests\Unit\Admin;
 
-use App\Enums\AdminPushNotification\ActivityLevel;
 use App\Enums\AdminPushNotification\RecipientType;
+use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Models\AdminPushNotificationCampaign;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
@@ -65,7 +66,7 @@ class RecipientResolverTest extends TestCase
             DeviceToken::create(['user_id' => $u->id, 'token' => 'd-' . $u->id, 'platform' => 'android', 'is_enabled' => false, 'last_seen_at' => now()]);
         });
 
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::ALL;
         $resolver = AllUsersResolver::makeFor($campaign);
 
@@ -81,8 +82,8 @@ class RecipientResolverTest extends TestCase
             DeviceToken::create(['user_id' => $u->id, 'token' => 't-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()]);
             ClubMember::create([
                 'club_id' => $club->id, 'user_id' => $u->id,
-                'membership_status' => \App\Enums\ClubMembershipStatus::Joined,
-                'status' => \App\Enums\ClubMemberStatus::Active,
+                'membership_status' => ClubMembershipStatus::Joined,
+                'status' => ClubMemberStatus::Active,
             ]);
         });
         // 20 pending
@@ -90,12 +91,12 @@ class RecipientResolverTest extends TestCase
             DeviceToken::create(['user_id' => $u->id, 'token' => 'p-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()]);
             ClubMember::create([
                 'club_id' => $club->id, 'user_id' => $u->id,
-                'membership_status' => \App\Enums\ClubMembershipStatus::Pending,
-                'status' => \App\Enums\ClubMemberStatus::Pending,
+                'membership_status' => ClubMembershipStatus::Pending,
+                'status' => ClubMemberStatus::Pending,
             ]);
         });
 
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::CLUB;
         $resolver = ClubMembersResolver::makeFor($campaign);
 
@@ -105,19 +106,16 @@ class RecipientResolverTest extends TestCase
     public function test_activity_level_resolver_hot(): void
     {
         // 30 active trong 7d
-        User::factory()->count(30)->create(['last_active_at' => now()->subDays(3)])->each(fn($u) =>
-            DeviceToken::create(['user_id' => $u->id, 'token' => 'h-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
+        User::factory()->count(30)->create(['last_active_at' => now()->subDays(3)])->each(fn ($u) => DeviceToken::create(['user_id' => $u->id, 'token' => 'h-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
         );
         // 20 active 7-30d
-        User::factory()->count(20)->create(['last_active_at' => now()->subDays(15)])->each(fn($u) =>
-            DeviceToken::create(['user_id' => $u->id, 'token' => 'w-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
+        User::factory()->count(20)->create(['last_active_at' => now()->subDays(15)])->each(fn ($u) => DeviceToken::create(['user_id' => $u->id, 'token' => 'w-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
         );
         // 50 older
-        User::factory()->count(50)->create(['last_active_at' => now()->subDays(60)])->each(fn($u) =>
-            DeviceToken::create(['user_id' => $u->id, 'token' => 'c-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
+        User::factory()->count(50)->create(['last_active_at' => now()->subDays(60)])->each(fn ($u) => DeviceToken::create(['user_id' => $u->id, 'token' => 'c-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now()])
         );
 
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::ACTIVITY;
         $resolver = ActivityLevelResolver::makeFor($campaign);
 
@@ -129,11 +127,11 @@ class RecipientResolverTest extends TestCase
         $users = User::factory()->count(5)->create();
         User::factory()->count(3)->create(); // not in list
 
-        $users->each(fn($u) => DeviceToken::create([
+        $users->each(fn ($u) => DeviceToken::create([
             'user_id' => $u->id, 'token' => 't-' . $u->id, 'platform' => 'android', 'is_enabled' => true, 'last_seen_at' => now(),
         ]));
 
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::USERS;
         $resolver = SpecificUsersResolver::makeFor($campaign);
 
@@ -143,7 +141,7 @@ class RecipientResolverTest extends TestCase
 
     public function test_specific_users_resolver_returns_empty_for_empty_ids(): void
     {
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::USERS;
         $resolver = SpecificUsersResolver::makeFor($campaign);
 

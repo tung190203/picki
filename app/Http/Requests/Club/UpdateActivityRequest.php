@@ -33,17 +33,17 @@ class UpdateActivityRequest extends FormRequest
 
         if ($this->has('is_public')) {
             $this->merge([
-                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true
+                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true,
             ]);
         }
         if ($this->has('allow_member_invite')) {
             $this->merge([
-                'allow_member_invite' => filter_var($this->allow_member_invite, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false
+                'allow_member_invite' => filter_var($this->allow_member_invite, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
             ]);
         }
         if ($this->has('creator_always_join')) {
             $this->merge([
-                'creator_always_join' => filter_var($this->creator_always_join, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true
+                'creator_always_join' => filter_var($this->creator_always_join, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true,
             ]);
         }
     }
@@ -65,7 +65,7 @@ class UpdateActivityRequest extends FormRequest
             'cancellation_deadline_hours' => 'nullable|integer|min:1|max:168',
             'cancellation_deadline_minutes' => 'nullable|integer|min:1|max:10080',
             'mini_tournament_id' => 'nullable|exists:mini_tournaments,id',
-            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule()],
+            'recurring_schedule' => ['nullable', 'array', new ValidRecurringSchedule],
             'reminder_minutes' => 'sometimes|integer|min:0',
             'fee_amount' => 'nullable|numeric|min:0',
             'fee_description' => 'nullable|string|max:1000',
@@ -118,6 +118,7 @@ class UpdateActivityRequest extends FormRequest
         if ($current === null || $new === null || !is_array($new)) {
             return true;
         }
+
         return json_encode($current) !== json_encode($new);
     }
 }

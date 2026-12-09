@@ -9,8 +9,7 @@ class TournamentPaymentRejectedNotification extends ClubNotificationBase
     public function __construct(
         public TournamentParticipantPayment $payment,
         public string $reason
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

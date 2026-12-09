@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -76,7 +76,7 @@ return new class extends Migration
                 Schema::table('mini_participants', function (Blueprint $table) {
                     $table->index(['mini_tournament_id', 'is_guest'], 'idx_mini_participants_is_guest');
                 });
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
             }
         }
 
@@ -88,7 +88,7 @@ return new class extends Migration
                         ->on('users')
                         ->nullOnDelete();
                 });
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
             }
         }
 
@@ -106,7 +106,7 @@ return new class extends Migration
                 $table->dropUnique('unique_participant_payment');
                 $table->index(['mini_tournament_id', 'participant_id'], 'idx_mini_participant_payments_participant');
             });
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
         }
     }
 
@@ -142,7 +142,7 @@ return new class extends Migration
             try {
                 $table->dropIndex('idx_mini_participant_payments_participant');
                 $table->unique(['mini_tournament_id', 'participant_id'], 'unique_participant_payment');
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
             }
         });
     }

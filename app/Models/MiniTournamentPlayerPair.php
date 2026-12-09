@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,6 +48,7 @@ class MiniTournamentPlayerPair extends Model
         if ((int) $this->player2_id === $userId) {
             return (int) $this->player1_id;
         }
+
         return null;
     }
 }

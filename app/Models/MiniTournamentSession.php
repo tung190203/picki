@@ -49,6 +49,7 @@ class MiniTournamentSession extends Model
                         $normalized[] = $sorted;
                     }
                 }
+
                 return $normalized;
             },
             set: function ($value) {
@@ -63,6 +64,7 @@ class MiniTournamentSession extends Model
                         $normalized[] = $sorted;
                     }
                 }
+
                 return json_encode($normalized);
             },
         );
@@ -78,19 +80,20 @@ class MiniTournamentSession extends Model
      * NOTE: This is used by tests. Production code uses mini_participant_id via
      * SchedulerService::buildCandidateSignature() and extractSignatureFromResponse().
      *
-     * @param array<int> $ids Array of mini_participant_ids
+     * @param  array<int>  $ids  Array of mini_participant_ids
      */
     public static function signature(array $ids): array
     {
-        $ids = array_values(array_map('intval', array_filter($ids, fn($v) => $v !== null)));
+        $ids = array_values(array_map('intval', array_filter($ids, fn ($v) => $v !== null)));
         sort($ids);
+
         return $ids;
     }
 
     /**
      * Whether a given signature is already in the tried list.
      *
-     * @param array<int> $signature
+     * @param  array<int>  $signature
      */
     public function hasTried(array $signature): bool
     {
@@ -99,13 +102,14 @@ class MiniTournamentSession extends Model
                 return true;
             }
         }
+
         return false;
     }
 
     /**
      * Push a new signature (idempotent - duplicates are ignored).
      *
-     * @param array<int> $signature
+     * @param  array<int>  $signature
      */
     public function remember(array $signature): void
     {

@@ -15,7 +15,9 @@ class QuickMatchConfirmed implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public QuickMatch $quickMatch;
+
     public array $teamAMembersData;
+
     public array $teamBMembersData;
 
     public function __construct(QuickMatch $quickMatch, ?array $teamAMembersData = null, ?array $teamBMembersData = null)
@@ -119,6 +121,7 @@ class QuickMatchConfirmed implements ShouldBroadcast
     {
         $names = array_column($this->teamAMembersData, 'full_name');
         $result = implode(' & ', $names);
+
         return $result ?: null;
     }
 
@@ -126,6 +129,7 @@ class QuickMatchConfirmed implements ShouldBroadcast
     {
         $names = array_column($this->teamBMembersData, 'full_name');
         $result = implode(' & ', $names);
+
         return $result ?: null;
     }
 }

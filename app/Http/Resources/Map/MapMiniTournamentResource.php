@@ -17,86 +17,86 @@ class MapMiniTournamentResource extends JsonResource
         $staff = $this->whenLoaded('staff');
 
         return [
-            'id'             => $this->id,
-            'club_id'       => $this->club_id,
-            'is_private'    => (bool) $this->is_private,
-            'name'           => $this->name,
-            'type'           => 'mini',
-            'poster'         => $this->poster && !str_starts_with($this->poster, 'http')
+            'id' => $this->id,
+            'club_id' => $this->club_id,
+            'is_private' => (bool) $this->is_private,
+            'name' => $this->name,
+            'type' => 'mini',
+            'poster' => $this->poster && !str_starts_with($this->poster, 'http')
                 ? asset('storage/' . ltrim($this->poster, '/'))
                 : $this->poster,
-            'sport'          => $this->whenLoaded('sport', fn() => [
-                'id'   => $this->sport->id,
+            'sport' => $this->whenLoaded('sport', fn () => [
+                'id' => $this->sport->id,
                 'name' => $this->sport->name,
                 'icon' => $this->sport->icon,
             ]),
-            'start_time'     => $this->start_time ? $this->start_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
-            'starts_at'      => $this->start_time ? $this->start_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
-            'end_time'       => $this->end_time ? $this->end_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
+            'start_time' => $this->start_time ? $this->start_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
+            'starts_at' => $this->start_time ? $this->start_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
+            'end_time' => $this->end_time ? $this->end_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
             'duration_minutes' => (int) ($this->duration ?? 0),
-            'status'         => $this->status,
-            'has_fee'        => (bool) $this->has_fee,
-            'fee_amount'     => $this->has_fee ? (float) $this->fee_amount : null,
-            'max_players'    => $this->max_players,
+            'status' => $this->status,
+            'has_fee' => (bool) $this->has_fee,
+            'fee_amount' => $this->has_fee ? (float) $this->fee_amount : null,
+            'max_players' => $this->max_players,
             'match_format' => $this->match_format ?: null,
             'session_status' => $this->session_status,
             'is_session_started' => $this->is_session_started,
             'participants_count' => (int) ($this->participants_count ?? $participants?->where('is_confirmed', true)->count() ?? 0),
-            'joined_count'      => (int) ($this->participants_count ?? $participants?->where('is_confirmed', true)->count() ?? 0),
-            'slot_status'    => $this->computeSlotStatus(),
+            'joined_count' => (int) ($this->participants_count ?? $participants?->where('is_confirmed', true)->count() ?? 0),
+            'slot_status' => $this->computeSlotStatus(),
             'competition_location' => $location ? [
-                'id'       => $location->id,
-                'name'     => $location->name,
-                'address'  => $location->address,
+                'id' => $location->id,
+                'name' => $location->name,
+                'address' => $location->address,
                 'latitude' => $location->latitude,
-                'longitude'=> $location->longitude,
+                'longitude' => $location->longitude,
             ] : null,
-            'location_name'  => $location?->name,
-            'address'        => $location?->address,
+            'location_name' => $location?->name,
+            'address' => $location?->address,
             'club' => $club ? [
-                'id'   => $club->id,
+                'id' => $club->id,
                 'name' => $club->name,
             ] : null,
-            'participants'   => $participants ? $participants->map(fn($p) => [
-                'id'         => $p->id,
-                'user_id'    => $p->user_id,
-                'full_name'  => $p->user?->full_name,
+            'participants' => $participants ? $participants->map(fn ($p) => [
+                'id' => $p->id,
+                'user_id' => $p->user_id,
+                'full_name' => $p->user?->full_name,
                 'avatar_url' => $p->user?->avatar_url,
                 'is_confirmed' => (bool) $p->is_confirmed,
-                'is_guest'   => (bool) $p->is_guest,
+                'is_guest' => (bool) $p->is_guest,
             ])->toArray() : [],
             'staff' => [
                 'organizer' => $staff ? $staff
-                    ->filter(fn($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_ADMIN)
-                    ->map(fn($s) => [
+                    ->filter(fn ($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_ADMIN)
+                    ->map(fn ($s) => [
                         'mini_tournament_id' => (int) ($s->pivot->mini_tournament_id ?? $this->id),
                         'user_id' => $s->id,
                         'user' => new UserResource($s),
                     ])->values()->toArray() : [],
                 'staff' => $staff ? $staff
-                    ->filter(fn($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_STAFF)
-                    ->map(fn($s) => [
+                    ->filter(fn ($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_STAFF)
+                    ->map(fn ($s) => [
                         'mini_tournament_id' => (int) ($s->pivot->mini_tournament_id ?? $this->id),
                         'user_id' => $s->id,
                         'user' => new UserResource($s),
                     ])->values()->toArray() : [],
                 'referee' => $staff ? $staff
-                    ->filter(fn($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_REFEREE)
-                    ->map(fn($s) => [
+                    ->filter(fn ($s) => (int) ($s->pivot->role ?? null) === MiniTournamentStaff::ROLE_REFEREE)
+                    ->map(fn ($s) => [
                         'mini_tournament_id' => (int) ($s->pivot->mini_tournament_id ?? $this->id),
                         'user_id' => $s->id,
                         'user' => new UserResource($s),
                     ])->values()->toArray() : [],
             ],
             'created_by' => new UserResource($this->whenLoaded('creator')),
-            'is_private'   => (bool) $this->is_private,
-            'min_rating'   => $this->min_rating,
-            'max_rating'   => $this->max_rating,
-            'is_dupr'      => (bool) ($this->is_dupr ?? false),
-            'distance'     => is_numeric($this->distance) ? round((float) $this->distance, 1) : null,
-            'marker_type'  => 'mini_tournament',
+            'is_private' => (bool) $this->is_private,
+            'min_rating' => $this->min_rating,
+            'max_rating' => $this->max_rating,
+            'is_dupr' => (bool) ($this->is_dupr ?? false),
+            'distance' => is_numeric($this->distance) ? round((float) $this->distance, 1) : null,
+            'marker_type' => 'mini_tournament',
             // Membership — use preloaded batch data to avoid N+1
-            'is_joined'    => $this->preloaded_is_joined ?? $this->isJoinedBy(auth()->id()),
+            'is_joined' => $this->preloaded_is_joined ?? $this->isJoinedBy(auth()->id()),
             'is_registered' => $this->preloaded_is_registered ?? $this->isRegisteredBy(auth()->id()),
         ];
     }

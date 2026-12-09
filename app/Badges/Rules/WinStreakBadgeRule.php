@@ -39,12 +39,16 @@ class WinStreakBadgeRule implements BadgeRuleInterface
         // Chỉ xét những người THẮNG trong trận vừa diễn ra
         // (Người thua chắc chắn bị đứt chuỗi nên ko cần xét xem họ có đạt mốc không)
         if ($match instanceof Matches) {
-            if (!$match->winner_id || $match->is_bye) return;
+            if (!$match->winner_id || $match->is_bye) {
+                return;
+            }
             $winnerUserIds = DB::table('team_members')
                 ->where('team_id', $match->winner_id)
                 ->pluck('user_id')->toArray();
         } elseif ($match instanceof MiniMatch) {
-            if ($match->is_bye) return;
+            if ($match->is_bye) {
+                return;
+            }
             if ($match->team_win_id) {
                 $winnerUserIds = DB::table('mini_team_members')
                     ->where('mini_team_id', $match->team_win_id)
@@ -54,7 +58,9 @@ class WinStreakBadgeRule implements BadgeRuleInterface
             }
         } elseif ($match instanceof QuickMatch) {
             $winnerSide = $match->winner; // 'team_a' or 'team_b'
-            if (!$winnerSide) return;
+            if (!$winnerSide) {
+                return;
+            }
             $winnerUserIds = DB::table('match_histories')
                 ->where('quick_match_id', $match->id)
                 ->where('team_side', $winnerSide)
@@ -133,7 +139,7 @@ class WinStreakBadgeRule implements BadgeRuleInterface
         ";
 
         $results = DB::select($sql, [$userId, $userId, $userId, $userId, $userId, $userId]);
-        
+
         $streak = 0;
         foreach ($results as $row) {
             if ($row->is_win == 1) {
@@ -142,7 +148,7 @@ class WinStreakBadgeRule implements BadgeRuleInterface
                 break; // Gặp trận thua đầu tiên là đứt chuỗi
             }
         }
-        
+
         return $streak;
     }
 }

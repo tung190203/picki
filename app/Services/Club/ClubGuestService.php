@@ -3,8 +3,6 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMembershipStatus;
-use App\Enums\ClubMemberStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Club\Club;
 use App\Models\Club\ClubGuest;
@@ -14,9 +12,9 @@ use App\Models\Follow;
 use App\Models\MiniParticipant;
 use App\Models\Participant;
 use App\Models\User;
-use Illuminate\Support\Collection;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class ClubGuestService
 {
@@ -84,7 +82,9 @@ class ClubGuestService
             $eventCount = ($t['count'] ?? 0) + ($m['count'] ?? 0);
 
             $guest = $guests->get($userId);
-            if (!$guest) continue;
+            if (!$guest) {
+                continue;
+            }
 
             $guest->setAttribute('computed_last_participated_at', $lastAt);
             $guest->setAttribute('computed_event_count', $eventCount);
@@ -95,10 +95,12 @@ class ClubGuestService
         // Chia 2 nhóm theo last participated
         $normal = $enriched->filter(function ($g) use ($oneMonthAgo) {
             $last = $g->computed_last_participated_at;
+
             return !$last || $last->lt($oneMonthAgo);
         })->values();
         $potential = $enriched->filter(function ($g) use ($oneMonthAgo) {
             $last = $g->computed_last_participated_at;
+
             return $last && $last->gte($oneMonthAgo);
         })->values();
 
@@ -187,12 +189,13 @@ class ClubGuestService
 
     /**
      * Query stats: MAX(created_at) as last_at, COUNT(*) as count, groupBy user_id.
-     * @return \Illuminate\Support\Collection<string, array{last_at: ?\Illuminate\Support\Carbon, count: int}>
+     *
+     * @return Collection<string, array{last_at: ?Carbon, count: int}>
      */
     protected function participantStats($query, string $eventColumn): Collection
     {
         return $query
-            ->selectRaw("user_id, MAX(created_at) as last_at, COUNT(*) as cnt")
+            ->selectRaw('user_id, MAX(created_at) as last_at, COUNT(*) as cnt')
             ->groupBy('user_id')
             ->get()
             ->mapWithKeys(function ($row) {
@@ -204,8 +207,13 @@ class ClubGuestService
     {
         $aC = $a ? Carbon::parse($a) : null;
         $bC = $b ? Carbon::parse($b) : null;
-        if (!$aC) return $bC;
-        if (!$bC) return $aC;
+        if (!$aC) {
+            return $bC;
+        }
+        if (!$bC) {
+            return $aC;
+        }
+
         return $aC->gt($bC) ? $aC : $bC;
     }
 }

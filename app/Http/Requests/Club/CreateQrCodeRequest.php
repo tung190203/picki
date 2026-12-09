@@ -14,8 +14,8 @@ class CreateQrCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image'     => 'required|image|mimes:png,jpg,jpeg,gif|max:5120',
-            'qr_note'   => 'nullable|string|max:1000',
+            'image' => 'required|image|mimes:png,jpg,jpeg,gif|max:5120',
+            'qr_note' => 'nullable|string|max:1000',
         ];
     }
 }
