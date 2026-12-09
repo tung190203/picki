@@ -2,8 +2,8 @@
 
 namespace App\Socialite;
 
-use Laravel\Socialite\Two\GoogleProvider;
 use GuzzleHttp\Client;
+use Laravel\Socialite\Two\GoogleProvider;
 
 class CustomGoogleProvider extends GoogleProvider
 {

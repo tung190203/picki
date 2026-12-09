@@ -48,8 +48,7 @@ class MiniTournamentResource extends JsonResource
         $hasInvitation = false;
         $invitedBy = null;
         if ($currentUserId) {
-            $myParticipant = $participants->first(fn($p) =>
-                (int) $p->user_id === (int) $currentUserId
+            $myParticipant = $participants->first(fn ($p) => (int) $p->user_id === (int) $currentUserId
                 && (bool) $p->is_invited === true
                 && (bool) $p->is_confirmed === false
                 && $p->declined_at === null
@@ -126,7 +125,7 @@ class MiniTournamentResource extends JsonResource
 
             // Quyền sửa / xoá: đã hoàn thành → khoá cả hai; đã thu tiền hoặc
             // đã nhập trận → chỉ sửa thông tin chung, không xoá.
-            'can_edit' => ! $guard->isUpdateLocked($model),
+            'can_edit' => !$guard->isUpdateLocked($model),
             'can_delete' => $guard->deletionBlockReason($model) === null,
             'delete_block_reason' => $guard->deletionBlockReason($model),
 

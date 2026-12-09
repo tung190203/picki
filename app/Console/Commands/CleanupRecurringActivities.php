@@ -17,13 +17,13 @@ class CleanupRecurringActivities extends Command
         $this->info('Đang tìm các hoạt động lặp lại bị trùng...');
 
         $duplicates = ClubActivity::select([
-                'club_id',
-                'title',
-                'recurring_schedule',
-                'start_time',
-                DB::raw('COUNT(*) as cnt'),
-                DB::raw('MIN(id) as keep_id'),
-            ])
+            'club_id',
+            'title',
+            'recurring_schedule',
+            'start_time',
+            DB::raw('COUNT(*) as cnt'),
+            DB::raw('MIN(id) as keep_id'),
+        ])
             ->whereNotNull('recurring_schedule')
             ->groupBy('club_id', 'title', 'recurring_schedule', 'start_time')
             ->having('cnt', '>', 1)
@@ -31,6 +31,7 @@ class CleanupRecurringActivities extends Command
 
         if ($duplicates->isEmpty()) {
             $this->info('Không tìm thấy bản ghi trùng nào.');
+
             return static::SUCCESS;
         }
 
@@ -67,4 +68,3 @@ class CleanupRecurringActivities extends Command
         return static::SUCCESS;
     }
 }
-

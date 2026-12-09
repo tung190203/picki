@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Tournament;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Models\Tournament;
 
 class ListTournamentResource extends JsonResource
 {
@@ -17,7 +17,7 @@ class ListTournamentResource extends JsonResource
     {
         $participants = $this->whenLoaded('participants');
 
-        return  [
+        return [
             'id' => $this->id,
             'poster' => $this->poster_url,
             'name' => $this->name,

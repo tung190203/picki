@@ -14,11 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class UserTournamentResource extends JsonResource
 {
-    /**
-     * @var int|null
-     */
     protected ?int $targetUserId = null;
+
     protected static array $preloadedRanks = [];
+
     protected static array $preloadedRatings = [];
 
     /**
@@ -37,6 +36,7 @@ class UserTournamentResource extends JsonResource
     {
         if (empty($userIds)) {
             self::$preloadedRatings = [];
+
             return;
         }
         $rows = DB::table('user_sport_scores')
@@ -74,6 +74,7 @@ class UserTournamentResource extends JsonResource
         if ($round === null || !array_key_exists($round, self::ROUND_NAMES)) {
             return $round !== null ? "Vòng {$round}" : null;
         }
+
         return self::ROUND_NAMES[$round];
     }
 
@@ -140,7 +141,7 @@ class UserTournamentResource extends JsonResource
         // Lazy load nếu chưa có
         if (!$participant && $this->relationLoaded('participants')) {
             $participant = $this->participants
-                ->filter(fn($p) => $p->user_id === $this->targetUserId)
+                ->filter(fn ($p) => $p->user_id === $this->targetUserId)
                 ->first();
         }
 
@@ -215,16 +216,16 @@ class UserTournamentResource extends JsonResource
 
         if (!$isParticipant) {
             return [
-                'current_round'      => null,
-                'total_matches_left'=> null,
-                'total_win'         => null,
-                'total_lose'        => null,
-                'tournament_rank'    => null,
-                'final_round'       => null,
-                'current_rating'    => null,
-                'current_rank'      => null,
-                'rank_change'       => null,
-                'role'              => $role,
+                'current_round' => null,
+                'total_matches_left' => null,
+                'total_win' => null,
+                'total_lose' => null,
+                'tournament_rank' => null,
+                'final_round' => null,
+                'current_rating' => null,
+                'current_rank' => null,
+                'rank_change' => null,
+                'role' => $role,
             ];
         }
 
@@ -292,7 +293,7 @@ class UserTournamentResource extends JsonResource
 
             if ($hasCounts) {
                 return $this->teams->filter(
-                    fn($t) => ((int) ($t->members_count ?? 0) + (int) ($t->guest_members_count ?? 0)) >= $requiredPlayers
+                    fn ($t) => ((int) ($t->members_count ?? 0) + (int) ($t->guest_members_count ?? 0)) >= $requiredPlayers
                 )->count();
             }
         }
@@ -348,8 +349,8 @@ class UserTournamentResource extends JsonResource
         $count = $this->tournamentTypes()
             ->with('groups.matches')
             ->get()
-            ->flatMap(fn($type) => $type->groups)
-            ->flatMap(fn($group) => $group->matches)
+            ->flatMap(fn ($type) => $type->groups)
+            ->flatMap(fn ($group) => $group->matches)
             ->where('status', 'pending')
             ->count();
 
@@ -377,7 +378,7 @@ class UserTournamentResource extends JsonResource
             ->where('winner_id', $teamId)
             ->where(function ($q) use ($teamId) {
                 $q->where('home_team_id', $teamId)
-                  ->orWhere('away_team_id', $teamId);
+                    ->orWhere('away_team_id', $teamId);
             })
             ->count();
     }
@@ -402,7 +403,7 @@ class UserTournamentResource extends JsonResource
             ->whereNotNull('winner_id')
             ->where(function ($q) use ($teamId) {
                 $q->where('home_team_id', $teamId)
-                  ->orWhere('away_team_id', $teamId);
+                    ->orWhere('away_team_id', $teamId);
             })
             ->count();
 
@@ -461,7 +462,7 @@ class UserTournamentResource extends JsonResource
 
         foreach ($this->tournamentTypes()->with('matches')->get() as $type) {
             $teamMatches = $type->matches->filter(
-                fn($match) => ($match->home_team_id === $teamId || $match->away_team_id === $teamId)
+                fn ($match) => ($match->home_team_id === $teamId || $match->away_team_id === $teamId)
                     && $match->status === 'completed'
             );
 

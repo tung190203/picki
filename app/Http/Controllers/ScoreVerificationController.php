@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHelper;
-use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreScoreVerificationRequest;
 use App\Services\ScoreVerificationService;
 use Illuminate\Http\JsonResponse;

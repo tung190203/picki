@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
 class FixQualifiedForRanking extends Command
 {
     protected $signature = 'fix:qualified-ranking {--dry-run : Show what would be changed without updating}';
+
     protected $description = 'Fix qualified_for_ranking flag for all completed matches';
 
     public function handle(LeaderboardQualifierService $qualifier): int

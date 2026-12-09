@@ -4,7 +4,6 @@ namespace App\Models\Club;
 
 use App\Enums\ClubActivityParticipantStatus;
 use App\Models\User;
-use App\Models\Club\ClubWalletTransaction;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 

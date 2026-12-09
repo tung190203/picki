@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\MiniParticipantPayment;
-use App\Models\MiniTournament;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -28,13 +27,13 @@ class PaymentRejectedNotification extends Notification implements ShouldQueue
     public function toDatabase($notifiable)
     {
         $tournament = $this->payment->miniTournament;
-        
+
         return [
             'payment_id' => $this->payment->id,
             'mini_tournament_id' => $tournament->id,
             'title' => 'Thanh toán bị từ chối',
-            'message' => "Thanh toán phí tham gia kèo '{$tournament->name}' của bạn đã bị từ chối. " . 
-                ($this->payment->admin_note ? "Lý do: {$this->payment->admin_note}" : "Vui lòng thanh toán lại."),
+            'message' => "Thanh toán phí tham gia kèo '{$tournament->name}' của bạn đã bị từ chối. " .
+                ($this->payment->admin_note ? "Lý do: {$this->payment->admin_note}" : 'Vui lòng thanh toán lại.'),
             'amount' => $this->payment->amount,
         ];
     }
@@ -42,13 +41,13 @@ class PaymentRejectedNotification extends Notification implements ShouldQueue
     public function toBroadcast($notifiable)
     {
         $tournament = $this->payment->miniTournament;
-        
+
         return new BroadcastMessage([
             'payment_id' => $this->payment->id,
             'mini_tournament_id' => $tournament->id,
             'title' => 'Thanh toán bị từ chối',
-            'message' => "Thanh toán phí tham gia kèo '{$tournament->name}' của bạn đã bị từ chối. " . 
-                ($this->payment->admin_note ? "Lý do: {$this->payment->admin_note}" : "Vui lòng thanh toán lại."),
+            'message' => "Thanh toán phí tham gia kèo '{$tournament->name}' của bạn đã bị từ chối. " .
+                ($this->payment->admin_note ? "Lý do: {$this->payment->admin_note}" : 'Vui lòng thanh toán lại.'),
             'amount' => $this->payment->amount,
             'created_at' => now()->toDateTimeString(),
         ]);

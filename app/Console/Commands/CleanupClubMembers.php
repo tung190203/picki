@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use App\Models\Club\ClubMember;
 
 class CleanupClubMembers extends Command
 {
@@ -42,6 +41,7 @@ class CleanupClubMembers extends Command
 
         if ($count === 0) {
             $this->info('✅ Không tìm thấy dữ liệu cần clean up!');
+
             return 0;
         }
 
@@ -67,12 +67,14 @@ class CleanupClubMembers extends Command
         if ($isDryRun) {
             $this->info('🔍 DRY RUN mode: Không có gì bị xóa.');
             $this->info('💡 Chạy lại không có --dry-run để thực hiện xóa.');
+
             return 0;
         }
 
         // Xác nhận trước khi xóa
         if (!$this->confirm("Bạn có chắc muốn xóa {$count} records này?")) {
             $this->info('❌ Đã hủy.');
+
             return 0;
         }
 

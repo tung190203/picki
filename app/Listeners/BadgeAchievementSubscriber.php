@@ -3,34 +3,34 @@
 namespace App\Listeners;
 
 use App\Badges\Rules\BadgeRuleInterface;
+use App\Badges\Rules\ChampionBadgeRule;
+use App\Badges\Rules\DarkHorseBadgeRule;
+use App\Badges\Rules\ExplorerBadgeRule;
+use App\Badges\Rules\FirstChampionBadgeRule;
+use App\Badges\Rules\GhostBadgeRule;
+use App\Badges\Rules\GiantSlayerBadgeRule;
+use App\Badges\Rules\HostBadgeRule;
+use App\Badges\Rules\MatchParticipationBadgeRule;
+use App\Badges\Rules\OrganizerBadgeRule;
+use App\Badges\Rules\PerfectRunBadgeRule;
+use App\Badges\Rules\ProfileCompletedBadgeRule;
+use App\Badges\Rules\RatingMilestoneBadgeRule;
+use App\Badges\Rules\TouringPlayerBadgeRule;
+use App\Badges\Rules\TournamentParticipationBadgeRule;
+use App\Badges\Rules\VietnamExplorerBadgeRule;
+use App\Badges\Rules\WinStreakBadgeRule;
+use App\Events\MatchResultConfirmed;
+use App\Events\SuperAdmin\MiniTournamentCreated;
+use App\Events\SuperAdmin\TournamentCreated;
+use App\Events\TournamentCompleted;
+use App\Events\UserProfileCompleted;
 use App\Models\Matches;
 use App\Models\MiniMatch;
 use App\Models\QuickMatch;
 use App\Services\BadgeService;
+use Exception;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
-use App\Events\TournamentCompleted;
-use App\Events\MatchResultConfirmed;
-use App\Events\SuperAdmin\MiniTournamentCreated;
-use App\Events\SuperAdmin\TournamentCreated;
-use App\Events\UserProfileCompleted;
-use App\Badges\Rules\ChampionBadgeRule;
-use App\Badges\Rules\PerfectRunBadgeRule;
-use App\Badges\Rules\FirstChampionBadgeRule;
-use App\Badges\Rules\DarkHorseBadgeRule;
-use App\Badges\Rules\TournamentParticipationBadgeRule;
-use App\Badges\Rules\GiantSlayerBadgeRule;
-use App\Badges\Rules\GhostBadgeRule;
-use App\Badges\Rules\MatchParticipationBadgeRule;
-use App\Badges\Rules\WinStreakBadgeRule;
-use App\Badges\Rules\RatingMilestoneBadgeRule;
-use App\Badges\Rules\ExplorerBadgeRule;
-use App\Badges\Rules\VietnamExplorerBadgeRule;
-use App\Badges\Rules\TouringPlayerBadgeRule;
-use App\Badges\Rules\HostBadgeRule;
-use App\Badges\Rules\OrganizerBadgeRule;
-use App\Badges\Rules\ProfileCompletedBadgeRule;
-use Exception;
 
 class BadgeAchievementSubscriber
 {
@@ -93,7 +93,7 @@ class BadgeAchievementSubscriber
                     $rule->handle($event);
                 }
             } catch (Exception $e) {
-                Log::error("Huy hiệu " . $ruleClass . " của event " . $eventClass . " thất bại: " . $e->getMessage());
+                Log::error('Huy hiệu ' . $ruleClass . ' của event ' . $eventClass . ' thất bại: ' . $e->getMessage());
             } finally {
                 BadgeService::clearTriggerContext();
             }
@@ -175,9 +175,6 @@ class BadgeAchievementSubscriber
 
     /**
      * Register the listeners for the subscriber.
-     *
-     * @param  \Illuminate\Events\Dispatcher  $events
-     * @return array
      */
     public function subscribe(Dispatcher $events): array
     {

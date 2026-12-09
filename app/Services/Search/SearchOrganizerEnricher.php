@@ -76,6 +76,7 @@ class SearchOrganizerEnricher
             $orgUserId = self::resolveOrganizerUserId($entity, $clubByEntityId);
             if (!$orgUserId || !isset($usersById[$orgUserId])) {
                 $entity->setAttribute('organizer', null);
+
                 continue;
             }
 
@@ -84,7 +85,7 @@ class SearchOrganizerEnricher
 
             // Attach extra stats onto the user model so OrganizerResource can read them
             $user->setAttribute('club', $club ? [
-                'id'   => (int) $club->id,
+                'id' => (int) $club->id,
                 'name' => $club->name,
             ] : null);
             $user->setAttribute('vndupr_score', isset($vnduprByUser[$orgUserId])
@@ -109,6 +110,7 @@ class SearchOrganizerEnricher
         if (!$club) {
             return null;
         }
+
         // Chỉ dùng làm organizer nếu club có created_by
         return $club->created_by ? $club : null;
     }
@@ -119,6 +121,7 @@ class SearchOrganizerEnricher
             return (int) $clubByEntityId[$entity->id]->created_by ?: null;
         }
         $createdBy = (int) ($entity->created_by ?? 0);
+
         return $createdBy ?: null;
     }
 

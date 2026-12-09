@@ -13,6 +13,7 @@ class ReportCreated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public string $action = 'created';
+
     public string $eventType = 'report';
 
     public function __construct(

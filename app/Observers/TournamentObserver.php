@@ -7,8 +7,8 @@ use App\Models\Tournament;
 use App\Services\Club\ClubGuestEventService;
 use App\Services\Club\UserAchievementRecorder;
 use App\Services\TournamentRealtimeService;
-use Illuminate\Support\Facades\Log;
 use Exception;
+use Illuminate\Support\Facades\Log;
 
 class TournamentObserver
 {

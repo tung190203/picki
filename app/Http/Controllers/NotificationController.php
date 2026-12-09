@@ -14,9 +14,10 @@ class NotificationController extends Controller
 {
     public function __construct(
         protected ClubNotificationService $clubNotificationService
-    ) {
-    }
+    ) {}
+
     const DEFAULT_PER_PAGE = 15;
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -61,10 +62,10 @@ class NotificationController extends Controller
         ], 'Lấy danh sách thông báo thành công', 200, [
             'current_page' => $notifications->currentPage(),
             'per_page' => $notifications->perPage(),
-            'total'        => $keyword !== '' ? $notifications->total() : $totalCount,
+            'total' => $keyword !== '' ? $notifications->total() : $totalCount,
             'unread_count' => $unreadCount,
-            'read_count'   => $readCount,
-            'last_page'    => $notifications->lastPage(),
+            'read_count' => $readCount,
+            'last_page' => $notifications->lastPage(),
         ]);
     }
 

@@ -8,23 +8,29 @@ use Illuminate\Database\Eloquent\Model;
 class CompetitionLocationYard extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'competition_location_id',
         'yard_number',
-        'yard_type'
+        'yard_type',
     ];
 
     const TYPE_INDOOR = 1;
+
     const TYPE_OUTDOOR = 2;
+
     const TYPE_PRIVATE_RENTAL = 3;
+
     const TYPE_PAY_FEE = 4;
+
     const TYPE_ROOF = 5;
+
     const YARD_TYPE = [
         self::TYPE_INDOOR,
         self::TYPE_OUTDOOR,
         self::TYPE_PRIVATE_RENTAL,
         self::TYPE_PAY_FEE,
-        self::TYPE_ROOF
+        self::TYPE_ROOF,
     ];
 
     public function getYardTypeNameAttribute()

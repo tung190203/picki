@@ -2,11 +2,10 @@
 
 namespace Tests\Unit;
 
+use App\DTO\FixedPairDTO;
 use App\DTO\MatchSuggestionRequestDTO;
 use App\DTO\MatchSuggestionSettingsDTO;
-use App\DTO\ParticipantTierDTO;
 use App\DTO\PlayerContextDTO;
-use App\DTO\FixedPairDTO;
 
 // MatchSuggestionRequestDTO.php defines multiple classes in one file (PSR-4 only
 // auto-loads the file when the matching class is referenced). Force-load the
@@ -24,6 +23,7 @@ use App\Enums\PlayerTier;
 use App\Models\User;
 use App\Services\SchedulerService;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 class MatchSuggestionTest extends TestCase
 {
@@ -32,7 +32,7 @@ class MatchSuggestionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->scheduler = new SchedulerService();
+        $this->scheduler = new SchedulerService;
     }
 
     /**
@@ -58,8 +58,8 @@ class MatchSuggestionTest extends TestCase
 
         $request = $this->createRequest();
 
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         // Test findGenderCompatibleGroups
         $method = $reflection->getMethod('findGenderCompatibleGroups');
         $method->setAccessible(true);
@@ -75,8 +75,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_rejects_asymmetric_gender_pairing(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('isValidGenderPairing');
         $method->setAccessible(true);
 
@@ -99,7 +99,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB, $genderCounts);
-        
+
         $this->assertFalse($result, 'Asymmetric gender pairing (1F+1M vs 2M) should be invalid');
     }
 
@@ -109,8 +109,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_accepts_symmetric_gender_pairing(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('isValidGenderPairing');
         $method->setAccessible(true);
 
@@ -133,7 +133,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB, $genderCounts);
-        
+
         $this->assertTrue($result, 'Symmetric gender pairing (1F+1M vs 1F+1M) should be valid');
     }
 
@@ -180,21 +180,21 @@ class MatchSuggestionTest extends TestCase
         ]);
 
         $request = $this->createRequest();
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         $method = $reflection->getMethod('selectPlayers');
         $method->setAccessible(true);
 
         // Filter to only males first
-        $males = array_filter($players, fn($p) => $p->gender === User::MALE);
-        $females = array_filter($players, fn($p) => $p->gender === User::FEMALE);
+        $males = array_filter($players, fn ($p) => $p->gender === User::MALE);
+        $females = array_filter($players, fn ($p) => $p->gender === User::FEMALE);
 
         // For mixed gender, need 2M + 2F
         $selected = $method->invoke($this->scheduler, $players, $request);
 
         // Players with 0 matches should be prioritized
-        $zeroMatchPlayers = array_filter($selected, fn($p) => $p->played_count === 0);
-        $this->assertGreaterThanOrEqual(2, count($zeroMatchPlayers), 
+        $zeroMatchPlayers = array_filter($selected, fn ($p) => $p->played_count === 0);
+        $this->assertGreaterThanOrEqual(2, count($zeroMatchPlayers),
             'Players with 0 matches should be prioritized');
     }
 
@@ -203,7 +203,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_prevents_three_consecutive_matches(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         // Test filterByForcedRest with preventThreeConsecutive = true
         $method = $reflection->getMethod('filterByForcedRest');
@@ -213,14 +213,14 @@ class MatchSuggestionTest extends TestCase
         $player2Consecutive = $this->createPlayerContext([
             'id' => 1,
             'consecutive_count' => 2,
-            'user_id' => 1
+            'user_id' => 1,
         ]);
 
         // Player with 1 consecutive match should pass
         $player1Consecutive = $this->createPlayerContext([
             'id' => 2,
             'consecutive_count' => 1,
-            'user_id' => 2
+            'user_id' => 2,
         ]);
 
         $result2 = $method->invoke($this->scheduler, $player2Consecutive, true);
@@ -236,7 +236,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_filters_out_players_currently_in_an_active_match(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('filterByPlayingStatus');
         $method->setAccessible(true);
 
@@ -268,7 +268,7 @@ class MatchSuggestionTest extends TestCase
         $this->assertTrue($players[1]->is_playing);
 
         // Verify the filter rejects is_playing=true
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $filterMethod = $reflection->getMethod('filterByPlayingStatus');
         $filterMethod->setAccessible(true);
         $this->assertFalse($filterMethod->invoke($this->scheduler, $players[0]));
@@ -288,8 +288,12 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($response->match);
 
         $selectedUserIds = [];
-        foreach ($response->match->team1->members as $m) $selectedUserIds[] = $m->user_id;
-        foreach ($response->match->team2->members as $m) $selectedUserIds[] = $m->user_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedUserIds[] = $m->user_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedUserIds[] = $m->user_id;
+        }
 
         $this->assertNotContains(1, $selectedUserIds, 'User 1 (is_playing=true) must not appear in the match');
         $this->assertNotContains(2, $selectedUserIds, 'User 2 (is_playing=true) must not appear in the match');
@@ -300,7 +304,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_balances_teams_using_vndupr_scores(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         $method = $reflection->getMethod('calculateBalanceDiff');
         $method->setAccessible(true);
@@ -337,7 +341,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_does_not_cause_tier_starvation(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         $method = $reflection->getMethod('applyFairPlayPriority');
         $method->setAccessible(true);
@@ -366,7 +370,7 @@ class MatchSuggestionTest extends TestCase
             }
         }
 
-        $this->assertLessThan($purpleIndex, $greenIndex, 
+        $this->assertLessThan($purpleIndex, $greenIndex,
             'Green player with fewer matches should be prioritized over Purple player');
     }
 
@@ -393,7 +397,7 @@ class MatchSuggestionTest extends TestCase
         // Note: Full integration test would require mocking MatchHistoryRepository
         // This is a simplified test for the shuffle mechanism
 
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('shuffleWithSeed');
         $method->setAccessible(true);
 
@@ -435,8 +439,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_tier_distribution_match_perfect_same_tier(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculateTierDistributionMatch');
         $method->setAccessible(true);
 
@@ -453,7 +457,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB);
-        
+
         $this->assertEquals(3.0, $result, 'Perfect same-tier match should return 3.0');
     }
 
@@ -463,8 +467,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_tier_distribution_match_corresponding_distribution(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculateTierDistributionMatch');
         $method->setAccessible(true);
 
@@ -481,7 +485,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB);
-        
+
         $this->assertEquals(2.0, $result, 'Corresponding distribution should return 2.0');
     }
 
@@ -491,8 +495,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_tier_distribution_match_mismatched_distribution(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculateTierDistributionMatch');
         $method->setAccessible(true);
 
@@ -509,7 +513,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB);
-        
+
         // This is NOT internal mismatch (teams have mixed tiers), so it should be 0.0
         $this->assertEquals(0.0, $result, 'Mixed distribution without matching should return 0.0');
     }
@@ -520,8 +524,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_tier_distribution_match_internal_mismatch_penalty(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculateTierDistributionMatch');
         $method->setAccessible(true);
 
@@ -538,7 +542,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB);
-        
+
         // Both teams have uniform tiers but different from each other = 1.0 (PENALTY)
         $this->assertEquals(1.0, $result, 'Internal mismatch should return 1.0 (penalty)');
     }
@@ -549,8 +553,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_tier_distribution_match_yellow_red_internal_mismatch(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculateTierDistributionMatch');
         $method->setAccessible(true);
 
@@ -567,7 +571,7 @@ class MatchSuggestionTest extends TestCase
         ];
 
         $result = $method->invoke($this->scheduler, $teamA, $teamB);
-        
+
         // This is the original bug case - should return 1.0 (penalty) now
         $this->assertEquals(1.0, $result, 'Yellow vs Red internal mismatch should return 1.0 (penalty)');
     }
@@ -578,8 +582,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_prefer_high_tier_match_selects_same_tier_over_balance(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('findOptimalPairing');
         $method->setAccessible(true);
 
@@ -600,18 +604,20 @@ class MatchSuggestionTest extends TestCase
             4 => ['visibility' => 'open', 'sports' => [['scores' => ['vndupr_score' => '1.0']]]],
         ];
 
-        $settings = new class {
+        $settings = new class
+        {
             public bool $prefer_high_tier_match = true;
+
             public bool $balance_team = true;
         };
 
         $result = $method->invoke($this->scheduler, $players, $userDataMap, $settings);
-        
+
         $this->assertNotNull($result, 'Should find a pairing');
-        
+
         // Get tier priorities for each team
-        $tiersA = array_map(fn($p) => $p->tier->priority(), $result['team_a']);
-        $tiersB = array_map(fn($p) => $p->tier->priority(), $result['team_b']);
+        $tiersA = array_map(fn ($p) => $p->tier->priority(), $result['team_a']);
+        $tiersB = array_map(fn ($p) => $p->tier->priority(), $result['team_b']);
         sort($tiersA);
         sort($tiersB);
 
@@ -622,9 +628,9 @@ class MatchSuggestionTest extends TestCase
         $tierMatch = $reflection->getMethod('calculateTierDistributionMatch');
         $tierMatch->setAccessible(true);
         $matchScore = $tierMatch->invoke($this->scheduler, $result['team_a'], $result['team_b']);
-        
+
         // Should be either perfect same-tier (3.0) or perfect distribution (2.0), not mismatched (0.0)
-        $this->assertGreaterThanOrEqual(2.0, $matchScore, 
+        $this->assertGreaterThanOrEqual(2.0, $matchScore,
             'Should prefer matching tier distribution, not mismatched');
     }
 
@@ -633,8 +639,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_without_prefer_high_tier_uses_vndupr_balance(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('findOptimalPairing');
         $method->setAccessible(true);
 
@@ -654,24 +660,26 @@ class MatchSuggestionTest extends TestCase
             4 => ['visibility' => 'open', 'sports' => [['scores' => ['vndupr_score' => '2.0']]]],
         ];
 
-        $settings = new class {
+        $settings = new class
+        {
             public bool $prefer_high_tier_match = false;
+
             public bool $balance_team = true;
         };
 
         $result = $method->invoke($this->scheduler, $players, $userDataMap, $settings);
-        
+
         $this->assertNotNull($result, 'Should find a pairing');
-        
+
         // Without prefer_high_tier_match, should balance by VN DUPR
         // Best would be [4.0, 2.0] vs [2.0, 1.0] = 3.0 vs 1.5, diff = 1.5
         // Or [4.0, 1.0] vs [2.0, 2.0] = 2.5 vs 2.0, diff = 0.5 (better!)
         $balanceMethod = $reflection->getMethod('calculateBalanceDiff');
         $balanceMethod->setAccessible(true);
         $balanceDiff = $balanceMethod->invoke($this->scheduler, $result['team_a'], $result['team_b'], $userDataMap);
-        
+
         // Should find a reasonably balanced pairing
-        $this->assertLessThanOrEqual(1.5, $balanceDiff, 
+        $this->assertLessThanOrEqual(1.5, $balanceDiff,
             'Should balance teams by VN DUPR when prefer_high_tier_match is disabled');
     }
 
@@ -683,8 +691,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_select_players_balances_tier_distribution(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('selectPlayers');
         $method->setAccessible(true);
 
@@ -708,29 +716,29 @@ class MatchSuggestionTest extends TestCase
 
         $request = $this->createRequest();
         $result = $method->invoke($this->scheduler, $players, $request);
-        
+
         // Should select exactly 4 players (2M + 2F)
         $this->assertCount(4, $result, 'Should select exactly 4 players');
-        
+
         // Count genders
-        $males = array_filter($result, fn($p) => $p->gender === User::MALE);
-        $females = array_filter($result, fn($p) => $p->gender === User::FEMALE);
-        
+        $males = array_filter($result, fn ($p) => $p->gender === User::MALE);
+        $females = array_filter($result, fn ($p) => $p->gender === User::FEMALE);
+
         $this->assertCount(2, $males, 'Should select 2 males');
         $this->assertCount(2, $females, 'Should select 2 females');
-        
+
         // Get tiers
-        $tiers = array_map(fn($p) => $p->tier, $result);
-        $tierNames = array_map(fn($t) => $t->name, $tiers);
-        
+        $tiers = array_map(fn ($p) => $p->tier, $result);
+        $tierNames = array_map(fn ($t) => $t->name, $tiers);
+
         // Should NOT be [Red, Green] + [Yellow, Yellow] = tier distribution [1,2,2,2]
         // Good selection: [Red, Yellow] + [Red, Yellow] = tier distribution [1,2,2,3] - more balanced
         // Count tier types
         $uniqueTiers = array_unique($tierNames);
-        
+
         // At minimum, should have more than 1 unique tier if available
         // This prevents picking all same-tier when mix is possible
-        $this->assertGreaterThan(1, count($uniqueTiers), 
+        $this->assertGreaterThan(1, count($uniqueTiers),
             'Should select mix of tiers when available');
     }
 
@@ -739,8 +747,8 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_pool_tier_balance_higher_for_balanced_groups(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
-        
+        $reflection = new ReflectionClass($this->scheduler);
+
         $method = $reflection->getMethod('calculatePoolTierBalance');
         $method->setAccessible(true);
 
@@ -749,7 +757,7 @@ class MatchSuggestionTest extends TestCase
             $this->createPlayerContext(['id' => 1, 'tier' => PlayerTier::Red]),
             $this->createPlayerContext(['id' => 2, 'tier' => PlayerTier::Red]),
         ];
-        
+
         // Mixed tiers - less balanced
         $mixed = [
             $this->createPlayerContext(['id' => 1, 'tier' => PlayerTier::Red]),
@@ -758,7 +766,7 @@ class MatchSuggestionTest extends TestCase
 
         $sameScore = $method->invoke($this->scheduler, $allSame);
         $mixedScore = $method->invoke($this->scheduler, $mixed);
-        
+
         // Same tier should have higher (or equal) balance score
         $this->assertGreaterThanOrEqual($mixedScore, $sameScore,
             'All same tier should have higher or equal balance score');
@@ -770,7 +778,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_select_players_handles_extreme_tier_imbalance(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         $method = $reflection->getMethod('selectPlayers');
         $method->setAccessible(true);
@@ -799,8 +807,8 @@ class MatchSuggestionTest extends TestCase
         $this->assertCount(4, $result, 'Should select exactly 4 players');
 
         // Count genders
-        $males = array_filter($result, fn($p) => $p->gender === User::MALE);
-        $females = array_filter($result, fn($p) => $p->gender === User::FEMALE);
+        $males = array_filter($result, fn ($p) => $p->gender === User::MALE);
+        $females = array_filter($result, fn ($p) => $p->gender === User::FEMALE);
 
         $this->assertCount(2, $males, 'Should select 2 males');
         $this->assertCount(2, $females, 'Should select 2 females');
@@ -897,7 +905,7 @@ class MatchSuggestionTest extends TestCase
         // Should find a match
         $this->assertNotNull($result->match, 'Should find a match');
         // Messages should not contain error messages
-        $this->assertEmpty(array_filter($result->messages, fn($m) => str_contains($m, 'No valid match')), 
+        $this->assertEmpty(array_filter($result->messages, fn ($m) => str_contains($m, 'No valid match')),
             'Should not have no-match errors');
     }
 
@@ -933,16 +941,16 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($result->match, 'Should find a match');
 
         // Get tiers from both teams
-        $team1Tiers = array_map(fn($p) => $p->tier->name, $result->match->team1->members);
-        $team2Tiers = array_map(fn($p) => $p->tier->name, $result->match->team2->members);
+        $team1Tiers = array_map(fn ($p) => $p->tier->name, $result->match->team1->members);
+        $team2Tiers = array_map(fn ($p) => $p->tier->name, $result->match->team2->members);
 
         // Count tiers in each team
-        $t1Red = count(array_filter($team1Tiers, fn($t) => $t === 'red'));
-        $t2Red = count(array_filter($team2Tiers, fn($t) => $t === 'red'));
-        $t1Yellow = count(array_filter($team1Tiers, fn($t) => $t === 'yellow'));
-        $t2Yellow = count(array_filter($team2Tiers, fn($t) => $t === 'yellow'));
-        $t1Green = count(array_filter($team1Tiers, fn($t) => $t === 'green'));
-        $t2Green = count(array_filter($team2Tiers, fn($t) => $t === 'green'));
+        $t1Red = count(array_filter($team1Tiers, fn ($t) => $t === 'red'));
+        $t2Red = count(array_filter($team2Tiers, fn ($t) => $t === 'red'));
+        $t1Yellow = count(array_filter($team1Tiers, fn ($t) => $t === 'yellow'));
+        $t2Yellow = count(array_filter($team2Tiers, fn ($t) => $t === 'yellow'));
+        $t1Green = count(array_filter($team1Tiers, fn ($t) => $t === 'green'));
+        $t2Green = count(array_filter($team2Tiers, fn ($t) => $t === 'green'));
 
         // Calculate team strength (Red=3, Yellow=2, Green=1)
         $t1Strength = $t1Red * 3 + $t1Yellow * 2 + $t1Green * 1;
@@ -957,8 +965,8 @@ class MatchSuggestionTest extends TestCase
         $isWorstCase = ($t1Red === 1 && $t1Green === 1 && $t2Yellow === 2);
 
         $this->assertFalse($isWorstCase,
-            "Should NOT get [Red,Green] vs [Yellow,Yellow] (worst case). Got: " .
-            "Team1=[" . implode(',', $team1Tiers) . "], Team2=[" . implode(',', $team2Tiers) . "]");
+            'Should NOT get [Red,Green] vs [Yellow,Yellow] (worst case). Got: ' .
+            'Team1=[' . implode(',', $team1Tiers) . '], Team2=[' . implode(',', $team2Tiers) . ']');
     }
 
     private function getTierDistributionScore(array $team1Tiers, array $team2Tiers): float
@@ -970,8 +978,8 @@ class MatchSuggestionTest extends TestCase
         // Worst: [Red,Green] + [Yellow,Yellow] = 0.0
 
         $tierValues = ['green' => 1, 'yellow' => 2, 'red' => 3];
-        $team1Values = array_map(fn($t) => $tierValues[$t] ?? 0, $team1Tiers);
-        $team2Values = array_map(fn($t) => $tierValues[$t] ?? 0, $team2Tiers);
+        $team1Values = array_map(fn ($t) => $tierValues[$t] ?? 0, $team1Tiers);
+        $team2Values = array_map(fn ($t) => $tierValues[$t] ?? 0, $team2Tiers);
 
         $diff = abs(array_sum($team1Values) - array_sum($team2Values));
 
@@ -1015,11 +1023,15 @@ class MatchSuggestionTest extends TestCase
         $allMales = true;
         foreach ($result->match->team1->members as $m) {
             $gender = $genderMap[$m->user_id] ?? null;
-            if ($gender !== User::MALE) $allMales = false;
+            if ($gender !== User::MALE) {
+                $allMales = false;
+            }
         }
         foreach ($result->match->team2->members as $m) {
             $gender = $genderMap[$m->user_id] ?? null;
-            if ($gender !== User::MALE) $allMales = false;
+            if ($gender !== User::MALE) {
+                $allMales = false;
+            }
         }
         $this->assertTrue($allMales, 'Should pick all-male group when 4+ males available');
     }
@@ -1058,15 +1070,23 @@ class MatchSuggestionTest extends TestCase
         }
 
         $matchIds = [];
-        foreach ($result->match->team1->members as $m) $matchIds[] = $m->user_id;
-        foreach ($result->match->team2->members as $m) $matchIds[] = $m->user_id;
+        foreach ($result->match->team1->members as $m) {
+            $matchIds[] = $m->user_id;
+        }
+        foreach ($result->match->team2->members as $m) {
+            $matchIds[] = $m->user_id;
+        }
 
         // NEW: No anchor constraint. Should select 4 females (same-gender priority)
         $males = 0;
         $females = 0;
         foreach ($matchIds as $id) {
-            if ($genderMap[$id] === User::MALE) $males++;
-            if ($genderMap[$id] === User::FEMALE) $females++;
+            if ($genderMap[$id] === User::MALE) {
+                $males++;
+            }
+            if ($genderMap[$id] === User::FEMALE) {
+                $females++;
+            }
         }
 
         // Should prefer all-female (same-gender) over mixed (1M + 3F)
@@ -1106,13 +1126,21 @@ class MatchSuggestionTest extends TestCase
 
         foreach ($result->match->team1->members as $m) {
             $gender = $genderMap[$m->user_id] ?? null;
-            if ($gender === User::MALE) $team1Males++;
-            if ($gender === User::FEMALE) $team1Females++;
+            if ($gender === User::MALE) {
+                $team1Males++;
+            }
+            if ($gender === User::FEMALE) {
+                $team1Females++;
+            }
         }
         foreach ($result->match->team2->members as $m) {
             $gender = $genderMap[$m->user_id] ?? null;
-            if ($gender === User::MALE) $team2Males++;
-            if ($gender === User::FEMALE) $team2Females++;
+            if ($gender === User::MALE) {
+                $team2Males++;
+            }
+            if ($gender === User::FEMALE) {
+                $team2Females++;
+            }
         }
 
         $totalMales = $team1Males + $team2Males;
@@ -1154,7 +1182,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_rejects_nam_nam_vs_nu_nu_pairing(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('isValidGenderPairing');
         $method->setAccessible(true);
 
@@ -1180,7 +1208,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_accepts_nam_nu_vs_nam_nu_pairing(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('isValidGenderPairing');
         $method->setAccessible(true);
 
@@ -1219,7 +1247,7 @@ class MatchSuggestionTest extends TestCase
         ]);
 
         // Use reflection to inspect findGenderCompatibleGroups
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('findGenderCompatibleGroups');
         $method->setAccessible(true);
         $groups = $method->invoke($this->scheduler, $players);
@@ -1228,8 +1256,8 @@ class MatchSuggestionTest extends TestCase
         $this->assertGreaterThanOrEqual(2, count($groups), 'Should produce same-tier + mixed-tier groups');
         // First group should be the same-tier one (4 reds)
         $this->assertCount(4, $groups[0], 'First group should have exactly 4 same-tier players');
-        $firstGroupTiers = array_map(fn($p) => strtolower($p->tier->name), $groups[0]);
-        $this->assertCount(4, array_filter($firstGroupTiers, fn($t) => $t === 'red'), 'First group should be all reds');
+        $firstGroupTiers = array_map(fn ($p) => strtolower($p->tier->name), $groups[0]);
+        $this->assertCount(4, array_filter($firstGroupTiers, fn ($t) => $t === 'red'), 'First group should be all reds');
 
         $request = $this->createRequest();
         $result = $this->scheduler->generate($players, $request);
@@ -1238,12 +1266,18 @@ class MatchSuggestionTest extends TestCase
 
         // All 4 selected should be red tier (note: tier in match is string, not enum)
         $tiers = [];
-        foreach ($result->match->team1->members as $m) $tiers[] = $m->tier;
-        foreach ($result->match->team2->members as $m) $tiers[] = $m->tier;
+        foreach ($result->match->team1->members as $m) {
+            $tiers[] = $m->tier;
+        }
+        foreach ($result->match->team2->members as $m) {
+            $tiers[] = $m->tier;
+        }
 
         $allRed = true;
         foreach ($tiers as $t) {
-            if ($t !== 'red') $allRed = false;
+            if ($t !== 'red') {
+                $allRed = false;
+            }
         }
         $this->assertTrue($allRed, 'Should pick same-tier (4 reds) match when available');
     }
@@ -1279,16 +1313,20 @@ class MatchSuggestionTest extends TestCase
 
         // Both teams should have same internal tier (red+red each)
         $team1Tiers = [];
-        foreach ($result->match->team1->members as $m) $team1Tiers[] = $m->tier;
+        foreach ($result->match->team1->members as $m) {
+            $team1Tiers[] = $m->tier;
+        }
         $team2Tiers = [];
-        foreach ($result->match->team2->members as $m) $team2Tiers[] = $m->tier;
+        foreach ($result->match->team2->members as $m) {
+            $team2Tiers[] = $m->tier;
+        }
 
         $this->assertCount(2, $team1Tiers);
         $this->assertCount(2, $team2Tiers);
 
         // Each team should have 2 reds (tier in match is string)
-        $team1Reds = count(array_filter($team1Tiers, fn($t) => $t === 'red'));
-        $team2Reds = count(array_filter($team2Tiers, fn($t) => $t === 'red'));
+        $team1Reds = count(array_filter($team1Tiers, fn ($t) => $t === 'red'));
+        $team2Reds = count(array_filter($team2Tiers, fn ($t) => $t === 'red'));
 
         $this->assertEquals(2, $team1Reds, 'Team 1 should have 2 reds');
         $this->assertEquals(2, $team2Reds, 'Team 2 should have 2 reds');
@@ -1323,6 +1361,7 @@ class MatchSuggestionTest extends TestCase
                 is_backup: false,
             );
         }
+
         return $players;
     }
 
@@ -1410,8 +1449,12 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($result->match, 'Should find a match');
 
         $selectedIds = [];
-        foreach ($result->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($result->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($result->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($result->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // Verify the selected match makes sense (fairness-first picks the best combination)
         $this->assertCount(4, $selectedIds, 'Must select exactly 4 players');
@@ -1452,8 +1495,12 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($result->match, 'Should find a match');
 
         $selectedIds = [];
-        foreach ($result->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($result->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($result->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($result->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // Both candidates have same tier mode (same_tier), so fairness decides.
         // 4-red wins (sum_starvation 6 > 5 for 4-yellow).
@@ -1534,7 +1581,7 @@ class MatchSuggestionTest extends TestCase
         }
 
         // Mixed gender with 2M + 2F available - should include at least 2 reds from each
-        $redCount = count(array_filter($selectedTiers, fn($t) => $t === 'red'));
+        $redCount = count(array_filter($selectedTiers, fn ($t) => $t === 'red'));
         $this->assertGreaterThanOrEqual(2, $redCount, 'Should have at least 2 red players when available');
     }
 
@@ -1567,8 +1614,12 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($result->match, 'Should find a match');
 
         $selectedTiers = [];
-        foreach ($result->match->team1->members as $m) $selectedTiers[] = strtolower($m->tier);
-        foreach ($result->match->team2->members as $m) $selectedTiers[] = strtolower($m->tier);
+        foreach ($result->match->team1->members as $m) {
+            $selectedTiers[] = strtolower($m->tier);
+        }
+        foreach ($result->match->team2->members as $m) {
+            $selectedTiers[] = strtolower($m->tier);
+        }
 
         $uniqueTiers = array_unique($selectedTiers);
 
@@ -1590,7 +1641,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_mixed_gender_validates_tier_gap(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
 
         $method = $reflection->getMethod('isValidTierGap');
         $method->setAccessible(true);
@@ -1730,7 +1781,9 @@ class MatchSuggestionTest extends TestCase
         // Top candidate is adjacent_tier [3,4,7,8]: played=[1,0,1,0], pool_max=3
         // starv=[2,3,2,3] → max_starv=3, sum_starv=10
         $firstIds = [];
-        foreach ($first['players'] as $p) $firstIds[] = $p->mini_participant_id;
+        foreach ($first['players'] as $p) {
+            $firstIds[] = $p->mini_participant_id;
+        }
         sort($firstIds);
 
         $fm = $first['fairness_metrics'];
@@ -1746,7 +1799,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_compare_candidates_priority_order(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('compareCandidates');
         $method->setAccessible(true);
 
@@ -1949,8 +2002,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         $bothInTeam1 = in_array(1, $team1Ids, true) && in_array(2, $team1Ids, true);
         $bothInTeam2 = in_array(1, $team2Ids, true) && in_array(2, $team2Ids, true);
@@ -1988,8 +2041,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         // Pair (1, 2) same team
         $pair12Together = (in_array(1, $team1Ids, true) && in_array(2, $team1Ids, true))
@@ -2039,8 +2092,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match);
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
         $allIds = array_merge($team1Ids, $team2Ids);
 
         $pairTogether = (in_array(1, $team1Ids, true) && in_array(2, $team1Ids, true))
@@ -2075,8 +2128,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match);
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
         $allIds = array_merge($team1Ids, $team2Ids);
 
         // P1 must NOT appear (is_playing)
@@ -2092,7 +2145,7 @@ class MatchSuggestionTest extends TestCase
      */
     public function test_count_satisfied_fixed_pairs_helper(): void
     {
-        $reflection = new \ReflectionClass($this->scheduler);
+        $reflection = new ReflectionClass($this->scheduler);
         $method = $reflection->getMethod('countSatisfiedFixedPairs');
         $method->setAccessible(true);
 
@@ -2202,8 +2255,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
         $allIds = array_merge($team1Ids, $team2Ids);
 
         // Players with user_id 2 and 95 (resolved from mini_participant_ids 2766, 2781)
@@ -2253,8 +2306,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         // Linked user_ids (resolved from mini_participant_ids 2766 → 101, 2781 → 95)
         // must be on the SAME team.
@@ -2306,8 +2359,8 @@ class MatchSuggestionTest extends TestCase
         $this->assertNotNull($result->match, 'Should produce a match');
 
         // Check user_ids (since FixedPairDTO compares user_ids)
-        $team1UserIds = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2UserIds = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1UserIds = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2UserIds = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         // 2781 (user_id=95) and 2782 (user_id=100) MUST be on the same team
         $bothInTeam1 = in_array(95, $team1UserIds, true) && in_array(100, $team1UserIds, true);
@@ -2347,8 +2400,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1UserIds = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2UserIds = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1UserIds = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2UserIds = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         $bothInTeam1 = in_array(95, $team1UserIds, true) && in_array(100, $team1UserIds, true);
         $bothInTeam2 = in_array(95, $team2UserIds, true) && in_array(100, $team2UserIds, true);
@@ -2480,8 +2533,8 @@ class MatchSuggestionTest extends TestCase
 
         $this->assertNotNull($result->match, 'Should produce a match');
 
-        $team1Ids = array_map(fn($m) => $m->user_id, $result->match->team1->members);
-        $team2Ids = array_map(fn($m) => $m->user_id, $result->match->team2->members);
+        $team1Ids = array_map(fn ($m) => $m->user_id, $result->match->team1->members);
+        $team2Ids = array_map(fn ($m) => $m->user_id, $result->match->team2->members);
 
         // Pair (1, 2) MUST be on the same team
         $bothInTeam1 = in_array(1, $team1Ids, true) && in_array(2, $team1Ids, true);

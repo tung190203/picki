@@ -2,22 +2,21 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Resources\Club\ClubMonthlyFeeResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMonthlyFee;
 use App\Services\Club\ClubMonthlyFeeService;
-use Illuminate\Http\Request;
 use Exception;
+use Illuminate\Http\Request;
 
 class ClubMonthlyFeeController extends Controller
 {
     public function __construct(
         protected ClubMonthlyFeeService $feeService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
@@ -56,6 +55,7 @@ class ClubMonthlyFeeController extends Controller
     public function show($clubId, $feeId)
     {
         $fee = ClubMonthlyFee::where('club_id', $clubId)->findOrFail($feeId);
+
         return ResponseHelper::success(new ClubMonthlyFeeResource($fee), 'Lấy thông tin cấu hình phí thành công');
     }
 
@@ -77,6 +77,7 @@ class ClubMonthlyFeeController extends Controller
         ]);
 
         $fee = $this->feeService->updateFee($fee, $validated);
+
         return ResponseHelper::success(new ClubMonthlyFeeResource($fee->fresh()), 'Cập nhật cấu hình phí thành công');
     }
 
@@ -92,6 +93,7 @@ class ClubMonthlyFeeController extends Controller
 
         try {
             $this->feeService->deleteFee($fee);
+
             return ResponseHelper::success('Xóa cấu hình phí thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

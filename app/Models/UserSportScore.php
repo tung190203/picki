@@ -12,7 +12,7 @@ class UserSportScore extends Model
     protected $fillable = [
         'user_sport_id',
         'score_type',
-        'score_value'
+        'score_value',
     ];
 
     protected $casts = [
@@ -20,7 +20,9 @@ class UserSportScore extends Model
     ];
 
     const PERSONAL_SCORE = 'personal_score';
+
     const VNDUPR_SCORE = 'vndupr_score';
+
     const DUPR_SCORE = 'dupr_score';
 
     public function userSport()

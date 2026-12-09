@@ -59,6 +59,7 @@ class ByeResolver
      * For single format: the single participant.
      *
      * @return int[]
+     *
      * @deprecated BYE no longer awards a win. This is only for identification.
      */
     public static function getByeParticipantIds(MiniMatch $match, MiniTournament $tournament): array

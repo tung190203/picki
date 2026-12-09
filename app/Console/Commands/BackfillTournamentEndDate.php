@@ -3,9 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\MiniTournament;
-use App\Models\MiniParticipant;
-use App\Models\User;
 use App\Models\Tournament;
+use App\Models\User;
 use App\Services\Club\UserAchievementRecorder;
 use App\Services\TournamentService;
 use Carbon\Carbon;
@@ -35,6 +34,7 @@ class BackfillTournamentEndDate extends Command
 
         $this->newLine();
         $this->info('=== Hoan tat ===');
+
         return 0;
     }
 
@@ -50,6 +50,7 @@ class BackfillTournamentEndDate extends Command
 
         if ($tournaments->isEmpty()) {
             $this->info('Khong co tournament nao can backfill end_date.');
+
             return;
         }
 
@@ -91,6 +92,7 @@ class BackfillTournamentEndDate extends Command
 
         if ($miniTournaments->isEmpty()) {
             $this->info('Khong co mini-tournament nao can backfill end_time.');
+
             return;
         }
 

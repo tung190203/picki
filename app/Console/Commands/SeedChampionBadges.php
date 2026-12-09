@@ -2,17 +2,16 @@
 
 namespace App\Console\Commands;
 
-
+use App\Models\Badge;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
+use App\Models\User;
 use App\Models\UserBadge;
 use App\Services\BadgeService;
 use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use App\Models\Badge;
-use App\Models\User;
 use Throwable;
 
 class SeedChampionBadges extends Command
@@ -68,6 +67,7 @@ class SeedChampionBadges extends Command
 
         if ($tournaments->isEmpty()) {
             $this->warn('No closed tournaments found.');
+
             return Command::SUCCESS;
         }
 
@@ -152,6 +152,7 @@ class SeedChampionBadges extends Command
         if ($tournamentTypeIds->isEmpty()) {
             $this->line("  ⚠️  Tournament #{$tournament->id} ({$tournament->name}): No tournament types found");
             $result['no_ranking']++;
+
             return $result;
         }
 
@@ -162,7 +163,9 @@ class SeedChampionBadges extends Command
         $winnerTeams = collect();
         foreach ($tournamentTypeIds as $typeId) {
             $type = TournamentType::find($typeId);
-            if (!$type) continue;
+            if (!$type) {
+                continue;
+            }
             $format = (int) $type->format;
             // Round Robin / pool-only type không có "vô địch" tuyệt đối → bỏ qua
             if (!in_array($format, [TournamentType::FORMAT_ELIMINATION, TournamentType::FORMAT_MIXED], true)) {
@@ -179,6 +182,7 @@ class SeedChampionBadges extends Command
         if ($winnerTeams->isEmpty()) {
             $this->line("  ⚠️  Tournament #{$tournament->id} ({$tournament->name}): No champion team found");
             $result['no_ranking']++;
+
             return $result;
         }
 
@@ -196,6 +200,7 @@ class SeedChampionBadges extends Command
 
             if ($members->isEmpty()) {
                 $this->line("    ⚠️  Team: {$team->name} (ID: {$team->id}) - No members");
+
                 continue;
             }
 
@@ -204,7 +209,8 @@ class SeedChampionBadges extends Command
             foreach ($members as $member) {
                 // Skip if member not a valid user (soft-deleted, invalid, etc.)
                 if (!$member->id) {
-                    $this->line("      ⚠️  Member has no ID - skipping");
+                    $this->line('      ⚠️  Member has no ID - skipping');
+
                     continue;
                 }
 
@@ -212,6 +218,7 @@ class SeedChampionBadges extends Command
                 $userExists = User::withTrashed()->find($member->id);
                 if (!$userExists) {
                     $this->line("      ⚠️  User ID={$member->id} ({$member->full_name}) not found in users table - skipping");
+
                     continue;
                 }
 
@@ -235,6 +242,7 @@ class SeedChampionBadges extends Command
                             $this->line("      ✅ {$member->full_name} (ID: {$member->id}) - Awarded CHAMPION badge");
                         } catch (Throwable $e) {
                             $this->line("      ❌ {$member->full_name} (ID: {$member->id}) - ERROR: " . $e->getMessage());
+
                             continue;
                         }
                     }
@@ -286,12 +294,15 @@ class SeedChampionBadges extends Command
 
         if (empty($finishedTournamentIds)) {
             $this->line('  No finished tournaments — nothing to revoke.');
+
             return;
         }
 
         // All user_ids currently holding a CHAMPION badge
         $badge = Badge::where('code', 'CHAMPION')->first();
-        if (!$badge) return;
+        if (!$badge) {
+            return;
+        }
 
         $championUserIds = UserBadge::where('badge_id', $badge->id)
             ->pluck('user_id')
@@ -301,6 +312,7 @@ class SeedChampionBadges extends Command
 
         if (empty($championUserIds)) {
             $this->line('  No users currently hold CHAMPION — nothing to revoke.');
+
             return;
         }
 
@@ -358,19 +370,20 @@ class SeedChampionBadges extends Command
             }
         }
 
-        $this->line("  Users with CHAMPION checked: " . count($championUserIds));
-        $this->line("  Keep (still legitimate winner): " . count($keptUserIds));
-        $this->line("  Stale (will be revoked): " . count($staleUserIds));
+        $this->line('  Users with CHAMPION checked: ' . count($championUserIds));
+        $this->line('  Keep (still legitimate winner): ' . count($keptUserIds));
+        $this->line('  Stale (will be revoked): ' . count($staleUserIds));
 
         if (empty($staleUserIds)) {
             $this->info('  ✓ No stale CHAMPION badges found.');
+
             return;
         }
 
         foreach ($staleUserIds as $uid) {
             $user = User::find($uid);
             $name = $user?->full_name ?? "(deleted user #$uid)";
-            $this->line("    " . ($isDryRun ? "🟡" : "❌") . " User #{$uid} ({$name}) - " . ($isDryRun ? "WOULD revoke" : "REVOKED"));
+            $this->line('    ' . ($isDryRun ? '🟡' : '❌') . " User #{$uid} ({$name}) - " . ($isDryRun ? 'WOULD revoke' : 'REVOKED'));
         }
 
         if ($isDryRun) {
@@ -403,7 +416,9 @@ class SeedChampionBadges extends Command
         $winners = [];
         foreach ($typeIds as $typeId) {
             $type = TournamentType::find($typeId);
-            if (!$type) continue;
+            if (!$type) {
+                continue;
+            }
             $format = (int) $type->format;
             if (!in_array($format, [TournamentType::FORMAT_ELIMINATION, TournamentType::FORMAT_MIXED], true)) {
                 continue;
@@ -415,6 +430,7 @@ class SeedChampionBadges extends Command
                 }
             }
         }
+
         return array_values(array_unique($winners));
     }
 }

@@ -35,6 +35,7 @@ class ClubMemberService
             }
 
             $member->user?->setAttribute('club_score', $score);
+
             return $member;
         })->sortByDesc(fn ($m) => $m->user?->club_score ?? 0)->values();
 

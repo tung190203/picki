@@ -2,15 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\DownloadImageJob;
 use App\Models\CompetitionLocation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use App\Jobs\DownloadImageJob;
 
 class ParseJsonFile extends Command
 {
     protected $signature = 'json:parse {file}';
+
     protected $description = 'Đọc JSON từ file, parse và import vào database';
 
     public function __construct()
@@ -25,6 +26,7 @@ class ParseJsonFile extends Command
         $filePath = base_path($this->argument('file'));
         if (!file_exists($filePath)) {
             $this->error("File không tồn tại: {$filePath}");
+
             return 1;
         }
 
@@ -33,12 +35,14 @@ class ParseJsonFile extends Command
         $data = is_string($firstDecode) ? json_decode($firstDecode, true) : $firstDecode;
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            $this->error("Lỗi parse JSON: " . json_last_error_msg());
+            $this->error('Lỗi parse JSON: ' . json_last_error_msg());
+
             return 1;
         }
 
         if (!isset($data['branches'])) {
             $this->error("Không tìm thấy key 'branches'");
+
             return 1;
         }
 
@@ -91,25 +95,25 @@ class ParseJsonFile extends Command
         $this->info("✔ Đã insert {$count} bản ghi thành công!");
 
         // Queue tải ảnh
-        $this->info("Đang tạo queue tải ảnh...");
+        $this->info('Đang tạo queue tải ảnh...');
         foreach (CompetitionLocation::whereNotNull('avatar_url')->cursor() as $location) {
             DownloadImageJob::dispatch($location->id, $location->avatar_url);
         }
 
-        $this->info("✔ Tạo queue tải ảnh thành công. Chạy `php artisan queue:work` để tải ảnh.");
+        $this->info('✔ Tạo queue tải ảnh thành công. Chạy `php artisan queue:work` để tải ảnh.');
 
         return 0;
     }
 
-    function decimalHourToTime($decimalHour)
+    public function decimalHourToTime($decimalHour)
     {
-        if ($decimalHour === null)
+        if ($decimalHour === null) {
             return null;
+        }
 
         $hours = floor($decimalHour);
         $minutes = round(($decimalHour - $hours) * 60);
 
         return sprintf('%02d:%02d:00', $hours, $minutes);
     }
-
 }

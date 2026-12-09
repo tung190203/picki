@@ -14,6 +14,7 @@ class AllUsersResolver implements PushNotificationRecipientResolver
     public function buildQuery(array $config): Builder
     {
         $query = User::query();
+
         return RecipientQueryBuilder::applyCommonFilters($query);
     }
 
@@ -32,6 +33,6 @@ class AllUsersResolver implements PushNotificationRecipientResolver
 
     public static function makeFor(AdminPushNotificationCampaign $campaign): self
     {
-        return new self();
+        return new self;
     }
 }

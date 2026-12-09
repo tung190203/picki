@@ -8,8 +8,7 @@ class ClubJoinRequestApprovedNotification extends ClubNotificationBase
 {
     public function __construct(
         public Club $club
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

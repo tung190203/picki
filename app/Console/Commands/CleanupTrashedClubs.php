@@ -4,8 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\Club\Club;
 use App\Services\ImageOptimizationService;
-use Illuminate\Console\Command;
 use Exception;
+use Illuminate\Console\Command;
 
 class CleanupTrashedClubs extends Command
 {
@@ -48,6 +48,7 @@ class CleanupTrashedClubs extends Command
 
         if ($clubs->isEmpty()) {
             $this->info("✅ Không có club nào đã xóa quá {$days} ngày");
+
             return 0;
         }
 
@@ -55,6 +56,7 @@ class CleanupTrashedClubs extends Command
 
         if (!$this->confirm('Bạn có chắc chắn muốn xóa vĩnh viễn các clubs này?', true)) {
             $this->info('❌ Đã hủy thao tác');
+
             return 0;
         }
 
@@ -100,23 +102,23 @@ class CleanupTrashedClubs extends Command
         $this->info("✅ Đã xóa vĩnh viễn {$deletedCount}/{$clubs->count()} clubs");
 
         if (!empty($errors)) {
-            $this->error("⚠️  Có " . count($errors) . " lỗi xảy ra:");
+            $this->error('⚠️  Có ' . count($errors) . ' lỗi xảy ra:');
             $this->table(
                 ['Club ID', 'Tên Club', 'Lỗi'],
-                array_map(fn($err) => [
+                array_map(fn ($err) => [
                     $err['club_id'],
                     $err['club_name'],
-                    $err['error']
+                    $err['error'],
                 ], $errors)
             );
         }
 
         $this->newLine();
-        $this->info("📊 Thống kê:");
+        $this->info('📊 Thống kê:');
         $this->info("   - Số ngày giữ lại: {$days} ngày");
         $this->info("   - Ngày cut-off: {$cutoffDate->toDateString()}");
         $this->info("   - Đã xóa: {$deletedCount} clubs");
-        $this->info("   - Lỗi: " . count($errors));
+        $this->info('   - Lỗi: ' . count($errors));
 
         return 0;
     }

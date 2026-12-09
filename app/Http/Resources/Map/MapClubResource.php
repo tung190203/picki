@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 class MapClubResource extends JsonResource
 {
     use ResolvesClubMemberCount;
+
     public function toArray(Request $request): array
     {
         $userId = auth()->id();
@@ -53,36 +54,36 @@ class MapClubResource extends JsonResource
         }
 
         return [
-            'id'               => $this->id,
-            'name'             => $this->name,
-            'address'          => $this->address ?? $this->whenLoaded('profile', fn() => $this->profile?->address),
-            'latitude'         => $this->latitude ?? $this->whenLoaded('profile', fn() => $this->profile?->latitude),
-            'longitude'        => $this->longitude ?? $this->whenLoaded('profile', fn() => $this->profile?->longitude),
-            'logo_url'         => $this->logo_url,
-            'status'           => $this->status->value,
-            'is_verified'      => (bool) $this->is_verified,
-            'is_public'        => (bool) ($this->is_public ?? true),
-            'created_by'       => $this->creator?->id,
+            'id' => $this->id,
+            'name' => $this->name,
+            'address' => $this->address ?? $this->whenLoaded('profile', fn () => $this->profile?->address),
+            'latitude' => $this->latitude ?? $this->whenLoaded('profile', fn () => $this->profile?->latitude),
+            'longitude' => $this->longitude ?? $this->whenLoaded('profile', fn () => $this->profile?->longitude),
+            'logo_url' => $this->logo_url,
+            'status' => $this->status->value,
+            'is_verified' => (bool) $this->is_verified,
+            'is_public' => (bool) ($this->is_public ?? true),
+            'created_by' => $this->creator?->id,
             'quantity_members' => $this->resolveClubQuantityMembers(),
-            'is_admin'         => $isAdmin,
-            'is_member'        => $isMember,
+            'is_admin' => $isAdmin,
+            'is_member' => $isMember,
             'has_pending_request' => $hasPendingRequest,
-            'has_invitation'   => false,
-            'invited_by'       => null,
-            'profile'          => $this->whenLoaded('profile', fn() => [
-                'description'     => $this->profile?->description,
+            'has_invitation' => false,
+            'invited_by' => null,
+            'profile' => $this->whenLoaded('profile', fn () => [
+                'description' => $this->profile?->description,
                 'cover_image_url' => $this->profile?->cover_image_url,
             ]),
-            'distance'         => $this->when(isset($this->distance), round($this->distance, 1)),
-            'marker_type'      => 'club',
+            'distance' => $this->when(isset($this->distance), round($this->distance, 1)),
+            'marker_type' => 'club',
             'active_matches_count' => $this->active_matches_count ?? 0,
             'active_tournaments_count' => $this->active_tournaments_count ?? 0,
             'announcements_count' => $this->announcements_count ?? 0,
 
             // Enricher-attached fields (same as SearchClubResource so map + list stay aligned)
-            'followers_count'  => $this->followers_count ?? 0,
-            'is_following'     => $this->is_following ?? false,
-            'score_range'      => $this->skill_level,
+            'followers_count' => $this->followers_count ?? 0,
+            'is_following' => $this->is_following ?? false,
+            'score_range' => $this->skill_level,
             'score_range_text' => $this->buildScoreRangeText(),
             'recruitment_status' => $this->recruitment_status,
             'recruitment_status_text' => match ($this->recruitment_status) {
@@ -97,7 +98,7 @@ class MapClubResource extends JsonResource
             'primary_home_court' => $this->primary_home_court,
             'admin' => $this->when(
                 $this->relationLoaded('creator') || $this->relationLoaded('members'),
-                fn() => $this->buildAdmin()
+                fn () => $this->buildAdmin()
             ),
         ];
     }
@@ -107,6 +108,7 @@ class MapClubResource extends JsonResource
         // Prefer 'leader' pre-attached bởi ClubSearchEnricher (1 query batch, role priority).
         if (isset($this->leader) && is_array($this->leader) && !empty($this->leader['user_id'])) {
             $leader = $this->leader;
+
             return [
                 'id' => (int) $leader['user_id'],
                 'full_name' => $leader['full_name'] ?? null,
@@ -122,6 +124,7 @@ class MapClubResource extends JsonResource
             $score = $user->relationLoaded('vnduprScores')
                 ? $user->vnduprScores->max('score_value')
                 : null;
+
             return [
                 'id' => $user->id,
                 'full_name' => $user->full_name,
@@ -129,6 +132,7 @@ class MapClubResource extends JsonResource
                 'vndupr_score' => $score !== null ? number_format((float) $score, 3, '.', '') : null,
             ];
         }
+
         return null;
     }
 

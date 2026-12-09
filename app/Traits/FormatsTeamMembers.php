@@ -3,8 +3,10 @@
 namespace App\Traits;
 
 use App\Http\Resources\TeamMemberResource;
-use App\Models\Participant;
 use App\Models\MiniParticipant;
+use App\Models\Participant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 trait FormatsTeamMembers
 {
@@ -16,12 +18,10 @@ trait FormatsTeamMembers
      * (id, full_name, avatar, sports, tournament_participant).
      * Nhánh 'mini': giữ nguyên cấu trúc cũ vì mini tournament có contract riêng.
      *
-     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model $members
-     * @param  int|null  $tournamentId
-     * @param  int|null  $tournamentTypeId
-     * @param  string    $type  'tournament' | 'mini'
-     * @param  \Illuminate\Support\Collection|null $guestMembers  TeamMember collection (có participant) — merge vào output cho nhánh tournament
-     * @return \Illuminate\Support\Collection
+     * @param  Collection|Model  $members
+     * @param  string  $type  'tournament' | 'mini'
+     * @param  Collection|null  $guestMembers  TeamMember collection (có participant) — merge vào output cho nhánh tournament
+     * @return Collection
      */
     public static function formatMembers($members, ?int $tournamentId = null, ?int $tournamentTypeId = null, string $type = 'tournament', $guestMembers = null)
     {
@@ -41,7 +41,7 @@ trait FormatsTeamMembers
         }
 
         $realUserEntries = $members->map(function ($member) use ($participantMap, $type) {
-            /** @var \App\Models\Participant|\App\Models\MiniParticipant|null $p */
+            /** @var Participant|MiniParticipant|null $p */
             $p = $participantMap->get($member->id);
             $isGuest = $p?->is_guest;
 
@@ -73,9 +73,12 @@ trait FormatsTeamMembers
         if ($type === 'tournament' && $guestMembers && $guestMembers->isNotEmpty()) {
             $guestEntries = $guestMembers->map(function ($tm) {
                 $participant = $tm->participant;
-                if (!$participant) return null;
+                if (!$participant) {
+                    return null;
+                }
                 $participant->setRelation('tournamentParticipant', $participant);
                 $participant->setRelation('sports', collect());
+
                 return (new TeamMemberResource($participant))->resolve(request());
             })->filter()->values();
 

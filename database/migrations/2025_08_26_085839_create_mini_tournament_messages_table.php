@@ -19,7 +19,7 @@ return new class extends Migration
             $table->text('content')->nullable()->comment('text, emoji, link, ...');
             $table->json('meta')->nullable()->comment('json for image, voice, file, ...');
             $table->timestamps();
-        });        
+        });
     }
 
     /**

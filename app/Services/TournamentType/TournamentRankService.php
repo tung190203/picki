@@ -5,10 +5,10 @@ namespace App\Services\TournamentType;
 use App\Models\Matches;
 use App\Models\MatchStage;
 use App\Models\PoolAdvancementRule;
+use App\Models\Tournament;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use App\Models\Tournament;
 
 /**
  * Service tính rank tổng (overall_rank + rank_label) cho teams trong tournament.
@@ -64,6 +64,7 @@ class TournamentRankService
         // Thể thức đánh vòng tròn không chia bảng và không có đồng hạng.
         if ((int) $type->format === TournamentType::FORMAT_ROUND_ROBIN || $groups->isEmpty()) {
             $rankings = $this->buildRankingsNoGroups($type);
+
             return [
                 'group_rankings' => [],
                 'overall_rankings' => $rankings,
@@ -94,7 +95,7 @@ class TournamentRankService
      * Có cache vì compute() rất nặng (load toàn bộ matches + results mỗi type).
      *
      * @return array<int, array{overall_rank: int, rank_label: string, is_champion: bool}>
-     *         key = team_id
+     *                                                                                     key = team_id
      */
     public function bestRanksForTournament(int $tournamentId): array
     {
@@ -133,7 +134,7 @@ class TournamentRankService
      * Lấy nhanh rank + label cho từng team trong tournament (dùng cho LeaderboardController).
      *
      * @return array<int, array{overall_rank: int, rank_label: string, is_champion: bool}>
-     *         key = team_id
+     *                                                                                     key = team_id
      */
     public function rankLabelsByTeam(int $tournamentTypeId): array
     {
@@ -148,6 +149,7 @@ class TournamentRankService
                 'is_champion' => !empty($r['_is_champion']),
             ];
         }
+
         return $out;
     }
 
@@ -163,6 +165,7 @@ class TournamentRankService
             if ($this->shouldExcludeIncompleteUnplayedTeam($team, $tournament, $stats)) {
                 return null;
             }
+
             return array_merge([
                 'team_id' => $team->id,
                 'team_name' => $team->name ?? 'Unknown',
@@ -193,6 +196,7 @@ class TournamentRankService
                 if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
                     return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
                 }
+
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
 
@@ -222,10 +226,13 @@ class TournamentRankService
             $rankings = collect($items)->sort(function ($a, $b) {
                 $rA = $a['overall_rank'] ?? 9999;
                 $rB = $b['overall_rank'] ?? 9999;
-                if ($rA !== $rB) return $rA <=> $rB;
+                if ($rA !== $rB) {
+                    return $rA <=> $rB;
+                }
                 if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
                     return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
                 }
+
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
         } else {
@@ -240,7 +247,7 @@ class TournamentRankService
             })->values();
 
             $rankIndex = 0;
-            $hasAnyPlayed = $rankings->contains(fn($item) => ($item['played'] ?? 0) > 0);
+            $hasAnyPlayed = $rankings->contains(fn ($item) => ($item['played'] ?? 0) > 0);
             $isTournamentCompleted = $type->tournament && $type->tournament->status === Tournament::CLOSED;
 
             $rankings = $rankings->map(function ($item) use (&$rankIndex, $hasAnyPlayed, $isTournamentCompleted) {
@@ -250,6 +257,7 @@ class TournamentRankService
                 $item['rank_label'] = "Hạng {$rankIndex}";
                 $item['pending_tie'] = false;
                 $item['_is_champion'] = ($hasAnyPlayed || $isTournamentCompleted) && ($rankIndex === 1);
+
                 return $item;
             });
         }
@@ -259,6 +267,7 @@ class TournamentRankService
             unset($item['_format']);
             $item['rank'] = $item['_rank'] ?? $item['overall_rank'];
             unset($item['_rank']);
+
             return $item;
         })->values()->all();
     }
@@ -293,6 +302,7 @@ class TournamentRankService
 
             $rankings = $teamsInGroup->map(function ($team) use ($type, $group) {
                 $stats = $this->getTeamStatsInGroup($team->id, $type->id, $group->id);
+
                 return array_merge([
                     'team_id' => $team->id,
                     'team_name' => $team->name ?? 'Unknown',
@@ -303,13 +313,19 @@ class TournamentRankService
             $groupMatches = $allMatches->where('group_id', $group->id)->values();
 
             $rankings = $rankings->sort(function ($a, $b) use ($rankingRules, $groupMatches) {
-                if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) return 1;
-                if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) return -1;
+                if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) {
+                    return 1;
+                }
+                if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) {
+                    return -1;
+                }
 
                 foreach ($rankingRules as $ruleId) {
                     switch ($ruleId) {
                         case TournamentType::RANKING_WIN_DRAW_LOSE_POINTS:
-                            if ($a['points'] !== $b['points']) return $b['points'] <=> $a['points'];
+                            if ($a['points'] !== $b['points']) {
+                                return $b['points'] <=> $a['points'];
+                            }
                             break;
                         case TournamentType::RANKING_WIN_RATE:
                             if (($a['win_rate'] ?? 0) !== ($b['win_rate'] ?? 0)) {
@@ -328,7 +344,9 @@ class TournamentRankService
                             break;
                         case TournamentType::RANKING_HEAD_TO_HEAD:
                             $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $groupMatches);
-                            if ($h2h !== 0) return $h2h;
+                            if ($h2h !== 0) {
+                                return $h2h;
+                            }
                             break;
                         case TournamentType::RANKING_RANDOM_DRAW:
                             return $a['team_id'] <=> $b['team_id'];
@@ -342,11 +360,13 @@ class TournamentRankService
                 if ($a['point_diff'] !== $b['point_diff']) {
                     return $b['point_diff'] <=> $a['point_diff'];
                 }
+
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
 
             $rankings = $rankings->map(function ($item, $index) {
                 $item['rank'] = $index + 1;
+
                 return $item;
             });
 
@@ -358,7 +378,7 @@ class TournamentRankService
             $isRoundRobin = (int) $type->format === TournamentType::FORMAT_ROUND_ROBIN;
 
             $tiedTeamIds = [];
-            if ($isGroupFinished && ! $isRoundRobin) {
+            if ($isGroupFinished && !$isRoundRobin) {
                 $clusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules);
                 foreach ($clusters as $cluster) {
                     foreach ($cluster['team_ids'] as $tid) {
@@ -368,10 +388,11 @@ class TournamentRankService
             }
             $rankings = $rankings->map(function ($item) use ($tiedTeamIds) {
                 $item['pending_tie'] = isset($tiedTeamIds[(int) $item['team_id']]);
+
                 return $item;
             });
 
-            if ($isGroupFinished && ! $isRoundRobin) {
+            if ($isGroupFinished && !$isRoundRobin) {
                 $rankings = $this->manualTiebreakerService->applyManualToGroup(
                     $rankings,
                     (int) $type->id,
@@ -381,11 +402,12 @@ class TournamentRankService
                 $rankings = $rankings->values()->map(function ($item, $index) use ($tiedTeamIds) {
                     $item['rank'] = $index + 1;
                     $item['pending_tie'] = isset($tiedTeamIds[(int) $item['team_id']]);
+
                     return $item;
                 });
             }
 
-            if (! $isGroupFinished) {
+            if (!$isGroupFinished) {
                 return [
                     'group_id' => $group->id,
                     'group_name' => $group->name,
@@ -435,6 +457,7 @@ class TournamentRankService
                         }
                     }
                 }
+
                 return array_merge([
                     'team_id' => $team->id,
                     'team_name' => $team->name ?? 'Unknown',
@@ -464,27 +487,37 @@ class TournamentRankService
                     $rankB = $this->computeOverallRank(0, $b, $results);
                     $rA = $rankA ?? 9999;
                     $rB = $rankB ?? 9999;
-                    if ($rA !== $rB) return $rA <=> $rB;
+                    if ($rA !== $rB) {
+                        return $rA <=> $rB;
+                    }
                     if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
                         return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
                     }
                     if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
                         return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
                     }
+
                     return $a['team_id'] <=> $b['team_id'];
                 }
-                if ($inA) return -1;
-                if ($inB) return 1;
+                if ($inA) {
+                    return -1;
+                }
+                if ($inB) {
+                    return 1;
+                }
 
                 $playedA = ($a['played'] ?? 0) > 0 ? 1 : 0;
                 $playedB = ($b['played'] ?? 0) > 0 ? 1 : 0;
-                if ($playedA !== $playedB) return $playedB <=> $playedA;
+                if ($playedA !== $playedB) {
+                    return $playedB <=> $playedA;
+                }
                 if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
                     return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
                 }
                 if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
                     return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
                 }
+
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
 
@@ -549,13 +582,16 @@ class TournamentRankService
             $overallRankings = collect($rankedItems)->sort(function ($a, $b) {
                 $rA = $a['overall_rank'] ?? 9999;
                 $rB = $b['overall_rank'] ?? 9999;
-                if ($rA !== $rB) return $rA <=> $rB;
+                if ($rA !== $rB) {
+                    return $rA <=> $rB;
+                }
                 if (($a['points'] ?? 0) !== ($b['points'] ?? 0)) {
                     return ($b['points'] ?? 0) <=> ($a['points'] ?? 0);
                 }
                 if (($a['point_diff'] ?? 0) !== ($b['point_diff'] ?? 0)) {
                     return ($b['point_diff'] ?? 0) <=> ($a['point_diff'] ?? 0);
                 }
+
                 return $a['team_id'] <=> $b['team_id'];
             })->values();
         } else {
@@ -571,7 +607,7 @@ class TournamentRankService
             })->values();
 
             $rankIndex = 0;
-            $hasAnyPlayed = $overallRankings->contains(fn($item) => ($item['played'] ?? 0) > 0);
+            $hasAnyPlayed = $overallRankings->contains(fn ($item) => ($item['played'] ?? 0) > 0);
             $isTournamentCompleted = $type->tournament && $type->tournament->status === Tournament::CLOSED;
 
             $overallRankings = $overallRankings->map(function ($item) use (&$rankIndex, $hasAnyPlayed, $isTournamentCompleted) {
@@ -580,12 +616,14 @@ class TournamentRankService
                 $item['rank_label'] = "Hạng {$rankIndex}";
                 $item['pending_tie'] = false;
                 $item['_is_champion'] = ($hasAnyPlayed || $isTournamentCompleted) && ($rankIndex === 1);
+
                 return $item;
             });
         }
 
         return $overallRankings->map(function ($item) {
             unset($item['_format'], $item['_group_rank']);
+
             return $item;
         })->values()->all();
     }
@@ -600,7 +638,7 @@ class TournamentRankService
         }
 
         $rules = collect($config['ranking'] ?? [1, 4, 5])
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->toArray();
 
         if (!in_array(TournamentType::RANKING_POINTS_WON, $rules)) {
@@ -638,7 +676,7 @@ class TournamentRankService
         ];
 
         $type = TournamentType::find($tournamentTypeId);
-        if (!$type || ! $this->isKnockoutFormat($tournamentTypeId)) {
+        if (!$type || !$this->isKnockoutFormat($tournamentTypeId)) {
             return $empty;
         }
 
@@ -649,10 +687,14 @@ class TournamentRankService
         $knockoutStartRound = $hasPoolStage ? 2 : 1;
 
         $knockoutMatches = $allMatches->where('round', '>=', $knockoutStartRound);
-        if ($knockoutMatches->isEmpty()) return $empty;
+        if ($knockoutMatches->isEmpty()) {
+            return $empty;
+        }
 
         $finalRound = (int) $knockoutMatches->where('is_third_place', '!=', true)->max('round');
-        if ($finalRound === 0) return $empty;
+        if ($finalRound === 0) {
+            return $empty;
+        }
 
         $finalMatch = $knockoutMatches->first(function ($m) use ($finalRound) {
             return (int) $m->round === $finalRound && !($m->is_third_place ?? false);
@@ -666,7 +708,8 @@ class TournamentRankService
         });
         $hasThirdPlace = $thirdPlaceMatch !== null && $thirdPlaceMatch->status === 'completed';
 
-        $champion = null; $runnerUp = null;
+        $champion = null;
+        $runnerUp = null;
         if ($finalMatch && $finalMatch->status === 'completed') {
             $winnerId = $this->resolveMatchWinnerTeamId($finalMatch);
             if ($winnerId !== null) {
@@ -677,7 +720,8 @@ class TournamentRankService
             }
         }
 
-        $third = null; $fourth = null;
+        $third = null;
+        $fourth = null;
         if ($thirdPlaceMatch && $thirdPlaceMatch->status === 'completed') {
             $winnerId = $this->resolveMatchWinnerTeamId($thirdPlaceMatch);
             if ($winnerId !== null) {
@@ -690,17 +734,27 @@ class TournamentRankService
 
         $losersByRound = [];
         foreach ($knockoutMatches as $m) {
-            if ($m->status !== 'completed') continue;
-            if ($m->is_third_place ?? false) continue;
-            if ((int) $m->round === $finalRound) continue;
+            if ($m->status !== 'completed') {
+                continue;
+            }
+            if ($m->is_third_place ?? false) {
+                continue;
+            }
+            if ((int) $m->round === $finalRound) {
+                continue;
+            }
 
             $winnerId = $this->resolveMatchWinnerTeamId($m);
-            if ($winnerId === null) continue;
+            if ($winnerId === null) {
+                continue;
+            }
 
             $loserId = ((int) $m->home_team_id === $winnerId)
                 ? (int) $m->away_team_id
                 : (int) $m->home_team_id;
-            if ($loserId === 0) continue;
+            if ($loserId === 0) {
+                continue;
+            }
 
             $losersByRound[(int) $m->round][] = $loserId;
         }
@@ -719,7 +773,10 @@ class TournamentRankService
     private function isKnockoutFormat(int $tournamentTypeId): bool
     {
         $type = TournamentType::find($tournamentTypeId);
-        if (!$type) return false;
+        if (!$type) {
+            return false;
+        }
+
         return in_array((int) $type->format, [
             TournamentType::FORMAT_ELIMINATION,
             TournamentType::FORMAT_MIXED,
@@ -733,20 +790,34 @@ class TournamentRankService
         if ($winnerId === null && $match->winner_id !== null) {
             $winnerId = (int) $match->winner_id;
         }
+
         return $winnerId !== null ? (int) $winnerId : null;
     }
 
     private function isTeamInBracketProgression(array $item, array $results): bool
     {
         $teamId = (int) ($item['team_id'] ?? 0);
-        if ($teamId === 0) return false;
-        if ($results['champion_team_id'] === $teamId) return true;
-        if ($results['runner_up_team_id'] === $teamId) return true;
-        if ($results['third_place_team_id'] === $teamId) return true;
-        if ($results['fourth_place_team_id'] === $teamId) return true;
-        foreach (($results['losers_by_round'] ?? []) as $losers) {
-            if (in_array($teamId, $losers, true)) return true;
+        if ($teamId === 0) {
+            return false;
         }
+        if ($results['champion_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['runner_up_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['third_place_team_id'] === $teamId) {
+            return true;
+        }
+        if ($results['fourth_place_team_id'] === $teamId) {
+            return true;
+        }
+        foreach (($results['losers_by_round'] ?? []) as $losers) {
+            if (in_array($teamId, $losers, true)) {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -759,15 +830,25 @@ class TournamentRankService
             return $rankIndex;
         }
 
-        if ($results['champion_team_id'] === $teamId) return 1;
-        if ($results['runner_up_team_id'] === $teamId) return 2;
+        if ($results['champion_team_id'] === $teamId) {
+            return 1;
+        }
+        if ($results['runner_up_team_id'] === $teamId) {
+            return 2;
+        }
 
         if ($results['has_third_place']) {
-            if ($results['third_place_team_id'] === $teamId) return 3;
-            if ($results['fourth_place_team_id'] === $teamId) return 4;
+            if ($results['third_place_team_id'] === $teamId) {
+                return 3;
+            }
+            if ($results['fourth_place_team_id'] === $teamId) {
+                return 4;
+            }
         } else {
             $semiLosers = $results['losers_by_round'][$results['final_round'] - 1] ?? [];
-            if (in_array($teamId, $semiLosers, true)) return 3;
+            if (in_array($teamId, $semiLosers, true)) {
+                return 3;
+            }
         }
 
         $losersByRound = $results['losers_by_round'] ?? [];
@@ -779,13 +860,17 @@ class TournamentRankService
         // - Không tranh hạng 3: đã gán 1,2,3 (2 đội đồng hạng 3) → bắt đầu từ 4
         $currentRank = $results['has_third_place'] ? 5 : 4;
         foreach ($knockoutRoundsDesc as $round) {
-            if (! $results['has_third_place'] && $round === $results['final_round'] - 1) {
+            if (!$results['has_third_place'] && $round === $results['final_round'] - 1) {
                 continue;
             }
-            if ($round === $results['final_round']) continue;
+            if ($round === $results['final_round']) {
+                continue;
+            }
 
             $losers = $losersByRound[$round] ?? [];
-            if ($losers === []) continue;
+            if ($losers === []) {
+                continue;
+            }
             if (in_array($teamId, $losers, true)) {
                 return $currentRank;
             }
@@ -804,15 +889,21 @@ class TournamentRankService
         usort($nonBracketTeams, function ($a, $b) {
             $playedA = ($a['played'] ?? 0) > 0 ? 1 : 0;
             $playedB = ($b['played'] ?? 0) > 0 ? 1 : 0;
-            if ($playedA !== $playedB) return $playedB <=> $playedA;
+            if ($playedA !== $playedB) {
+                return $playedB <=> $playedA;
+            }
 
             $pa = (int) ($a['points'] ?? 0);
             $pb = (int) ($b['points'] ?? 0);
-            if ($pa !== $pb) return $pb <=> $pa;
+            if ($pa !== $pb) {
+                return $pb <=> $pa;
+            }
 
             $da = (int) ($a['point_diff'] ?? 0);
             $db = (int) ($b['point_diff'] ?? 0);
-            if ($da !== $db) return $db <=> $da;
+            if ($da !== $db) {
+                return $db <=> $da;
+            }
 
             return ($a['team_id'] ?? 0) <=> ($b['team_id'] ?? 0);
         });
@@ -861,18 +952,28 @@ class TournamentRankService
             return "Hạng {$overallRank}";
         }
 
-        if (! $isInBracket) {
+        if (!$isInBracket) {
             return "Hạng {$overallRank}";
         }
 
-        if ($overallRank === 1) return 'Vô địch';
-        if ($overallRank === 2) return 'Á quân';
+        if ($overallRank === 1) {
+            return 'Vô địch';
+        }
+        if ($overallRank === 2) {
+            return 'Á quân';
+        }
 
         if ($hasThirdPlace) {
-            if ($overallRank === 3) return 'Hạng 3';
-            if ($overallRank === 4) return 'Hạng 4';
+            if ($overallRank === 3) {
+                return 'Hạng 3';
+            }
+            if ($overallRank === 4) {
+                return 'Hạng 4';
+            }
         } else {
-            if ($overallRank === 3) return 'Hạng 3';
+            if ($overallRank === 3) {
+                return 'Hạng 3';
+            }
         }
 
         $results = $this->buildTournamentResults($tournamentTypeId);
@@ -885,11 +986,17 @@ class TournamentRankService
         // Phải khớp tiến trình dense ranking trong computeOverallRank()
         $currentRank = $hasThirdPlace ? 5 : 4;
         foreach ($knockoutRoundsDesc as $round) {
-            if ($round === $results['final_round']) continue;
-            if (! $hasThirdPlace && $round === $results['final_round'] - 1) continue;
+            if ($round === $results['final_round']) {
+                continue;
+            }
+            if (!$hasThirdPlace && $round === $results['final_round'] - 1) {
+                continue;
+            }
 
             $losers = $losersByRound[$round] ?? [];
-            if ($losers === []) continue;
+            if ($losers === []) {
+                continue;
+            }
 
             if ($overallRank === $currentRank) {
                 return $this->roundLabel($finalRound, $round);
@@ -903,6 +1010,7 @@ class TournamentRankService
     private function roundLabel(int $finalRound, int $round): string
     {
         $distance = $finalRound - $round;
+
         return match ($distance) {
             0 => 'Chung kết',
             1 => 'Bán kết',
@@ -976,7 +1084,7 @@ class TournamentRankService
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
                 $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
                 $hScore = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -1020,6 +1128,7 @@ class TournamentRankService
                         $totalPoints += 1;
                     }
                 }
+
                 continue;
             }
 
@@ -1030,8 +1139,11 @@ class TournamentRankService
                 $home = $setGroup->firstWhere('team_id', $leg->home_team_id);
                 $away = $setGroup->firstWhere('team_id', $leg->away_team_id);
                 if ($home && $away) {
-                    if ((int) $home->score > (int) $away->score) $homeSetWins++;
-                    elseif ((int) $away->score > (int) $home->score) $awaySetWins++;
+                    if ((int) $home->score > (int) $away->score) {
+                        $homeSetWins++;
+                    } elseif ((int) $away->score > (int) $home->score) {
+                        $awaySetWins++;
+                    }
                 }
             }
             $setsWon += $leg->home_team_id == $teamId ? $homeSetWins : $awaySetWins;
@@ -1084,7 +1196,9 @@ class TournamentRankService
 
     private function computeNeedDrawLots($rankings, $numAdvancing, $rankingRules, $typeId, $groupId): bool
     {
-        if ($numAdvancing >= $rankings->count()) return false;
+        if ($numAdvancing >= $rankings->count()) {
+            return false;
+        }
 
         $tiedClusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules);
         foreach ($tiedClusters as $cluster) {
@@ -1097,14 +1211,17 @@ class TournamentRankService
                     }
                 }
             }
-            if ($crossBoundary) return true;
+            if ($crossBoundary) {
+                return true;
+            }
         }
+
         return false;
     }
 
     private function computeAdvancedTeamIds(Collection $rankings, int $numAdvancing): array
     {
-        return $rankings->take($numAdvancing)->pluck('team_id')->map(fn($id) => (int) $id)->all();
+        return $rankings->take($numAdvancing)->pluck('team_id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**
@@ -1112,8 +1229,12 @@ class TournamentRankService
      */
     private function compareRoundRobinEntries(array $a, array $b, array $rankingRules, Collection $matches): int
     {
-        if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) return 1;
-        if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) return -1;
+        if (($a['played'] ?? 0) == 0 && ($b['played'] ?? 0) > 0) {
+            return 1;
+        }
+        if (($b['played'] ?? 0) == 0 && ($a['played'] ?? 0) > 0) {
+            return -1;
+        }
 
         foreach ($rankingRules as $ruleId) {
             switch ((int) $ruleId) {
@@ -1139,7 +1260,9 @@ class TournamentRankService
                     break;
                 case TournamentType::RANKING_HEAD_TO_HEAD:
                     $h2h = $this->getHeadToHeadResultForRank($a['team_id'], $b['team_id'], $matches);
-                    if ($h2h !== 0) return $h2h;
+                    if ($h2h !== 0) {
+                        return $h2h;
+                    }
                     break;
                 case TournamentType::RANKING_RANDOM_DRAW:
                     return ((int) $a['team_id']) <=> ((int) $b['team_id']);
@@ -1183,7 +1306,9 @@ class TournamentRankService
                 || ($m->home_team_id == $teamB && $m->away_team_id == $teamA);
         });
 
-        if ($h2hMatches->isEmpty()) return 0;
+        if ($h2hMatches->isEmpty()) {
+            return 0;
+        }
 
         $aWins = 0;
         $bWins = 0;
@@ -1194,7 +1319,7 @@ class TournamentRankService
             $isRally = $m->relationLoaded('stages') ? $m->stages->isNotEmpty() : false;
             if ($isRally) {
                 $activeStage = $m->stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                    ?? $m->stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                    ?? $m->stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $m->stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
                 $awayScore = (int) ($activeStage->cumulative_score_b ?? 0);
@@ -1221,10 +1346,19 @@ class TournamentRankService
             }
         }
 
-        if ($aWins > $bWins) return -1;
-        if ($bWins > $aWins) return 1;
-        if ($aPoints > $bPoints) return -1;
-        if ($bPoints > $aPoints) return 1;
+        if ($aWins > $bWins) {
+            return -1;
+        }
+        if ($bWins > $aWins) {
+            return 1;
+        }
+        if ($aPoints > $bPoints) {
+            return -1;
+        }
+        if ($bPoints > $aPoints) {
+            return 1;
+        }
+
         return 0;
     }
 }

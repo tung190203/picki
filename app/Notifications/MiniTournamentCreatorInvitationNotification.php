@@ -13,9 +13,13 @@ class MiniTournamentCreatorInvitationNotification extends Notification implement
     use Queueable;
 
     protected $participant;
+
     protected ?int $invitedBy;
+
     protected bool $hasAutoSplitFee;
+
     protected ?float $estimatedFeePerPerson;
+
     private const TITLE = 'Bạn được mời tham gia kèo đấu';
 
     public function __construct(

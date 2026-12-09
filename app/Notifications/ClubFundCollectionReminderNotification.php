@@ -11,8 +11,7 @@ class ClubFundCollectionReminderNotification extends ClubNotificationBase
         public string $collectionTitle,
         public string $clubName,
         public ?float $amountDue = null
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

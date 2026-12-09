@@ -4,14 +4,13 @@ namespace App\Services;
 
 use App\Enums\PaymentStatusEnum;
 use App\Models\MiniMatch;
-use App\Models\MiniTournament;
 use App\Models\MiniParticipant;
-use App\Services\Tournament\ByeResolver;
-use App\Services\Tournament\Scheduler\PartnerRotationScheduler;
-use App\Services\Tournament\Scheduler\MixedGenderScheduler;
-use App\Services\Tournament\Scheduler\RankPairingScheduler;
-use Illuminate\Support\Facades\DB;
 use App\Models\MiniTeam;
+use App\Models\MiniTournament;
+use App\Services\Tournament\ByeResolver;
+use App\Services\Tournament\Scheduler\MixedGenderScheduler;
+use App\Services\Tournament\Scheduler\PartnerRotationScheduler;
+use App\Services\Tournament\Scheduler\RankPairingScheduler;
 use InvalidArgumentException;
 
 /**
@@ -28,6 +27,7 @@ use InvalidArgumentException;
 class RoundRobinSchedulerService
 {
     const MATCH_TYPE_SINGLE = 'single';
+
     const MATCH_TYPE_DOUBLE = 'double';
 
     /**
@@ -35,8 +35,8 @@ class RoundRobinSchedulerService
      *
      * Spec: "Mỗi người ghép cặp với tất cả người còn lại đúng 1 lần"
      *
-     * @param array $playerIds Array of MiniParticipant IDs
-     * @param string $matchType 'single' or 'double'
+     * @param  array  $playerIds  Array of MiniParticipant IDs
+     * @param  string  $matchType  'single' or 'double'
      * @return array{rounds: array, summary: array, teams: array}
      */
     public function generatePartnerRotationSchedule(array $playerIds, string $matchType = self::MATCH_TYPE_SINGLE): array
@@ -45,7 +45,7 @@ class RoundRobinSchedulerService
             throw new InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
         }
 
-        $result = (new PartnerRotationScheduler())->generate($playerIds);
+        $result = (new PartnerRotationScheduler)->generate($playerIds);
 
         return [
             'rounds' => $result['rounds'],
@@ -59,10 +59,10 @@ class RoundRobinSchedulerService
      *
      * Spec: "Mỗi nam ghép với mỗi nữ đúng 1 lần"
      *
-     * @param array $maleIds   Array of MiniParticipant IDs (male)
-     * @param array $femaleIds Array of MiniParticipant IDs (female)
-     * @param string $matchType 'single' or 'double'
-     * @param bool $shuffle @unused Shuffle handled by controller; kept for API compatibility
+     * @param  array  $maleIds  Array of MiniParticipant IDs (male)
+     * @param  array  $femaleIds  Array of MiniParticipant IDs (female)
+     * @param  string  $matchType  'single' or 'double'
+     * @param  bool  $shuffle  @unused Shuffle handled by controller; kept for API compatibility
      * @return array{rounds: array, summary: array, teams: array}
      */
     public function generateMixedGenderSchedule(
@@ -76,7 +76,7 @@ class RoundRobinSchedulerService
         }
 
         // Shuffle is handled by the controller before calling this method
-        $result = (new MixedGenderScheduler())->generate($maleIds, $femaleIds);
+        $result = (new MixedGenderScheduler)->generate($maleIds, $femaleIds);
 
         return [
             'rounds' => $result['rounds'],
@@ -90,10 +90,10 @@ class RoundRobinSchedulerService
      *
      * Spec: "Mỗi A ghép với mỗi B đúng 1 lần"
      *
-     * @param array $aIds Array of MiniParticipant IDs (group A)
-     * @param array $bIds Array of MiniParticipant IDs (group B)
-     * @param string $matchType 'single' or 'double'
-     * @param bool $shuffle @unused Shuffle handled by controller; kept for API compatibility
+     * @param  array  $aIds  Array of MiniParticipant IDs (group A)
+     * @param  array  $bIds  Array of MiniParticipant IDs (group B)
+     * @param  string  $matchType  'single' or 'double'
+     * @param  bool  $shuffle  @unused Shuffle handled by controller; kept for API compatibility
      * @return array{rounds: array, summary: array, teams: array}
      */
     public function generateRankPairingSchedule(
@@ -107,7 +107,7 @@ class RoundRobinSchedulerService
         }
 
         // Shuffle is handled by the controller before calling this method
-        $result = (new RankPairingScheduler())->generate($aIds, $bIds);
+        $result = (new RankPairingScheduler)->generate($aIds, $bIds);
 
         return [
             'rounds' => $result['rounds'],
@@ -120,7 +120,6 @@ class RoundRobinSchedulerService
      * Calculate leaderboard for a mini tournament.
      * For rank_pairing format, returns separate A and B leaderboards.
      *
-     * @param int $miniTournamentId
      * @return array{leaderboard: array, group_a_leaderboard: array|null, group_b_leaderboard: array|null}
      */
     public function calculateLeaderboard(int $miniTournamentId): array
@@ -157,8 +156,8 @@ class RoundRobinSchedulerService
 
         // Map user_id -> participant_id for quick lookup
         $userToParticipant = $participants
-            ->filter(fn($p) => $p->user_id !== null)
-            ->map(fn($p) => $p->user_id)
+            ->filter(fn ($p) => $p->user_id !== null)
+            ->map(fn ($p) => $p->user_id)
             ->flip()
             ->toArray();
 
@@ -166,7 +165,7 @@ class RoundRobinSchedulerService
         // Non-standard formats: round_number is set by scheduler (including bye matches)
         $matches = MiniMatch::where('mini_tournament_id', $miniTournamentId)
             ->where('status', MiniMatch::STATUS_COMPLETED)
-            ->when(!$isStandard, fn($q) => $q->whereNotNull('round_number'))
+            ->when(!$isStandard, fn ($q) => $q->whereNotNull('round_number'))
             ->with([
                 'team1.members.user',
                 'team2.members.user',
@@ -200,6 +199,7 @@ class RoundRobinSchedulerService
                         $stats[$pid]['total_point_diff'] += $byeStats['point_diff'];
                     }
                 }
+
                 continue;
             }
 
@@ -265,14 +265,26 @@ class RoundRobinSchedulerService
 
             // Wins/losses dựa trên số set thắng
             if ($s1_sets > $s2_sets) {
-                foreach ($p1List as $pid) { $stats[$pid]['wins']++; }
-                foreach ($p2List as $pid) { $stats[$pid]['losses']++; }
+                foreach ($p1List as $pid) {
+                    $stats[$pid]['wins']++;
+                }
+                foreach ($p2List as $pid) {
+                    $stats[$pid]['losses']++;
+                }
             } elseif ($s2_sets > $s1_sets) {
-                foreach ($p2List as $pid) { $stats[$pid]['wins']++; }
-                foreach ($p1List as $pid) { $stats[$pid]['losses']++; }
+                foreach ($p2List as $pid) {
+                    $stats[$pid]['wins']++;
+                }
+                foreach ($p1List as $pid) {
+                    $stats[$pid]['losses']++;
+                }
             } else {
-                foreach ($p1List as $pid) { $stats[$pid]['draws']++; }
-                foreach ($p2List as $pid) { $stats[$pid]['draws']++; }
+                foreach ($p1List as $pid) {
+                    $stats[$pid]['draws']++;
+                }
+                foreach ($p2List as $pid) {
+                    $stats[$pid]['draws']++;
+                }
             }
         }
 
@@ -284,6 +296,7 @@ class RoundRobinSchedulerService
                 $s['avg_point_diff'] = $s['total_matches'] > 0
                     ? round($s['total_point_diff'] / $s['total_matches'], 1)
                     : 0;
+
                 return $s;
             })->sort(function ($a, $b) {
                 if ($b['wins'] !== $a['wins']) {
@@ -295,9 +308,11 @@ class RoundRobinSchedulerService
                 if (abs($b['avg_point_diff'] - $a['avg_point_diff']) > 0.01) {
                     return $b['avg_point_diff'] <=> $a['avg_point_diff'];
                 }
+
                 return $b['total_matches'] - $a['total_matches'];
             })->values()->map(function ($s, $idx) {
                 $s['rank'] = $idx + 1;
+
                 return $s;
             })->all();
         };
@@ -305,8 +320,8 @@ class RoundRobinSchedulerService
         $allLeaderboard = $enrichStats($stats);
 
         if ($isRankPairing) {
-            $groupAStats = array_filter($stats, fn($s) => $s['player_group'] === 'a');
-            $groupBStats = array_filter($stats, fn($s) => $s['player_group'] === 'b');
+            $groupAStats = array_filter($stats, fn ($s) => $s['player_group'] === 'a');
+            $groupBStats = array_filter($stats, fn ($s) => $s['player_group'] === 'b');
 
             return [
                 'leaderboard' => $allLeaderboard,
@@ -326,9 +341,7 @@ class RoundRobinSchedulerService
      * For single format: the team's only member → participant via user_id.
      * For double format: all team members → participants via user_id.
      *
-     * @param  \App\Models\MiniTeam|null  $team
      * @param  array  $userToParticipant  [user_id => participant_id]
-     * @return int|null
      */
     public function resolveParticipantId(?MiniTeam $team, array $userToParticipant): ?int
     {
@@ -341,6 +354,7 @@ class RoundRobinSchedulerService
                 return (int) $userToParticipant[$userId];
             }
         }
+
         return null;
     }
 }

@@ -30,6 +30,7 @@ class FixMergedUserPaymentsCommand extends Command
 
         if ($mergedUsers->isEmpty()) {
             $this->info('No merged users found');
+
             return 0;
         }
 

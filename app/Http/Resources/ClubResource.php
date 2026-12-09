@@ -3,8 +3,8 @@
 namespace App\Http\Resources;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Http\Resources\Club\ClubMemberResource;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
 use App\Models\Club\ClubMember;
@@ -46,11 +46,11 @@ class ClubResource extends JsonResource
             'quantity_members' => $this->resolveClubQuantityMembers(),
             'skill_level' => $this->skill_level ?? $this->whenLoaded('members', function () {
                 $scores = $this->members
-                    ->filter(fn($m) => $m->user !== null)
+                    ->filter(fn ($m) => $m->user !== null)
                     ->where('membership_status', ClubMembershipStatus::Joined)
                     ->where('status', ClubMemberStatus::Active)
-                    ->map(fn($member) => $this->getMemberVnduprScore($member))
-                    ->filter(fn($score) => $score !== null);
+                    ->map(fn ($member) => $this->getMemberVnduprScore($member))
+                    ->filter(fn ($score) => $score !== null);
 
                 if ($scores->isEmpty()) {
                     return null;
@@ -90,17 +90,17 @@ class ClubResource extends JsonResource
                     }
                 }
                 $userId = (int) auth()->id();
-                $member = $memberCollection?->first(fn ($m) =>
-                    (int) $m->user_id === $userId
+                $member = $memberCollection?->first(fn ($m) => (int) $m->user_id === $userId
                     && $m->membership_status === ClubMembershipStatus::Joined
                     && $m->status === ClubMemberStatus::Active
                 );
+
                 return $member && in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Secretary]);
             }, false),
             'profile' => $this->whenLoaded('profile', fn () => static::formatProfile($this->profile), static::getDefaultProfile()),
             'fund_qr' => $this->whenLoaded('mainWallet', fn () => [
                 'qr_code_url' => $this->mainWallet?->qr_code_url,
-                'qr_note'     => $this->mainWallet?->qr_note,
+                'qr_note' => $this->mainWallet?->qr_note,
             ]),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
@@ -121,7 +121,7 @@ class ClubResource extends JsonResource
             $activeMembers = $this->resource->relationLoaded('activeMembers')
                 ? $this->resource->activeMembers
                 : ($this->resource->members
-                    ? $this->resource->members->filter(fn($m) => $m->membership_status === ClubMembershipStatus::Joined && $m->status === ClubMemberStatus::Active)
+                    ? $this->resource->members->filter(fn ($m) => $m->membership_status === ClubMembershipStatus::Joined && $m->status === ClubMemberStatus::Active)
                     : collect());
             $scores = $activeMembers->map(fn ($m) => $this->getMemberVnduprScore($m))->filter(fn ($s) => $s !== null);
             $skillLevel = $scores->isEmpty() ? null : [
@@ -258,6 +258,7 @@ class ClubResource extends JsonResource
                 }
             }
         }
+
         return $score;
     }
 
@@ -284,6 +285,7 @@ class ClubResource extends JsonResource
                     'avatar_url' => $invitedBy->avatar_url,
                 ];
             }
+
             return null;
         }
 

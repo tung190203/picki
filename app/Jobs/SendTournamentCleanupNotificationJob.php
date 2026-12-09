@@ -23,7 +23,9 @@ class SendTournamentCleanupNotificationJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $timeout = 30;
+
     public int $backoff = 60;
 
     public function __construct(
@@ -47,6 +49,7 @@ class SendTournamentCleanupNotificationJob implements ShouldQueue
                 'creator_id' => $this->creatorId,
                 'tournament_id' => $this->tournamentId,
             ]);
+
             return;
         }
 

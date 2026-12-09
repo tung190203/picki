@@ -14,8 +14,7 @@ class ClubDashboardController extends Controller
 {
     public function __construct(
         protected ClubDashboardService $dashboardService
-    ) {
-    }
+    ) {}
 
     public function index($clubId)
     {

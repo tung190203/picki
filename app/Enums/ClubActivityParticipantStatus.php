@@ -13,7 +13,7 @@ enum ClubActivityParticipantStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'Chờ duyệt',
             self::Invited => 'Đã mời',
             self::Accepted => 'Đã chấp nhận',

@@ -74,14 +74,18 @@ class Tournament extends Model
     ];
 
     protected $appends = ['poster_url', 'qr_code_url', 'bracket_background_url'];
+
     protected $hidden = ['poster', 'bracket_background'];
 
     const PER_PAGE = 10;
 
     const ALL_AGES = 1;
+
     const YOUTH = 2; // dưới 18
+
     const ADULT = 3; // từ 18 - 55
-    const  SENIOR = 4; // trên 55
+
+    const SENIOR = 4; // trên 55
 
     const AGES = [
         self::ALL_AGES,
@@ -91,7 +95,9 @@ class Tournament extends Model
     ];
 
     const MALE = 1;
+
     const FEMALE = 2;
+
     const MIXED = 3;
 
     const GENDER = [
@@ -101,8 +107,11 @@ class Tournament extends Model
     ];
 
     const DRAFT = 1;
+
     const OPEN = 2;
+
     const CLOSED = 3;
+
     const CANCELLED = 4;
 
     const STATUS = [
@@ -116,6 +125,7 @@ class Tournament extends Model
     {
         return $this->belongsTo(Club::class, 'club_id');
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -164,7 +174,7 @@ class Tournament extends Model
         return $this->hasManyThrough(Matches::class, Group::class);
     }
 
-    Public function sport()
+    public function sport()
     {
         return $this->belongsTo(Sport::class, 'sport_id');
     }
@@ -227,7 +237,7 @@ class Tournament extends Model
     {
         return $query->with([
             'createdBy',
-            'club' => fn($q) => $q->withCount(['members', 'guestProfiles']),
+            'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
             'sport',
             'tournamentTypes.groups.matches.homeTeam',
             'tournamentTypes.groups.matches.homeTeam.members',
@@ -280,7 +290,7 @@ class Tournament extends Model
             'competitionLocation',
             'club.creator',
             'createdBy',
-            'teams' => fn($q) => $q->withCount(['members', 'guestMembers']),
+            'teams' => fn ($q) => $q->withCount(['members', 'guestMembers']),
             'tournamentStaffs',
             'participants',
         ]);
@@ -290,12 +300,13 @@ class Tournament extends Model
     {
         return $query->with([
             'createdBy',
-            'club' => fn($q) => $q->withCount(['members', 'guestProfiles']),
+            'club' => fn ($q) => $q->withCount(['members', 'guestProfiles']),
             'sport',
             'tournamentStaffs',
-            'competitionLocation'
+            'competitionLocation',
         ]);
     }
+
     /**
      * Giải mà user được phép thấy — nguồn sự thật duy nhất, dùng chung cho
      * `api/home` (`upcoming_tournaments`) và Livescore.
@@ -324,11 +335,13 @@ class Tournament extends Model
     {
         return $query->where('start_date', '>', now());
     }
+
     public function scopeOngoing($query)
     {
         return $query->where('start_date', '<=', now())
             ->where('end_date', '>=', now());
     }
+
     public function scopeFinished($query)
     {
         return $query->where('end_date', '<', now());
@@ -347,8 +360,8 @@ class Tournament extends Model
     public function scopeFilterByDate($query, $startDate = null, $endDate = null)
     {
         return $query
-            ->when($startDate, fn($q) => $q->whereDate('start_date', '>=', $startDate))
-            ->when($endDate, fn($q) => $q->whereDate('end_date', '<=', $endDate));
+            ->when($startDate, fn ($q) => $q->whereDate('start_date', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->whereDate('end_date', '<=', $endDate));
     }
 
     public function scopeApplyTimeline($query, ?string $timeFilter, ?int $userId = null)
@@ -362,10 +375,10 @@ class Tournament extends Model
         return match ($timeFilter) {
             'mine' => $query->where(function ($q) use ($userId) {
                 $q->where('created_by', $userId)
-                    ->orWhereHas('tournamentStaffs', fn($s) => $s
+                    ->orWhereHas('tournamentStaffs', fn ($s) => $s
                         ->where('user_id', $userId)
                         ->where('role', TournamentStaff::ROLE_ORGANIZER))
-                    ->orWhereHas('participants', fn($p) => $p->where('user_id', $userId));
+                    ->orWhereHas('participants', fn ($p) => $p->where('user_id', $userId));
             }),
             'today' => $query->whereDate('start_date', now()->toDateString()),
             'this_week' => $query->whereBetween('start_date', [
@@ -431,6 +444,7 @@ class Tournament extends Model
         if (!array_key_exists('poster', $this->attributes) || !$this->attributes['poster']) {
             return null;
         }
+
         return asset('storage/' . $this->attributes['poster']);
     }
 
@@ -447,6 +461,7 @@ class Tournament extends Model
         if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
             return $url;
         }
+
         return asset('storage/' . ltrim($url, '/'));
     }
 
@@ -459,13 +474,14 @@ class Tournament extends Model
         if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
             return $url;
         }
+
         return asset('storage/' . ltrim($url, '/'));
     }
 
     public function getAllUsersAttribute(): Collection
     {
         $directUsers = $this->participants
-            ->map(fn($p) => $p->user)
+            ->map(fn ($p) => $p->user)
             ->filter();
         $staffUsers = $this->staff ?? collect();
 
@@ -475,8 +491,7 @@ class Tournament extends Model
     public function hasOrganizer(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && (int) $staff->pivot->role === TournamentStaff::ROLE_ORGANIZER
         );
     }
@@ -484,8 +499,7 @@ class Tournament extends Model
     public function hasBtc(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && (int) $staff->pivot->role === TournamentStaff::ROLE_STAFF
         );
     }
@@ -493,8 +507,7 @@ class Tournament extends Model
     public function hasReferee(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && (int) $staff->pivot->role === TournamentStaff::ROLE_REFEREE
         );
     }
@@ -507,8 +520,7 @@ class Tournament extends Model
     public function hasOrganizerOrStaff(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && in_array((int) $staff->pivot->role, [TournamentStaff::ROLE_ORGANIZER, TournamentStaff::ROLE_STAFF])
         );
     }
@@ -520,8 +532,7 @@ class Tournament extends Model
         }
 
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && in_array((int) $staff->pivot->role, [TournamentStaff::ROLE_ORGANIZER, TournamentStaff::ROLE_STAFF, TournamentStaff::ROLE_REFEREE])
         );
     }
@@ -550,6 +561,7 @@ class Tournament extends Model
             if ($participantCount > 0) {
                 return (int) round($this->fee_amount / $participantCount);
             }
+
             return 0;
         }
 
@@ -603,8 +615,7 @@ class Tournament extends Model
     public function hasAttendancePermission(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
             && in_array((int) $staff->pivot->role, [TournamentStaff::ROLE_ORGANIZER, TournamentStaff::ROLE_STAFF])
         );
     }
@@ -626,25 +637,25 @@ class Tournament extends Model
         return $query
             ->when(
                 !empty($filters['sport_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'sport',
-                    fn($sq) => $sq->where('id', $filters['sport_id'])
+                    fn ($sq) => $sq->where('id', $filters['sport_id'])
                 )
             )
             ->when(
                 !empty($filters['competition_location_id']),
-                fn($q) => $q->where('competition_location_id', $filters['competition_location_id'])
+                fn ($q) => $q->where('competition_location_id', $filters['competition_location_id'])
             )
             ->when(
                 !empty($filters['location_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'competitionLocation',
-                    fn($lq) => $lq->where('location_id', $filters['location_id'])
+                    fn ($lq) => $lq->where('location_id', $filters['location_id'])
                 )
             )
             ->when(
                 !empty($filters['keyword']),
-                fn($q) => $q->where(function ($kq) use ($filters){
+                fn ($q) => $q->where(function ($kq) use ($filters) {
                     $kq->where('tournaments.name', 'like', '%' . $filters['keyword'] . '%')
                         ->orWhereHas('competitionLocation', function ($clq) use ($filters) {
                             $clq->where('competition_locations.name', 'like', '%' . $filters['keyword'] . '%')
@@ -654,7 +665,7 @@ class Tournament extends Model
             )
             ->when(
                 !empty($filters['date_from']),
-                fn($q) => $q->whereBetween('start_date', [
+                fn ($q) => $q->whereBetween('start_date', [
                     Carbon::parse($filters['date_from'])->startOfDay(),
                     Carbon::parse($filters['date_from'])->endOfDay(),
                 ])
@@ -666,28 +677,28 @@ class Tournament extends Model
                 $q->where(function ($rq) use ($minRating, $maxRating) {
                     $rq->where(function ($c) use ($minRating) {
                         $c->whereNull('max_level')
-                          ->orWhere('max_level', '>=', $minRating);
+                            ->orWhere('max_level', '>=', $minRating);
                     })
-                    ->where(function ($c) use ($maxRating) {
-                        $c->whereNull('min_level')
-                          ->orWhere('min_level', '<=', $maxRating);
-                    });
+                        ->where(function ($c) use ($maxRating) {
+                            $c->whereNull('min_level')
+                                ->orWhere('min_level', '<=', $maxRating);
+                        });
                 });
             })
             ->when(
                 !empty($filters['fee']) && is_array($filters['fee']),
                 function ($q) use ($filters) {
-                    $q->where(function ($subQuery) use ($filters){
-                        foreach($filters['fee'] as $fee){
-                            if($fee === 'free') {
+                    $q->where(function ($subQuery) use ($filters) {
+                        foreach ($filters['fee'] as $fee) {
+                            if ($fee === 'free') {
                                 $subQuery->orWhere('has_fee', false);
-                            } elseif($fee === 'paid') {
+                            } elseif ($fee === 'paid') {
                                 $min = $filters['min_price'] ?? 0;
                                 $max = $filters['max_price'] ?? PHP_INT_MAX;
 
-                                $subQuery->orWhere(function ($paid) use ($min, $max){
+                                $subQuery->orWhere(function ($paid) use ($min, $max) {
                                     $paid->where('has_fee', true)
-                                         ->whereBetween('fee_amount', [$min, $max]);
+                                        ->whereBetween('fee_amount', [$min, $max]);
                                 });
                             }
                         }
@@ -697,16 +708,16 @@ class Tournament extends Model
             ->when(
                 !empty($filters['time_of_day']) && is_array($filters['time_of_day']),
                 function ($q) use ($filters) {
-                    $q->where(function ($subQuery) use ($filters){
-                        foreach($filters['time_of_day'] as $timeOfDay){
-                            if($timeOfDay === 'morning') {
+                    $q->where(function ($subQuery) use ($filters) {
+                        foreach ($filters['time_of_day'] as $timeOfDay) {
+                            if ($timeOfDay === 'morning') {
                                 $subQuery->orWhereTime('start_date', '<', '11:00:00');
-                            } elseif($timeOfDay === 'afternoon') {
-                               $subQuery->orWhere(function ($timeQuery){
-                                $timeQuery->whereTime('start_date', '>=', '11:00:00')
-                                          ->whereTime('start_date', '<', '16:00:00');
-                               });
-                            } elseif($timeOfDay === 'evening') {
+                            } elseif ($timeOfDay === 'afternoon') {
+                                $subQuery->orWhere(function ($timeQuery) {
+                                    $timeQuery->whereTime('start_date', '>=', '11:00:00')
+                                        ->whereTime('start_date', '<', '16:00:00');
+                                });
+                            } elseif ($timeOfDay === 'evening') {
                                 $subQuery->orWhereTime('start_date', '>=', '16:00:00');
                             }
                         }
@@ -717,8 +728,8 @@ class Tournament extends Model
                 !empty($filters['slot_status']) && is_array($filters['slot_status']),
                 function ($q) use ($filters) {
                     $q->where(function ($subQuery) use ($filters) {
-                        foreach($filters['slot_status'] as $slotStatus){
-                            if($slotStatus === 'con_trong') {
+                        foreach ($filters['slot_status'] as $slotStatus) {
+                            if ($slotStatus === 'con_trong') {
                                 $subQuery->orWhereRaw('(
                                     COALESCE(max_player, 0) - (
                                         SELECT COUNT(*)
@@ -726,7 +737,7 @@ class Tournament extends Model
                                         WHERE participants.tournament_id = tournaments.id
                                     )
                                 ) > 0');
-                            } elseif($slotStatus === 'da_day') {
+                            } elseif ($slotStatus === 'da_day') {
                                 $subQuery->orWhereRaw('(
                                     COALESCE(max_player, 0) - (
                                         SELECT COUNT(*)
@@ -756,7 +767,7 @@ class Tournament extends Model
             ->when(
                 !empty($filters['tournament_type']) && is_array($filters['tournament_type']),
                 function ($q) use ($filters) {
-                    $types = collect($filters['tournament_type'])->map(fn($t) => match ($t) {
+                    $types = collect($filters['tournament_type'])->map(fn ($t) => match ($t) {
                         'all' => 1, 'youth' => 2, 'adult' => 3, 'senior' => 4,
                         default => null,
                     })->filter()->values()->all();
@@ -768,7 +779,7 @@ class Tournament extends Model
             ->when(
                 !empty($filters['gender']) && is_array($filters['gender']),
                 function ($q) use ($filters) {
-                    $genders = collect($filters['gender'])->map(fn($g) => match ($g) {
+                    $genders = collect($filters['gender'])->map(fn ($g) => match ($g) {
                         'male' => 1, 'female' => 2, 'mixed' => 3,
                         default => null,
                     })->filter()->values()->all();
@@ -789,7 +800,7 @@ class Tournament extends Model
                     $q->where('min_level', '<=', (float) $filters['max_level']);
                 }
             )
-            ->when(true, function ($q){
+            ->when(true, function ($q) {
                 $userId = auth()->id();
 
                 $q->where(function ($sub) use ($userId) {
@@ -799,16 +810,16 @@ class Tournament extends Model
                             ->whereNotIn('status', [self::DRAFT, self::CLOSED, self::CANCELLED]);
                     });
 
-                    if($userId) {
+                    if ($userId) {
                         // Organizer: thấy tất cả giải mình tổ chức (kể cả draft)
-                        $sub->orWhere(function ($visible) use ($userId){
-                            $visible->orWhereHas('tournamentStaffs', function ($staffQuery) use ($userId){
+                        $sub->orWhere(function ($visible) use ($userId) {
+                            $visible->orWhereHas('tournamentStaffs', function ($staffQuery) use ($userId) {
                                 $staffQuery->where('user_id', $userId)
                                     ->where('role', TournamentStaff::ROLE_ORGANIZER);
                             })
-                            ->orWhereHas('participants', function ($participantQuery) use ($userId){
-                                $participantQuery->where('user_id', $userId);
-                            });
+                                ->orWhereHas('participants', function ($participantQuery) use ($userId) {
+                                    $participantQuery->where('user_id', $userId);
+                                });
                         });
 
                         // Club member: thấy giải private của club mình tham gia
@@ -831,18 +842,19 @@ class Tournament extends Model
     {
         return $query->whereHas('competitionLocation', function ($q) use ($minLat, $maxLat, $minLng, $maxLng) {
             $q->whereBetween('latitude', [$minLat, $maxLat])
-              ->whereBetween('longitude', [$minLng, $maxLng]);
+                ->whereBetween('longitude', [$minLng, $maxLng]);
         });
     }
+
     public function scopeNearBy($query, $lat, $lng, float $radiusKm)
     {
-        $haversine = "(6371 * acos(
+        $haversine = '(6371 * acos(
             cos(radians(?))
             * cos(radians(competition_locations.latitude))
             * cos(radians(competition_locations.longitude) - radians(?))
             + sin(radians(?))
             * sin(radians(competition_locations.latitude))
-        ))";
+        ))';
 
         return $query
             ->leftJoin('competition_locations', 'competition_locations.id', '=', 'tournaments.competition_location_id')
@@ -852,6 +864,7 @@ class Tournament extends Model
             ->orderByRaw('competition_locations.latitude IS NULL OR competition_locations.longitude IS NULL')
             ->orderBy('distance', 'asc');
     }
+
     public function scopeOrderByDistanceFromLocation(
         Builder $query,
         float $lat,
@@ -860,7 +873,7 @@ class Tournament extends Model
         return $query
             ->leftJoin('competition_locations', 'competition_locations.id', '=', 'tournaments.competition_location_id')
             ->select('tournaments.*')
-            ->selectRaw("
+            ->selectRaw('
                 (
                     6371 * acos(
                         cos(radians(?))
@@ -870,7 +883,7 @@ class Tournament extends Model
                         * sin(radians(competition_locations.latitude))
                     )
                 ) AS distance
-            ", [$lat, $lng, $lat])
+            ', [$lat, $lng, $lat])
             ->orderByRaw('competition_locations.latitude IS NULL OR competition_locations.longitude IS NULL')
             ->orderBy('distance', 'asc');
     }
@@ -988,7 +1001,6 @@ class Tournament extends Model
     /**
      * Kiểm tra tournament có trận chung kết đã xác nhận kết quả hay chưa.
      * Round = 4 là Chung kết (theo TournamentType::FORMAT_ELIMINATION).
-     * @return bool
      */
     public function hasFinalMatchWithResult(): bool
     {
@@ -996,7 +1008,7 @@ class Tournament extends Model
             ->where('format', TournamentType::FORMAT_ELIMINATION)
             ->whereHas('groups.matches', function ($q) {
                 $q->where('round', 4)
-                  ->whereHas('results');
+                    ->whereHas('results');
             })
             ->exists();
     }

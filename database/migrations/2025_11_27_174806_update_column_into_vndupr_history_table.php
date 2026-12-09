@@ -26,7 +26,7 @@ return new class extends Migration
                 ->nullable()
                 ->constrained('mini_matches')
                 ->onDelete('cascade');
-                $table->dropColumn(['match_rating']);
+            $table->dropColumn(['match_rating']);
         });
     }
 

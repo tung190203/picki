@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
-use App\Http\Controllers\Controller;
+use App\Enums\ClubMemberStatus;
 use App\Helpers\ResponseHelper;
+use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\Club\ClubMember;
 use App\Models\User;
@@ -54,6 +54,7 @@ class UserManagementController extends Controller
     public function show(string $id)
     {
         $user = $this->userManagementService->getDetail((int) $id);
+
         return ResponseHelper::single($user, 'Lấy chi tiết user thành công');
     }
 
@@ -221,13 +222,13 @@ class UserManagementController extends Controller
 
         if ($user->id === $admin->id) {
             return ResponseHelper::error('Bạn không thể tự ban chính mình', 403, [
-                'status_code' => 'CANNOT_SELF_BAN'
+                'status_code' => 'CANNOT_SELF_BAN',
             ]);
         }
 
         if ($user->is_super_admin) {
             return ResponseHelper::error('Không thể ban tài khoản Super Admin', 403, [
-                'status_code' => 'CANNOT_BAN_SUPER_ADMIN'
+                'status_code' => 'CANNOT_BAN_SUPER_ADMIN',
             ]);
         }
 
@@ -248,7 +249,7 @@ class UserManagementController extends Controller
 
         if ($user->id === $admin->id) {
             return ResponseHelper::error('Bạn không thể tự unban chính mình', 403, [
-                'status_code' => 'CANNOT_SELF_UNBAN'
+                'status_code' => 'CANNOT_SELF_UNBAN',
             ]);
         }
 

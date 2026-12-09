@@ -103,4 +103,3 @@ class VnduprScoreFloorTest extends TestCase
         $this->assertEquals(1.000, $R_new, 'R_new luôn được chặn sàn tối thiểu 1.000');
     }
 }
-

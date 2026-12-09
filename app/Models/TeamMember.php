@@ -14,14 +14,17 @@ class TeamMember extends Model
         'user_id',
         'participant_id',
     ];
+
     public function team()
     {
         return $this->belongsTo(Team::class, 'team_id');
     }
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
     public function participant()
     {
         return $this->belongsTo(Participant::class, 'participant_id');

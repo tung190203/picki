@@ -5,17 +5,20 @@ namespace App\Models\Chat;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
 {
     use HasFactory;
 
     const TYPE_DM = 'dm';
+
     const TYPE_TOURNAMENT = 'tournament';
+
     const TYPE_MINI_TOURNAMENT = 'mini_tournament';
+
     const TYPE_CLUB = 'club';
 
     protected $fillable = [

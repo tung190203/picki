@@ -3,9 +3,9 @@
 namespace App\Repositories;
 
 use App\Models\MiniMatch;
+use App\Models\MiniParticipant;
 use App\Models\MiniTeamMember;
 use Illuminate\Support\Collection;
-use App\Models\MiniParticipant;
 
 class MatchHistoryRepository
 {
@@ -78,7 +78,7 @@ class MatchHistoryRepository
         $matches = $this->getSessionMatches($miniTournamentId);
 
         // Sort by round_number to ensure proper ordering
-        $sortedMatches = $matches->sortBy(fn($m) => $m->round_number ?? 0);
+        $sortedMatches = $matches->sortBy(fn ($m) => $m->round_number ?? 0);
 
         $counts = [];
         $lastRound = [];
@@ -209,7 +209,7 @@ class MatchHistoryRepository
             $playerIds = $this->getMatchPlayerIds($match, $miniTournamentId);
 
             foreach ($playerIds as $id) {
-                $others = array_values(array_filter($playerIds, fn($pid) => $pid !== $id));
+                $others = array_values(array_filter($playerIds, fn ($pid) => $pid !== $id));
                 $partnerMap[$id] = array_values(array_unique(array_merge($partnerMap[$id] ?? [], $others)));
             }
         }
@@ -238,9 +238,9 @@ class MatchHistoryRepository
     public function getLastMatch(int $miniParticipantId): ?MiniMatch
     {
         return MiniMatch::where(function ($query) use ($miniParticipantId) {
-                $query->where('participant1_id', $miniParticipantId)
-                    ->orWhere('participant2_id', $miniParticipantId);
-            })
+            $query->where('participant1_id', $miniParticipantId)
+                ->orWhere('participant2_id', $miniParticipantId);
+        })
             ->where('status', MiniMatch::STATUS_COMPLETED)
             ->orderBy('updated_at', 'desc')
             ->first();
@@ -274,7 +274,7 @@ class MatchHistoryRepository
             $ids[] = $match->participant2->id;
         }
 
-        return array_values(array_filter($ids, fn($v) => $v !== null));
+        return array_values(array_filter($ids, fn ($v) => $v !== null));
     }
 
     /**
@@ -288,7 +288,7 @@ class MatchHistoryRepository
         }
 
         // Filter out null (guests whose user_id is null) - they are matched by participant1/participant2 directly
-        $userIds = array_values(array_filter($userIds, fn($id) => $id !== null));
+        $userIds = array_values(array_filter($userIds, fn ($id) => $id !== null));
         if (empty($userIds)) {
             return [];
         }
@@ -297,6 +297,7 @@ class MatchHistoryRepository
         if ($miniTournamentId !== null) {
             $query->where('mini_tournament_id', $miniTournamentId);
         }
+
         return $query->pluck('id')->toArray();
     }
 }

@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MatchesController;
 use App\Http\Resources\UserTournamentResource;
-use App\Models\MatchResult;
+use App\Models\Group;
 use App\Models\Matches;
+use App\Models\MatchResult;
 use App\Models\Participant;
+use App\Models\Sport;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
+use App\Models\User;
 use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -32,13 +35,13 @@ class TournamentRankConsistencyTest extends TestCase
     private function makeTournament(): Tournament
     {
         // LeaderboardController fallback về sport slug 'pickleball' khi không truyền sport_id.
-        if (!\App\Models\Sport::where('slug', 'pickleball')->exists()) {
-            \App\Models\Sport::create(['name' => 'Pickleball', 'slug' => 'pickleball']);
+        if (!Sport::where('slug', 'pickleball')->exists()) {
+            Sport::create(['name' => 'Pickleball', 'slug' => 'pickleball']);
         }
 
         return Tournament::create([
             'name' => 'Giải Loại Trực Tiếp',
-            'sport_id' => \App\Models\Sport::where('slug', 'pickleball')->value('id'),
+            'sport_id' => Sport::where('slug', 'pickleball')->value('id'),
             'start_date' => now()->subDays(3),
             'duration' => 1440,
             'participant' => 'team',
@@ -52,7 +55,7 @@ class TournamentRankConsistencyTest extends TestCase
      */
     private function registerMember(Tournament $tournament, TournamentType $type, Team $team): int
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
 
         DB::table('team_members')->insert([
             'team_id' => $team->id,
@@ -125,7 +128,7 @@ class TournamentRankConsistencyTest extends TestCase
         ]);
 
         // champion, runner-up, third, fourth, và 4 đội bị loại ở tứ kết
-        $teams = collect(range(1, 8))->map(fn($i) => Team::create([
+        $teams = collect(range(1, 8))->map(fn ($i) => Team::create([
             'name' => "Team $i",
             'tournament_id' => $tournament->id,
         ]));
@@ -153,7 +156,7 @@ class TournamentRankConsistencyTest extends TestCase
         }
 
         // Rank lưu xuống team_rankings giống flow thật (MatchesController).
-        (new MatchesController())->recalculateRankings($type->id);
+        (new MatchesController)->recalculateRankings($type->id);
 
         return [$tournament, $type, $teams, $userIds];
     }
@@ -313,7 +316,7 @@ class TournamentRankConsistencyTest extends TestCase
         MatchResult::create(['match_id' => $match->id, 'team_id' => $teamA->id, 'score' => 15, 'set_number' => 1]);
 
         // Gọi lại - phải trả rank mới (B = 1).
-        (new MatchesController())->recalculateRankings($type->id);
+        (new MatchesController)->recalculateRankings($type->id);
 
         $after = $service->bestRanksForTournament($tournament->id);
         $this->assertSame(
@@ -331,13 +334,13 @@ class TournamentRankConsistencyTest extends TestCase
      */
     public function test_mixed_excludes_incomplete_unplayed_teams_and_ranks_group_losers_by_points_and_diff(): void
     {
-        if (!\App\Models\Sport::where('slug', 'pickleball')->exists()) {
-            \App\Models\Sport::create(['name' => 'Pickleball', 'slug' => 'pickleball']);
+        if (!Sport::where('slug', 'pickleball')->exists()) {
+            Sport::create(['name' => 'Pickleball', 'slug' => 'pickleball']);
         }
 
         $tournament = Tournament::create([
             'name' => 'Minigame Nhà Xe T4',
-            'sport_id' => \App\Models\Sport::where('slug', 'pickleball')->value('id'),
+            'sport_id' => Sport::where('slug', 'pickleball')->value('id'),
             'start_date' => now()->subDays(2),
             'duration' => 1440,
             'participant' => 'team',
@@ -352,7 +355,7 @@ class TournamentRankConsistencyTest extends TestCase
             'match_rules' => [],
         ]);
 
-        $teams = collect(range(1, 10))->map(fn($i) => Team::create([
+        $teams = collect(range(1, 10))->map(fn ($i) => Team::create([
             'name' => "Đội số $i",
             'tournament_id' => $tournament->id,
         ]));
@@ -364,8 +367,8 @@ class TournamentRankConsistencyTest extends TestCase
         }
         $this->registerMember($tournament, $type, $teams[9]);
 
-        $groupA = \App\Models\Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
-        $groupB = \App\Models\Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng B']);
+        $groupA = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $groupB = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng B']);
 
         // Bảng A: T0 (Trung-Nga), T1 (Duy-Phượng), T2 (Xuân Phương-Tiny), T3 (Vinh-Thuỳ Trang)
         // Bảng B: T4 (Thạch-Nga), T5 (Chito-Châu), T6 (Hải-Thảo), T7 (Blucati-Giang)
@@ -409,7 +412,7 @@ class TournamentRankConsistencyTest extends TestCase
         // Chung kết (round 3): T0 thắng T1 -> T0 vô địch, T1 á quân, T4 & T5 đồng hạng 3
         $this->playMatch($type, $teams[0], $teams[1], 3);
 
-        (new MatchesController())->recalculateRankings($type->id);
+        (new MatchesController)->recalculateRankings($type->id);
 
         $computed = app(TournamentRankService::class)->compute($type->id);
         $overall = collect($computed['overall_rankings'])->keyBy('team_id');
@@ -432,7 +435,7 @@ class TournamentRankConsistencyTest extends TestCase
         // Kiểm tra API leaderboard cũng trả về đúng 8 đội với rank 1, 2, 3, 3, 4, 5, 6, 7
         $controller = new LeaderboardController(app(TournamentRankService::class));
         $request = Request::create("/api/tournaments/{$tournament->id}/leaderboard", 'GET');
-        $request->setUserResolver(fn() => null);
+        $request->setUserResolver(fn () => null);
         $response = $controller->index($request, $tournament->id);
         $rows = collect(json_decode($response->getContent(), true)['data']['leaderboard'] ?? [])->keyBy('id');
 
@@ -458,7 +461,7 @@ class TournamentRankConsistencyTest extends TestCase
             'match_rules' => [],
         ]);
 
-        $teams = collect(range(1, 4))->map(fn($i) => Team::create([
+        $teams = collect(range(1, 4))->map(fn ($i) => Team::create([
             'name' => "RR Team $i",
             'tournament_id' => $tournament->id,
         ]));
@@ -488,7 +491,7 @@ class TournamentRankConsistencyTest extends TestCase
         $play($teams[1], $teams[3], 11, 7);
         $play($teams[2], $teams[3], 11, 7);
 
-        (new MatchesController())->recalculateRankings($type->id);
+        (new MatchesController)->recalculateRankings($type->id);
 
         $computed = app(TournamentRankService::class)->compute($type->id);
         $overall = $computed['overall_rankings'];
@@ -511,7 +514,7 @@ class TournamentRankConsistencyTest extends TestCase
         // Kiểm tra API leaderboard cũng trả về rank duy nhất 1, 2, 3, 4
         $controller = new LeaderboardController(app(TournamentRankService::class));
         $request = Request::create("/api/tournaments/{$tournament->id}/leaderboard", 'GET');
-        $request->setUserResolver(fn() => null);
+        $request->setUserResolver(fn () => null);
         $response = $controller->index($request, $tournament->id);
         $rows = json_decode($response->getContent(), true)['data']['leaderboard'] ?? [];
 
@@ -532,7 +535,7 @@ class TournamentRankConsistencyTest extends TestCase
             'match_rules' => [],
         ]);
 
-        $teams = collect(range(1, 3))->map(fn($i) => Team::create([
+        $teams = collect(range(1, 3))->map(fn ($i) => Team::create([
             'name' => "Stale Group Team $i",
             'tournament_id' => $tournament->id,
         ]));
@@ -541,7 +544,7 @@ class TournamentRankConsistencyTest extends TestCase
         }
 
         // Tạo stale group giống trường hợp đổi từ Mixed sang Round Robin
-        $group = \App\Models\Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $group = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
         $group->teams()->attach($teams->pluck('id')->all());
 
         // 2 đội hòa nhau trên điểm + hiệu số tổng, nhưng T1 thắng trực tiếp T0
@@ -661,13 +664,13 @@ class TournamentRankConsistencyTest extends TestCase
             'status' => Matches::STATUS_PENDING,
         ]);
 
-        (new MatchesController())->recalculateRankings($type->id);
+        (new MatchesController)->recalculateRankings($type->id);
 
         $this->assertFalse($tournament->fresh()->is_completed, 'Còn trận chưa xác nhận kết quả thì is_completed phải false.');
 
         $controller = new LeaderboardController(app(TournamentRankService::class));
         $request = Request::create("/api/tournaments/{$tournament->id}/leaderboard", 'GET');
-        $request->setUserResolver(fn() => null);
+        $request->setUserResolver(fn () => null);
         $payloadPending = json_decode($controller->index($request, $tournament->id)->getContent(), true)['data'];
         $this->assertFalse($payloadPending['is_final']);
 
@@ -695,7 +698,7 @@ class TournamentRankConsistencyTest extends TestCase
         $resource = new UserTournamentResource($this->loadTournament($tournament->id));
 
         $request = Request::create('/api/user/tournaments/list', 'GET', ['user_id' => $userId]);
-        $request->setUserResolver(fn() => null);
+        $request->setUserResolver(fn () => null);
 
         return $resource->toArray($request)['stats'];
     }
@@ -718,7 +721,7 @@ class TournamentRankConsistencyTest extends TestCase
         $controller = new LeaderboardController(app(TournamentRankService::class));
 
         $request = Request::create("/api/tournaments/$tournamentId/leaderboard", 'GET');
-        $request->setUserResolver(fn() => null);
+        $request->setUserResolver(fn () => null);
 
         $response = $controller->index($request, $tournamentId);
         $payload = json_decode($response->getContent(), true);

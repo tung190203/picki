@@ -216,4 +216,3 @@ class PartnerRotationSessionTest extends TestCase
         $this->assertGreaterThan(0, MiniMatch::where('mini_tournament_id', $tournament->id)->count());
     }
 }
-

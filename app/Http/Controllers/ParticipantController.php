@@ -12,7 +12,6 @@ use App\Jobs\SendPushJob;
 use App\Models\Club\Club;
 use App\Models\Club\ClubGuestProfile;
 use App\Models\Participant;
-use App\Models\SuperAdminDraft;
 use App\Models\Tournament;
 use App\Models\TournamentParticipantPayment;
 use App\Models\TournamentStaff;
@@ -52,17 +51,18 @@ class ParticipantController extends Controller
         ];
 
         $meta = [
-            'current_page'   => $participants->currentPage(),
-            'last_page'      => $participants->lastPage(),
-            'per_page'       => $participants->perPage(),
-            'total'          => $participants->total(),
+            'current_page' => $participants->currentPage(),
+            'last_page' => $participants->lastPage(),
+            'per_page' => $participants->perPage(),
+            'total' => $participants->total(),
         ];
 
         return ResponseHelper::success($data, 'Lấy danh sách người tham gia thành công', 200, $meta);
     }
 
     /* Lấy danh sách người được mời tham gia giải đấu */
-    public function listInvite(Request $request, $tournamentId){
+    public function listInvite(Request $request, $tournamentId)
+    {
         $validated = $request->validate([
             'per_page' => 'nullable|integer|min:1|max:200',
         ]);
@@ -100,6 +100,7 @@ class ParticipantController extends Controller
                 $isConfirmed = (int) $participantMap[$user->id]->is_confirmed;
                 $participantId = $participantMap[$user->id]->id;
             }
+
             return [
                 'id' => $user->id,
                 'name' => $user->full_name,
@@ -121,9 +122,9 @@ class ParticipantController extends Controller
             'per_page' => $listInvite->perPage(),
             'total' => $listInvite->total(),
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách lời mời người tham gia thành công', 200, $meta);
     }
-
 
     public function join(Request $request, $tournamentId)
     {
@@ -258,7 +259,7 @@ class ParticipantController extends Controller
         }
 
         $organizers = $tournament->staff()->wherePivot('role', TournamentStaff::ROLE_ORGANIZER)->get();
-        if(!$participant->is_confirmed){
+        if (!$participant->is_confirmed) {
             foreach ($organizers as $organizer) {
                 if ($organizer->id === Auth::id()) {
                     continue;
@@ -269,7 +270,7 @@ class ParticipantController extends Controller
                     new TournamentJoinRequestNotification($participant)
                 );
             }
-        }else {
+        } else {
             foreach ($organizers as $organizer) {
                 if ($organizer->id === Auth::id()) {
                     continue;
@@ -303,7 +304,7 @@ class ParticipantController extends Controller
             'participant'
         );
 
-        return ResponseHelper::success(new ParticipantResource($participant),'Tham gia giải đấu thành công',201);
+        return ResponseHelper::success(new ParticipantResource($participant), 'Tham gia giải đấu thành công', 201);
     }
 
     public function confirm($participantId)
@@ -361,6 +362,7 @@ class ParticipantController extends Controller
             }
 
             $participant->load(['user', 'guarantor']);
+
             return ResponseHelper::success(
                 new ParticipantResource($participant),
                 'Xác nhận guest thành công'
@@ -528,10 +530,12 @@ class ParticipantController extends Controller
             foreach ($participants as $participant) {
                 if ($participant->is_confirmed) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
                     continue;
                 }
                 if ($remainingSlots <= 0) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'capacity_full'];
+
                     continue;
                 }
 
@@ -628,7 +632,7 @@ class ParticipantController extends Controller
         ]);
 
         // Lọc ra các user_id thực (không null, không rỗng) và check exists
-        $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
+        $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn ($id) => $id !== null && $id !== ''));
         if (!empty($rawUserIds)) {
             $existing = User::whereIn('id', $rawUserIds)->pluck('id')->all();
             $invalid = array_diff($rawUserIds, $existing);
@@ -638,7 +642,7 @@ class ParticipantController extends Controller
         }
 
         // Lọc club_guest_profile_ids (bỏ null/rỗng)
-        $rawClubGuestProfileIds = array_values(array_filter($validated['club_guest_profile_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
+        $rawClubGuestProfileIds = array_values(array_filter($validated['club_guest_profile_ids'] ?? [], fn ($id) => $id !== null && $id !== ''));
 
         if (empty($rawUserIds) && empty($rawClubGuestProfileIds)) {
             return ResponseHelper::error('Cần chọn ít nhất 1 người chơi hoặc CLB guest để mời.', 422);
@@ -707,6 +711,7 @@ class ParticipantController extends Controller
                     $estimatedLevel = ($isGuest && isset($profileUserMap[$invitedUserId]))
                         ? $profileUserMap[$invitedUserId]->estimated_level
                         : null;
+
                     return [
                         'tournament_id' => $tournament->id,
                         'user_id' => $invitedUserId,
@@ -809,7 +814,7 @@ class ParticipantController extends Controller
             $hasScheduledMatch = DB::table('matches')
                 ->where(function ($q) use ($userTeamIds) {
                     $q->whereIn('home_team_id', $userTeamIds)
-                      ->orWhereIn('away_team_id', $userTeamIds);
+                        ->orWhereIn('away_team_id', $userTeamIds);
                 })
                 ->exists();
             if ($hasScheduledMatch) {
@@ -906,17 +911,17 @@ class ParticipantController extends Controller
                     continue;
                 }
                 $virtualArrays[] = [
-                    'id'                       => null,
-                    'is_confirmed'             => false,
-                    'is_guest'                 => true,
-                    'guest_name'               => $user->full_name,
-                    'guest_avatar'             => $user->avatar_url,
-                    'guarantor_user_id'        => null,
-                    'estimated_level'          => null,
-                    'is_pending_confirmation'  => false,
-                    'checked_in_at'            => null,
-                    'is_absent'                => false,
-                    'club_guest_profile_id'    => $profile->id,
+                    'id' => null,
+                    'is_confirmed' => false,
+                    'is_guest' => true,
+                    'guest_name' => $user->full_name,
+                    'guest_avatar' => $user->avatar_url,
+                    'guarantor_user_id' => null,
+                    'estimated_level' => null,
+                    'is_pending_confirmation' => false,
+                    'checked_in_at' => null,
+                    'is_absent' => false,
+                    'club_guest_profile_id' => $profile->id,
                 ];
             }
         }
@@ -935,6 +940,7 @@ class ParticipantController extends Controller
 
         return ResponseHelper::success($data, 'Lấy danh sách người chơi thành công');
     }
+
     public function authorizeAdminConfirm(Tournament $tournament, int $userId): ?JsonResponse
     {
         if ($tournament->club_id) {
@@ -979,7 +985,7 @@ class ParticipantController extends Controller
             return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
         }
 
-        $scoreService = new ParticipantScoreService();
+        $scoreService = new ParticipantScoreService;
         $score = isset($request->validated()['score']) ? (float) $request->validated()['score'] : null;
         $participant = $scoreService->modifyScore($participant, $score);
 

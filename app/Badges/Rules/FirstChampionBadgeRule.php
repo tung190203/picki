@@ -54,15 +54,19 @@ class FirstChampionBadgeRule implements BadgeRuleInterface
 
         /** @var BadgeService $badgeService */
         $badgeService = app(BadgeService::class);
-        
+
         $creatorExists = User::withTrashed()->find($tournament->created_by);
         $createdBy = $creatorExists ? $tournament->created_by : null;
 
         foreach ($winnerTeam->members as $member) {
-            if (!$member->id) continue;
-            
+            if (!$member->id) {
+                continue;
+            }
+
             $user = User::withTrashed()->find($member->id);
-            if (!$user) continue;
+            if (!$user) {
+                continue;
+            }
             $badgeService->awardBadge((int) $member->id, $this->badgeCode(), $createdBy);
         }
     }

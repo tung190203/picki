@@ -124,7 +124,7 @@ class TournamentCourtService
     }
 
     /**
-     * @throws \RuntimeException with code 409 when court has live match
+     * @throws RuntimeException with code 409 when court has live match
      */
     public function deleteCourt(TournamentCourt $court, int $actorId): void
     {
@@ -164,7 +164,7 @@ class TournamentCourtService
     }
 
     /**
-     * @throws \RuntimeException with code 409 when target tournament has live match on its courts
+     * @throws RuntimeException with code 409 when target tournament has live match on its courts
      */
     public function copyFromTournament(Tournament $target, Tournament $source, int $actorId): array
     {
@@ -239,6 +239,7 @@ class TournamentCourtService
 
         return $refereeUsers->map(function ($user) use ($courtsByRef, $currentUserId) {
             $assigned = $courtsByRef->get($user->id, collect());
+
             return [
                 'user_id' => $user->id,
                 'name' => $user->full_name,

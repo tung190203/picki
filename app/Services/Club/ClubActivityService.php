@@ -3,19 +3,19 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubActivityFeeSplitType;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubActivityParticipantStatus;
 use App\Enums\ClubActivityStatus;
 use App\Enums\ClubMemberRole;
+use App\Enums\ClubNotificationPriority;
+use App\Enums\ClubNotificationStatus;
+use App\Enums\ClubNotificationType;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
 use App\Enums\PaymentMethod;
-use App\Models\Club\Club;
+use App\Exceptions\BusinessException;
 use App\Jobs\SendPushJob;
-use App\Enums\ClubNotificationType;
-use App\Enums\ClubNotificationPriority;
-use App\Enums\ClubNotificationStatus;
+use App\Models\Club\Club;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubActivityParticipant;
 use App\Models\Club\ClubWalletTransaction;
@@ -34,8 +34,7 @@ class ClubActivityService
 {
     public function __construct(
         protected ImageOptimizationService $imageService
-    ) {
-    }
+    ) {}
 
     public function getActivities(Club $club, array $filters, ?int $userId): LengthAwarePaginator
     {
@@ -64,13 +63,13 @@ class ClubActivityService
             if (($hasRegistered || $hasAvailable) && empty($activityStatuses)) {
                 $query->whereIn('status', ['scheduled', 'ongoing']);
             } elseif (!empty($activityStatuses)) {
-            if ($isHistoryOnly) {
-                // History tab: only query completed/cancelled within last 3 months
-                $query->whereIn('status', ['completed', 'cancelled'])
-                    ->where('start_time', '>=', now()->subMonths(3));
-            } else {
-                $query->whereIn('status', $activityStatuses);
-            }
+                if ($isHistoryOnly) {
+                    // History tab: only query completed/cancelled within last 3 months
+                    $query->whereIn('status', ['completed', 'cancelled'])
+                        ->where('start_time', '>=', now()->subMonths(3));
+                } else {
+                    $query->whereIn('status', $activityStatuses);
+                }
             }
 
             if (!empty($activityStatuses) && !in_array('completed', $activityStatuses) && !in_array('cancelled', $activityStatuses)) {
@@ -276,10 +275,10 @@ class ClubActivityService
                 ? "JSON_UNQUOTE(JSON_EXTRACT(club_activities.recurring_schedule, '$.period'))"
                 : "json_extract(club_activities.recurring_schedule, '$.period')";
 
-            $query->where(function ($q) use ($periodExpr, $periodExprWeekly, $firstOccurrenceIdsMonthlyQuarterlyYearly, $dateFrom, $dateTo) {
+            $query->where(function ($q) use ($periodExprWeekly, $firstOccurrenceIdsMonthlyQuarterlyYearly, $dateFrom) {
                 $q->whereNull('club_activities.recurring_schedule')
                     ->orWhereNotIn('club_activities.status', [ClubActivityStatus::Scheduled, ClubActivityStatus::Ongoing])
-                    ->orWhere(function ($q2) use ($periodExprWeekly, $dateFrom, $dateTo) {
+                    ->orWhere(function ($q2) use ($periodExprWeekly, $dateFrom) {
                         $q2->whereRaw("({$periodExprWeekly} = 'weekly')");
                         if (!empty($dateFrom)) {
                             $fourWeeksFromNow = Carbon::parse($dateFrom)->addWeeks(4)->endOfDay()->format('Y-m-d H:i:s');
@@ -309,7 +308,7 @@ class ClubActivityService
                 'pending',
                 'invited',
                 'accepted',
-                'attended'
+                'attended',
             ])
                 ->orderBy('is_registered', 'desc')
                 ->orderBy('start_time', $orderDirection);
@@ -414,7 +413,7 @@ class ClubActivityService
                 'club_notification_type_id' => ClubNotificationType::Event->value,
                 'title' => "Hoạt động mới: {$activity->title}",
                 'content' => "CLB {$club->name} có hoạt động mới \"{$activity->title}\". "
-                    . "Thời gian: " . ($activity->start_time ? $activity->start_time->format('H:i d/m/Y') : 'N/A') . ". "
+                    . 'Thời gian: ' . ($activity->start_time ? $activity->start_time->format('H:i d/m/Y') : 'N/A') . '. '
                     . ($activity->address ? "Địa điểm: {$activity->address}" : ''),
                 'priority' => ClubNotificationPriority::Normal,
                 'status' => ClubNotificationStatus::Sent,
@@ -456,6 +455,7 @@ class ClubActivityService
                     }
                 }
             }
+
             return $list;
         }
 
@@ -476,6 +476,7 @@ class ClubActivityService
                     $list[] = $occurrence;
                 }
             }
+
             return $list;
         }
 
@@ -493,6 +494,7 @@ class ClubActivityService
                     }
                 }
             }
+
             return $list;
         }
 
@@ -506,6 +508,7 @@ class ClubActivityService
                     $list[] = $occurrence;
                 }
             }
+
             return $list;
         }
 
@@ -608,7 +611,7 @@ class ClubActivityService
                 }
             }
 
-            DB::transaction(function () use ($activity, $data, $detachFromSeries) {
+            DB::transaction(function () use ($activity, $data) {
                 $activity->update($data);
             });
 
@@ -632,6 +635,7 @@ class ClubActivityService
                 $this->syncRecurrenceSeriesAfterScheduleChange($activity, $newRecurringSchedule, $userId);
             }
         });
+
         return $activity->fresh();
     }
 
@@ -668,8 +672,9 @@ class ClubActivityService
             'creator_always_join' => isset($data['creator_always_join']) ? (bool) $data['creator_always_join'] : (bool) $activity->creator_always_join,
         ];
 
-        return DB::transaction(function () use ($club, $activity, $seriesId, $payload, $userId) {
+        return DB::transaction(function () use ($club, $seriesId, $payload, $userId) {
             $this->replaceSeriesKeepingHistory($club, $seriesId);
+
             return $this->createActivity($club, $payload, $userId);
         });
     }
@@ -921,6 +926,7 @@ class ClubActivityService
 
             if ($nextStartTime->lte($fromDate)) {
                 $fromDate = $nextStartTime->copy()->addMinute();
+
                 continue;
             }
 
@@ -1030,6 +1036,7 @@ class ClubActivityService
                 'title' => $title,
                 'attempted_start_time' => $startTime->format('Y-m-d H:i:s'),
             ]);
+
             return true;
         }
 
@@ -1065,6 +1072,7 @@ class ClubActivityService
                     $list[] = $d->copy();
                 }
             }
+
             return $list;
         }
 
@@ -1082,6 +1090,7 @@ class ClubActivityService
                 $effectiveDay = min($day, $base->daysInMonth);
                 $list[] = $base->copy()->day($effectiveDay)->setTimeFromTimeString($timeString);
             }
+
             return $list;
         }
 
@@ -1094,6 +1103,7 @@ class ClubActivityService
                 $effectiveDay = min($day, $base->daysInMonth);
                 $list[] = Carbon::create($year, $m, $effectiveDay)->setTimeFromTimeString($timeString);
             }
+
             return $list;
         }
 
@@ -1105,6 +1115,7 @@ class ClubActivityService
                 $effectiveDay = min($day, $base->daysInMonth);
                 $list[] = Carbon::create($year, $month, $effectiveDay)->setTimeFromTimeString($timeString);
             }
+
             return $list;
         }
 

@@ -3,16 +3,16 @@
 namespace App\Jobs;
 
 use App\Models\CompetitionLocation;
+use Exception;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Exception;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class DownloadImageJob implements ShouldQueue
 {
@@ -22,6 +22,7 @@ class DownloadImageJob implements ShouldQueue
      * Create a new job instance.
      */
     public $locationId;
+
     public $avatarUrl;
 
     public function __construct(int $locationId, ?string $avatarUrl)
@@ -32,7 +33,9 @@ class DownloadImageJob implements ShouldQueue
 
     public function handle()
     {
-        if (!$this->avatarUrl) return;
+        if (!$this->avatarUrl) {
+            return;
+        }
 
         try {
             $imgContent = Http::get($this->avatarUrl)->body();

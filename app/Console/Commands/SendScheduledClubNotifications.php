@@ -5,9 +5,9 @@ namespace App\Console\Commands;
 use App\Enums\ClubNotificationStatus;
 use App\Models\Club\ClubNotification;
 use App\Services\Club\ClubNotificationService;
+use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
-use Exception;
 
 class SendScheduledClubNotifications extends Command
 {
@@ -16,7 +16,9 @@ class SendScheduledClubNotifications extends Command
     ) {
         parent::__construct();
     }
+
     protected $signature = 'clubs:send-scheduled-notifications';
+
     protected $description = 'Send scheduled club notifications that are due';
 
     public function handle()
@@ -29,6 +31,7 @@ class SendScheduledClubNotifications extends Command
 
         if ($notifications->isEmpty()) {
             $this->info('No scheduled notifications to send.');
+
             return 0;
         }
 

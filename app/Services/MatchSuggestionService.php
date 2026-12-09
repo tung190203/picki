@@ -4,17 +4,15 @@ namespace App\Services;
 
 use App\DTO\MatchSuggestionRequestDTO;
 use App\DTO\MatchSuggestionResponseDTO;
-use App\DTO\ParticipantTierDTO;
 use App\DTO\PlayerContextDTO;
-use App\Enums\PlayerTier;
+use App\Enums\PaymentStatusEnum;
 use App\Models\MiniParticipant;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentSession;
+use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Models\UserSportScore;
 use App\Repositories\MatchHistoryRepository;
-use App\Enums\PaymentStatusEnum;
-use App\Models\MiniTournament;
-use App\Models\MiniTournamentStaff;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -134,6 +132,7 @@ class MatchSuggestionService
 
         if (count($pool) < 4) {
             $messages = ['Pool has less than 4 players after filters for rotation.'];
+
             return $this->schedulerService->generate(
                 $players,
                 $request,
@@ -148,8 +147,8 @@ class MatchSuggestionService
         $candidates = $evaluation['candidates'];
         $totalCandidates = (int) $evaluation['total_candidates'];
 
-        Log::info("[MatchSuggestion/regenerate] Total candidates after enumerate: " . count($candidates));
-        Log::info("[MatchSuggestion/regenerate] Pool size for rotation: " . count($pool));
+        Log::info('[MatchSuggestion/regenerate] Total candidates after enumerate: ' . count($candidates));
+        Log::info('[MatchSuggestion/regenerate] Pool size for rotation: ' . count($pool));
 
         if (empty($candidates)) {
             return $this->schedulerService->generate(
@@ -240,14 +239,24 @@ class MatchSuggestionService
         // Instead, replicate the filter logic here (kept in sync with SchedulerService::buildPool).
         $pool = [];
         foreach ($players as $player) {
-            if ($player->is_absent) continue;
+            if ($player->is_absent) {
+                continue;
+            }
             if ($needsPaymentCheck && $player->payment_status !== null && $player->payment_status !== PaymentStatusEnum::CONFIRMED->value) {
                 continue;
             }
-            if ($player->is_playing) continue;
-            if ($player->skip_next_round) continue;
-            if ($request->settings->prevent_three_consecutive && $player->consecutive_count >= 2) continue;
-            if (!$request->settings->organizer_as_backup && $player->is_backup) continue;
+            if ($player->is_playing) {
+                continue;
+            }
+            if ($player->skip_next_round) {
+                continue;
+            }
+            if ($request->settings->prevent_three_consecutive && $player->consecutive_count >= 2) {
+                continue;
+            }
+            if (!$request->settings->organizer_as_backup && $player->is_backup) {
+                continue;
+            }
 
             $pool[] = $player;
         }
@@ -262,12 +271,14 @@ class MatchSuggestionService
                 if ($p->user_id === null) {
                     return true;
                 }
+
                 return !in_array($p->user_id, $excludeIds);
             });
             $pool = array_values($pool);
         }
 
         $pool = $this->stableShuffle($pool, $request->seed);
+
         return $pool;
     }
 
@@ -286,6 +297,7 @@ class MatchSuggestionService
             [$shuffled[$i], $shuffled[$j]] = [$shuffled[$j], $shuffled[$i]];
         }
         mt_srand();
+
         return $shuffled;
     }
 
@@ -301,11 +313,12 @@ class MatchSuggestionService
         $team1Ids = array_column($response->match->team1->members, 'mini_participant_id');
         $team2Ids = array_column($response->match->team2->members, 'mini_participant_id');
         $ids = array_merge($team1Ids, $team2Ids);
-        $ids = array_values(array_filter($ids, fn($v) => $v !== null));
+        $ids = array_values(array_filter($ids, fn ($v) => $v !== null));
         if (count($ids) !== 4) {
             return null;
         }
         sort($ids);
+
         return $ids;
     }
 
@@ -385,7 +398,7 @@ class MatchSuggestionService
 
     /**
      * Build player contexts: merge FE data (tier) with DB data (stats, vndupr).
-     * 
+     *
      * IMPORTANT: Tier is read from Frontend request if provided.
      * Gender is always read from users table (not modify_gender).
      * Guests are included in the pool - they should be treated as normal participants.
@@ -434,7 +447,9 @@ class MatchSuggestionService
 
         foreach ($feParticipants as $feP) {
             $participant = $participants->get($feP->mini_participant_id);
-            if (!$participant) continue;
+            if (!$participant) {
+                continue;
+            }
 
             $user = $participant->user;
             $userId = $user?->id;
@@ -498,8 +513,8 @@ class MatchSuggestionService
             ]);
         }
 
-        Log::info("[MatchSuggestion] Total players built: " . count($players));
-        Log::info("[MatchSuggestion] Playing participants: " . json_encode($playingParticipants));
+        Log::info('[MatchSuggestion] Total players built: ' . count($players));
+        Log::info('[MatchSuggestion] Playing participants: ' . json_encode($playingParticipants));
 
         return $players;
     }
@@ -539,8 +554,8 @@ class MatchSuggestionService
         $scores = UserSportScore::whereIn('user_sport_id', $userSportIds)
             ->where('score_type', 'vndupr_score')
             ->get()
-            ->groupBy(fn($s) => $s->userSport?->user_id)
-            ->map(fn($col) => $col->sortByDesc('created_at')->first()?->score_value)
+            ->groupBy(fn ($s) => $s->userSport?->user_id)
+            ->map(fn ($col) => $col->sortByDesc('created_at')->first()?->score_value)
             ->filter()
             ->toArray();
 
@@ -549,14 +564,14 @@ class MatchSuggestionService
 
     /**
      * Load user data with sports for response formatting.
-     * 
-     * @param PlayerContextDTO[] $players
+     *
+     * @param  PlayerContextDTO[]  $players
      * @return array [user_id => ['visibility' => string, 'sports' => array]]
      */
     private function loadUserDataMap(array $players): array
     {
         $userIds = array_filter(array_column($players, 'user_id'));
-        
+
         if (empty($userIds)) {
             return [];
         }
@@ -568,10 +583,14 @@ class MatchSuggestionService
 
         $userDataMap = [];
         foreach ($players as $player) {
-            if (!$player->user_id) continue;
-            
+            if (!$player->user_id) {
+                continue;
+            }
+
             $user = $users->get($player->user_id);
-            if (!$user) continue;
+            if (!$user) {
+                continue;
+            }
 
             $sports = [];
             foreach ($user->sports as $userSport) {
@@ -579,7 +598,7 @@ class MatchSuggestionService
                 foreach ($userSport->scores as $score) {
                     $scores[$score->score_type] = (string) $score->score_value;
                 }
-                
+
                 $sports[] = [
                     'sport_id' => $userSport->sport_id,
                     'scores' => [
@@ -603,7 +622,7 @@ class MatchSuggestionService
     private function filterByBackup(array $players, bool $organizerAsBackup): array
     {
         if (!$organizerAsBackup) {
-            return array_values(array_filter($players, fn($p) => !$p->is_backup));
+            return array_values(array_filter($players, fn ($p) => !$p->is_backup));
         }
 
         return $players;

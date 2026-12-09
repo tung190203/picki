@@ -19,7 +19,7 @@ return new class extends Migration
             $table->tinyInteger('due_day')->comment('Ngày trong tháng phải đóng phí (1-31)');
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
             $table->index(['club_id', 'is_active']);
         });

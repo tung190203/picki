@@ -22,11 +22,10 @@ class SchedulerService
      * NEW ALGORITHM: No anchor constraint. Evaluates all valid 4-player
      * combinations and selects the best by business priority.
      *
-     * @param array $players PlayerContextDTO[]
-     * @param MatchSuggestionRequestDTO $request
-     * @param array $userDataMap [user_id => ['visibility' => string, 'sports' => array]]
-     * @param bool $needsPaymentCheck if true, exclude participants with unpaid status
-     * @param array $excludeSignatures Signatures to exclude (existing matches)
+     * @param  array  $players  PlayerContextDTO[]
+     * @param  array  $userDataMap  [user_id => ['visibility' => string, 'sports' => array]]
+     * @param  bool  $needsPaymentCheck  if true, exclude participants with unpaid status
+     * @param  array  $excludeSignatures  Signatures to exclude (existing matches)
      */
     public function generate(
         array $players,
@@ -46,6 +45,7 @@ class SchedulerService
 
         if (count($pool) < 4) {
             $messages[] = 'Pool has less than 4 players after filters: ' . count($pool);
+
             return $this->createInsufficientPlayersResponse(
                 $seed, $pool, $rulesApplied, $messages, $userDataMap,
                 'Không đủ người chơi (cần ít nhất 4 người)',
@@ -57,6 +57,7 @@ class SchedulerService
 
         if (empty($candidates)) {
             $messages[] = 'No valid match found';
+
             return $this->createInsufficientPlayersResponse(
                 $seed, $pool, $rulesApplied, $messages, $userDataMap,
                 'Không tìm thấy trận gợi ý phù hợp',
@@ -65,13 +66,13 @@ class SchedulerService
 
         // Select best candidate (already sorted by business priority)
         $best = $candidates[0];
-        
+
         // Log top 5 candidates for debugging
         $topLog = [];
         for ($i = 0; $i < min(5, count($candidates)); $i++) {
             $c = $candidates[$i];
-            $teamAIds = array_map(fn($p) => $p->user_id ?? 'guest_'.$p->mini_participant_id, $c['team_a']);
-            $teamBIds = array_map(fn($p) => $p->user_id ?? 'guest_'.$p->mini_participant_id, $c['team_b']);
+            $teamAIds = array_map(fn ($p) => $p->user_id ?? 'guest_' . $p->mini_participant_id, $c['team_a']);
+            $teamBIds = array_map(fn ($p) => $p->user_id ?? 'guest_' . $p->mini_participant_id, $c['team_b']);
             $topLog[] = [
                 'idx' => $i,
                 'satisfied_pairs' => $c['satisfied_fixed_pairs'] ?? 0,
@@ -81,7 +82,7 @@ class SchedulerService
             ];
         }
         Log::info('[Scheduler/generate] Selected candidate and top 5:', $topLog);
-        
+
         $teamA = $best['team_a'];
         $teamB = $best['team_b'];
 
@@ -149,7 +150,7 @@ class SchedulerService
      * `signature` is a sorted list of the 4 user_ids (used by regenerate()
      * to skip already-tried combos).
      *
-     * @param array $excludeSignatures Signatures to exclude (existing matches)
+     * @param  array  $excludeSignatures  Signatures to exclude (existing matches)
      * @return array{candidates: array<int, array>, total_candidates: int}
      */
     public function enumerateCandidates(
@@ -200,8 +201,9 @@ class SchedulerService
         // Use mini_participant_id for both guests and non-guests so signature
         // is stable across renders (guest has null user_id).
         $ids = array_merge(array_column($teamA, 'mini_participant_id'), array_column($teamB, 'mini_participant_id'));
-        $ids = array_values(array_map('intval', array_filter($ids, fn($v) => $v !== null)));
+        $ids = array_values(array_map('intval', array_filter($ids, fn ($v) => $v !== null)));
         sort($ids);
+
         return $ids;
     }
 
@@ -217,22 +219,25 @@ class SchedulerService
      * 4. Filter out signatures that already exist (excludeSignatures)
      * 5. Return all candidates sorted by business priority
      *
-     * @param array $pool PlayerContextDTO[]
-     * @param MatchSuggestionRequestDTO $request
-     * @param array $userDataMap
-     * @param array $excludeSignatures Array of signatures to exclude (already played/pending matches)
+     * @param  array  $pool  PlayerContextDTO[]
+     * @param  MatchSuggestionRequestDTO  $request
+     * @param  array  $userDataMap
+     * @param  array  $excludeSignatures  Array of signatures to exclude (already played/pending matches)
      * @return array Candidates with full metadata
      */
     private int $currentPoolMaxPlayed = 0;
+
     private ?int $currentAnchorId = null;
+
     /**
      * Cache of fixed pairs resolved to mini_participant_id values for the current
      * generateCandidates() call. Used by buildCandidateMetadata() so the
      * soft priority and the hard constraint agree on the same comparison.
      *
-     * @var \App\DTO\FixedPairDTO[]
+     * @var FixedPairDTO[]
      */
     private array $currentNormalizedFixedPairs = [];
+
     /**
      * Full pool received by generateCandidates(). Used as a safety net so that
      * fixed-pair candidates can still be generated even when gender grouping
@@ -240,7 +245,7 @@ class SchedulerService
      * a too-small gender group and the chain same-gender → mixed-gender →
      * any-tier-on-mainPool never produces a candidate with both members).
      *
-     * @var \App\DTO\PlayerContextDTO[]
+     * @var PlayerContextDTO[]
      */
     private array $currentFullPool = [];
 
@@ -350,7 +355,7 @@ class SchedulerService
         }
 
         // STEP 5: Sort by business priority
-        usort($candidates, fn($a, $b) => $this->compareCandidates($a, $b, $fixedPairs ?? [], $mainPool));
+        usort($candidates, fn ($a, $b) => $this->compareCandidates($a, $b, $fixedPairs ?? [], $mainPool));
 
         // STEP 6: Filter out existing signatures AND deduplicate
         $excludeKeys = [];
@@ -438,8 +443,8 @@ class SchedulerService
         // can pick the best one by fairness/starvation (not just the highest-tier one).
         foreach ($genderGroups as $genderPool) {
             // Check if this is a truly same-gender group (only males OR only females, not mixed)
-            $hasMales = !empty(array_filter($genderPool, fn($p) => $p->gender === User::MALE));
-            $hasFemales = !empty(array_filter($genderPool, fn($p) => $p->gender === User::FEMALE));
+            $hasMales = !empty(array_filter($genderPool, fn ($p) => $p->gender === User::MALE));
+            $hasFemales = !empty(array_filter($genderPool, fn ($p) => $p->gender === User::FEMALE));
             $isMixedGroup = $hasMales && $hasFemales;
 
             if ($isMixedGroup) {
@@ -543,7 +548,7 @@ class SchedulerService
         }
 
         // Sort by business priority
-        usort($candidates, fn($a, $b) => $this->compareCandidates($a, $b, $request->fixed_pairs ?? [], $pool));
+        usort($candidates, fn ($a, $b) => $this->compareCandidates($a, $b, $request->fixed_pairs ?? [], $pool));
 
         return $candidates;
     }
@@ -563,6 +568,7 @@ class SchedulerService
         // For small arrays, generate all combinations
         if ($n <= 10) {
             $this->combinationsRecursive($array, $k, 0, [], $results);
+
             return $results;
         }
 
@@ -599,6 +605,7 @@ class SchedulerService
     {
         if (count($current) === $k) {
             $results[] = $current;
+
             return;
         }
 
@@ -633,7 +640,7 @@ class SchedulerService
         }
 
         // Sort tiers by priority (highest first)
-        uksort($byTier, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        uksort($byTier, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         foreach ($byTier as $tierKey => $players) {
             if (count($players) < 4) {
@@ -687,7 +694,7 @@ class SchedulerService
 
         // Sort tiers by priority
         $tierKeys = array_keys($byTier);
-        usort($tierKeys, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($tierKeys, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         // Try adjacent tier pairs
         for ($i = 0; $i < count($tierKeys) - 1; $i++) {
@@ -747,8 +754,8 @@ class SchedulerService
     /**
      * Generate any 4-player combinations (last-resort: no gender/tier restrictions).
      *
-     * @param bool $skipGenderValidation When true, accepts any gender composition (e.g. 3M+1F).
-     *                                   This is the "must form a match" fallback when gender rules block.
+     * @param  bool  $skipGenderValidation  When true, accepts any gender composition (e.g. 3M+1F).
+     *                                      This is the "must form a match" fallback when gender rules block.
      */
     private function generateAnyTierCombinations(
         array $pool,
@@ -798,7 +805,7 @@ class SchedulerService
         $settings = $request->settings;
 
         // Determine gender mode
-        $genders = array_unique(array_filter(array_column($players, 'gender'), fn($g) => $g !== null));
+        $genders = array_unique(array_filter(array_column($players, 'gender'), fn ($g) => $g !== null));
         $genderMode = count($genders) === 1 ? 'same_gender' : (count($genders) === 2 ? 'mixed_gender' : 'unknown');
 
         // Calculate fairness metrics
@@ -808,7 +815,7 @@ class SchedulerService
         // Starvation: how many rounds behind the most-played player in the pool each player is.
         // Players with higher starvation should be prioritized (mọi người đều được chơi bằng nhau).
         $starvations = array_map(
-            fn($played) => $this->currentPoolMaxPlayed - $played,
+            fn ($played) => $this->currentPoolMaxPlayed - $played,
             $playedCounts,
         );
 
@@ -860,7 +867,7 @@ class SchedulerService
         return [
             'players' => $players,
             'player_ids' => array_values(array_unique(array_map(
-                fn($p) => $p->user_id ?? ('m_' . $p->mini_participant_id),
+                fn ($p) => $p->user_id ?? ('m_' . $p->mini_participant_id),
                 $players,
             ))),
             'team_a' => $teamA,
@@ -901,6 +908,7 @@ class SchedulerService
                 return true;
             }
         }
+
         return false;
     }
 
@@ -917,15 +925,23 @@ class SchedulerService
         $teamA = $candidate['team_a'] ?? [];
         $teamB = $candidate['team_b'] ?? [];
 
-        $malesA = 0; $femalesA = 0;
+        $malesA = 0;
+        $femalesA = 0;
         foreach ($teamA as $p) {
-            if ($p->gender === User::MALE) $malesA++;
-            elseif ($p->gender === User::FEMALE) $femalesA++;
+            if ($p->gender === User::MALE) {
+                $malesA++;
+            } elseif ($p->gender === User::FEMALE) {
+                $femalesA++;
+            }
         }
-        $malesB = 0; $femalesB = 0;
+        $malesB = 0;
+        $femalesB = 0;
         foreach ($teamB as $p) {
-            if ($p->gender === User::MALE) $malesB++;
-            elseif ($p->gender === User::FEMALE) $femalesB++;
+            if ($p->gender === User::MALE) {
+                $malesB++;
+            } elseif ($p->gender === User::FEMALE) {
+                $femalesB++;
+            }
         }
 
         return $malesA === 1 && $femalesA === 1 && $malesB === 1 && $femalesB === 1;
@@ -959,6 +975,7 @@ class SchedulerService
                 $count++;
             }
         }
+
         return $count;
     }
 
@@ -966,9 +983,9 @@ class SchedulerService
      * Normalize fixed pairs to mini_participant_id. This is the only identity
      * that remains unambiguous when the same user has duplicate participant rows.
      *
-     * @param array $fixedPairs FixedPairDTO[]
-     * @param array $miniParticipantIds set of mini_participant_id values
-     * @param array $userIdToMiniParticipantIds map user_id => mini_participant_id[]
+     * @param  array  $fixedPairs  FixedPairDTO[]
+     * @param  array  $miniParticipantIds  set of mini_participant_id values
+     * @param  array  $userIdToMiniParticipantIds  map user_id => mini_participant_id[]
      * @return FixedPairDTO[] New array (empty if nothing resolves)
      */
     private function normalizeFixedPairs(array $fixedPairs, array $miniParticipantIds, array $userIdToMiniParticipantIds): array
@@ -989,6 +1006,7 @@ class SchedulerService
             // because (0 === $userId) is always false, breaking the constraint.
             if ($miniPid1 === null || $miniPid2 === null) {
                 Log::warning('[Scheduler/normalizeFixedPairs] Skipping pair with orphan ID: raw p1=' . $pair->player1_id . ' (resolved=' . ($miniPid1 ?? 'null') . '), raw p2=' . $pair->player2_id . ' (resolved=' . ($miniPid2 ?? 'null') . ')');
+
                 continue;
             }
 
@@ -1017,6 +1035,7 @@ class SchedulerService
         if (count($userIdToMiniParticipantIds[$id] ?? []) === 1) {
             return (int) $userIdToMiniParticipantIds[$id][0];
         }
+
         // Case 3: cannot resolve
         return null;
     }
@@ -1217,7 +1236,7 @@ class SchedulerService
         }
 
         $tiers = array_column($players, 'tier');
-        $priorities = array_map(fn($t) => $t->priority(), $tiers);
+        $priorities = array_map(fn ($t) => $t->priority(), $tiers);
 
         return max($priorities) - min($priorities);
     }
@@ -1227,8 +1246,9 @@ class SchedulerService
      */
     private function hasSameTierCombination(array $players): bool
     {
-        $tiers = array_map(fn($p) => $p->tier->value, $players);
+        $tiers = array_map(fn ($p) => $p->tier->value, $players);
         $uniqueTiers = array_unique($tiers);
+
         return count($uniqueTiers) === 1;
     }
 
@@ -1237,7 +1257,7 @@ class SchedulerService
      */
     private function hasAdjacentTierCombination(array $players): bool
     {
-        $tiers = array_map(fn($p) => $p->tier->value, $players);
+        $tiers = array_map(fn ($p) => $p->tier->value, $players);
         $uniqueTierValues = array_unique($tiers);
 
         if (count($uniqueTierValues) !== 2) {
@@ -1247,6 +1267,7 @@ class SchedulerService
         $tierValues = array_values($uniqueTierValues);
         $tier1 = PlayerTier::from($tierValues[0]);
         $tier2 = PlayerTier::from($tierValues[1]);
+
         return PlayerTier::isAdjacent($tier1, $tier2);
     }
 
@@ -1316,7 +1337,7 @@ class SchedulerService
 
         foreach ($players as $player) {
             $reasons = [];
-            
+
             if (!$this->filterByAvailability($player, $needsPaymentCheck)) {
                 $reasons[] = 'availability (absent=' . ($player->is_absent ? 'yes' : 'no') . ', payment_status=' . ($player->payment_status ?? 'null') . ')';
             }
@@ -1329,9 +1350,10 @@ class SchedulerService
             if (!$this->filterByForcedRest($player, $request->settings->prevent_three_consecutive)) {
                 $reasons[] = 'consecutive_count=' . $player->consecutive_count;
             }
-            
+
             if (!empty($reasons)) {
                 Log::info("[SchedulerService] Player {$player->full_name} (ID: {$player->mini_participant_id}) excluded: " . implode(', ', $reasons));
+
                 continue;
             }
 
@@ -1347,6 +1369,7 @@ class SchedulerService
                 if ($p->user_id === null) {
                     return true; // Never exclude guests by user_id
                 }
+
                 return !in_array($p->user_id, $excludeIds);
             });
             $pool = array_values($pool);
@@ -1355,14 +1378,14 @@ class SchedulerService
         // Exclude organizers/staff from pool when organizer_as_backup is disabled
         if (!$request->settings->organizer_as_backup) {
             $beforeCount = count($pool);
-            $pool = array_values(array_filter($pool, fn($p) => !$p->is_backup));
+            $pool = array_values(array_filter($pool, fn ($p) => !$p->is_backup));
             $afterCount = count($pool);
             if ($beforeCount !== $afterCount) {
-                Log::info("[SchedulerService] Excluded " . ($beforeCount - $afterCount) . " backup players (organizer_as_backup=false)");
+                Log::info('[SchedulerService] Excluded ' . ($beforeCount - $afterCount) . ' backup players (organizer_as_backup=false)');
             }
         }
 
-        Log::info("[SchedulerService] Pool size: " . count($pool) . " (from " . count($players) . " total players)");
+        Log::info('[SchedulerService] Pool size: ' . count($pool) . ' (from ' . count($players) . ' total players)');
 
         return $pool;
     }
@@ -1423,9 +1446,9 @@ class SchedulerService
     private function findGenderCompatibleGroups(array $pool): array
     {
         // Separate players by gender
-        $males = array_values(array_filter($pool, fn($p) => $p->gender === User::MALE));
-        $females = array_values(array_filter($pool, fn($p) => $p->gender === User::FEMALE));
-        $unknown = array_values(array_filter($pool, fn($p) => $p->gender === null || $p->gender === User::OTHER || $p->gender === User::NO_PUBLIC));
+        $males = array_values(array_filter($pool, fn ($p) => $p->gender === User::MALE));
+        $females = array_values(array_filter($pool, fn ($p) => $p->gender === User::FEMALE));
+        $unknown = array_values(array_filter($pool, fn ($p) => $p->gender === null || $p->gender === User::OTHER || $p->gender === User::NO_PUBLIC));
 
         $groups = [];
 
@@ -1479,7 +1502,9 @@ class SchedulerService
      */
     private function addSameTierGroupsForGender(array &$groups, array $players): void
     {
-        if (count($players) < 4) return;
+        if (count($players) < 4) {
+            return;
+        }
 
         // Group by tier
         $byTier = [];
@@ -1490,7 +1515,7 @@ class SchedulerService
 
         // Sort tiers by priority (highest first)
         $tiers = array_keys($byTier);
-        usort($tiers, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($tiers, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         // Push groups for tiers with >=4 players
         foreach ($tiers as $tier) {
@@ -1522,7 +1547,7 @@ class SchedulerService
         }
 
         $allTiers = array_unique(array_merge(array_keys($malesByTier), array_keys($femalesByTier)));
-        usort($allTiers, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($allTiers, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         foreach ($allTiers as $tier) {
             $malesInTier = $malesByTier[$tier] ?? [];
@@ -1576,23 +1601,23 @@ class SchedulerService
     /**
      * Select 4 players using fair play priority.
      * Priority: played_count (ascending) > waiting_rounds (descending) > tier priority
-     * 
+     *
      * For mixed gender groups, ensures 2-2 split and tier balance.
      */
     private function selectPlayers(array $players, MatchSuggestionRequestDTO $request): array
     {
         // Count genders
-        $males = array_filter($players, fn($p) => $p->gender === User::MALE);
-        $females = array_filter($players, fn($p) => $p->gender === User::FEMALE);
-        
+        $males = array_filter($players, fn ($p) => $p->gender === User::MALE);
+        $females = array_filter($players, fn ($p) => $p->gender === User::FEMALE);
+
         $isMixedGroup = count($males) >= 2 && count($females) >= 2;
-        
+
         if ($isMixedGroup) {
             // Mixed gender: select 2 males + 2 females with fair play priority
-            $freshMales = array_filter($males, fn($p) => $p->played_count === 0);
-            $freshFemales = array_filter($females, fn($p) => $p->played_count === 0);
-            $playedMales = array_filter($males, fn($p) => $p->played_count > 0);
-            $playedFemales = array_filter($females, fn($p) => $p->played_count > 0);
+            $freshMales = array_filter($males, fn ($p) => $p->played_count === 0);
+            $freshFemales = array_filter($females, fn ($p) => $p->played_count === 0);
+            $playedMales = array_filter($males, fn ($p) => $p->played_count > 0);
+            $playedFemales = array_filter($females, fn ($p) => $p->played_count > 0);
 
             if ($request->settings->fair_play) {
                 $freshMales = $this->applyFairPlayPriority($freshMales);
@@ -1605,8 +1630,8 @@ class SchedulerService
             // This ensures we pick a mix of tiers for better pairing later
             if (count($freshMales) >= 2 && count($freshFemales) >= 2) {
                 // Sort by tier (high priority first) for tier balance selection
-                usort($freshMales, fn($a, $b) => $b->tier->priority() - $a->tier->priority());
-                usort($freshFemales, fn($a, $b) => $b->tier->priority() - $a->tier->priority());
+                usort($freshMales, fn ($a, $b) => $b->tier->priority() - $a->tier->priority());
+                usort($freshFemales, fn ($a, $b) => $b->tier->priority() - $a->tier->priority());
 
                 $selected = $this->selectForTierBalance($freshMales, $freshFemales, 2);
 
@@ -1645,8 +1670,8 @@ class SchedulerService
         }
 
         // Fallback to fair play priority
-        $fresh = array_filter($players, fn($p) => $p->played_count === 0);
-        $justPlayed = array_filter($players, fn($p) => $p->played_count > 0);
+        $fresh = array_filter($players, fn ($p) => $p->played_count === 0);
+        $justPlayed = array_filter($players, fn ($p) => $p->played_count > 0);
 
         if ($request->settings->fair_play) {
             $fresh = $this->applyFairPlayPriority($fresh);
@@ -1660,7 +1685,9 @@ class SchedulerService
         foreach ($combined as $p) {
             if (!in_array($p->user_id, $selectedIds, true)) {
                 $selected[] = $p;
-                if (count($selected) >= 4) break;
+                if (count($selected) >= 4) {
+                    break;
+                }
             }
         }
 
@@ -1684,7 +1711,7 @@ class SchedulerService
 
         // Sort tiers by priority (highest first)
         $tiers = array_keys($byTier);
-        usort($tiers, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($tiers, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         // Find first tier with >=4 players
         foreach ($tiers as $tier) {
@@ -1693,6 +1720,7 @@ class SchedulerService
                 if ($request->settings->fair_play) {
                     $tierPlayers = $this->applyFairPlayPriority($tierPlayers);
                 }
+
                 return array_slice($tierPlayers, 0, 4);
             }
         }
@@ -1719,8 +1747,10 @@ class SchedulerService
             if ($a->tier->priority() !== $b->tier->priority()) {
                 return $a->tier->priority() <=> $b->tier->priority();
             }
+
             return 0;
         });
+
         return $players;
     }
 
@@ -1742,24 +1772,24 @@ class SchedulerService
             if ($a->tier->priority() !== $b->tier->priority()) {
                 return $a->tier->priority() <=> $b->tier->priority();
             }
+
             return 0;
         });
+
         return $players;
     }
 
     /**
      * Find optimal team pairing using VN DUPR scores and tier distribution.
      * Evaluates all possible combinations and selects the most balanced one.
-     * 
+     *
      * When prefer_high_tier_match is enabled, prioritizes:
      * 1. Same tier in each team (e.g., đỏ đỏ vs đỏ đỏ)
      * 2. Corresponding tier distribution (e.g., xanh đỏ vs xanh đỏ)
-     * 
-     * @param array $players PlayerContextDTO[]
-     * @param array $userDataMap
-     * @param mixed $settings
-     * @param bool $skipGenderValidation
-     * @param array $fixedPairs FixedPairDTO[] - pairs that must be on the same team
+     *
+     * @param  array  $players  PlayerContextDTO[]
+     * @param  mixed  $settings
+     * @param  array  $fixedPairs  FixedPairDTO[] - pairs that must be on the same team
      * @return array|null ['team_a' => PlayerContextDTO[], 'team_b' => PlayerContextDTO[], 'is_high_tier' => bool, 'rules_applied' => string[]]
      */
     private function findOptimalPairing(array $players, array $userDataMap, $settings, bool $skipGenderValidation = false, array $fixedPairs = []): ?array
@@ -1799,7 +1829,7 @@ class SchedulerService
             }
 
             // Calculate tier distribution score (only when preferHighTier is enabled)
-            $tierScore = $preferHighTier 
+            $tierScore = $preferHighTier
                 ? $this->calculateTierDistributionMatch($playersA, $playersB)
                 : 0.0;
 
@@ -1950,14 +1980,18 @@ class SchedulerService
         $hasFemale = false;
 
         foreach ($allPlayers as $p) {
-            if ($p->gender === User::MALE) $hasMale = true;
-            if ($p->gender === User::FEMALE) $hasFemale = true;
+            if ($p->gender === User::MALE) {
+                $hasMale = true;
+            }
+            if ($p->gender === User::FEMALE) {
+                $hasFemale = true;
+            }
         }
 
-        $malesInA = count(array_filter($teamA, fn($p) => $p->gender === User::MALE));
-        $malesInB = count(array_filter($teamB, fn($p) => $p->gender === User::MALE));
-        $femalesInA = count(array_filter($teamA, fn($p) => $p->gender === User::FEMALE));
-        $femalesInB = count(array_filter($teamB, fn($p) => $p->gender === User::FEMALE));
+        $malesInA = count(array_filter($teamA, fn ($p) => $p->gender === User::MALE));
+        $malesInB = count(array_filter($teamB, fn ($p) => $p->gender === User::MALE));
+        $femalesInA = count(array_filter($teamA, fn ($p) => $p->gender === User::FEMALE));
+        $femalesInB = count(array_filter($teamB, fn ($p) => $p->gender === User::FEMALE));
 
         // If we have mixed gender (both male and female in match), require symmetric distribution.
         if ($hasMale && $hasFemale) {
@@ -2006,11 +2040,12 @@ class SchedulerService
                 // Guest without user: use tier score
                 $total += $p->tier->score();
                 $count++;
+
                 continue;
             }
 
             $userData = $userDataMap[$p->user_id] ?? null;
-            
+
             if ($userData && !empty($userData['sports'])) {
                 $vndupr = $userData['sports'][0]['scores']['vndupr_score'] ?? null;
                 if ($vndupr !== null && is_numeric($vndupr)) {
@@ -2037,9 +2072,9 @@ class SchedulerService
     private function isHighTierMatch(array $teamA, array $teamB): bool
     {
         $allPlayers = array_merge($teamA, $teamB);
-        
+
         // A "high tier" match has average tier >= Yellow (2.0)
-        $totalTierScore = array_sum(array_map(fn($p) => $p->tier->score(), $allPlayers));
+        $totalTierScore = array_sum(array_map(fn ($p) => $p->tier->score(), $allPlayers));
         $avgTier = $totalTierScore / count($allPlayers);
 
         return $avgTier >= 2.0; // Yellow or higher
@@ -2047,12 +2082,12 @@ class SchedulerService
 
     /**
      * Calculate tier distribution match score for prefer_high_tier_match setting.
-     * 
+     *
      * Returns:
      * - 3.0: Perfect same-tier match - both teams have same internal tier (e.g., [C,C] vs [C,C])
      * - 2.0: Perfect distribution - same tier distribution after sorting (e.g., [A,B] vs [A,B])
      * - 0.0: Mismatched distribution (e.g., [A,A] vs [B,B])
-     * 
+     *
      * When prefer_high_tier_match is enabled, algorithm prioritizes:
      * 1. Same tier in each team (e.g., đỏ đỏ vs đỏ đỏ)
      * 2. If not enough, corresponding distribution (e.g., xanh đỏ vs xanh đỏ)
@@ -2060,19 +2095,19 @@ class SchedulerService
      */
     private function calculateTierDistributionMatch(array $teamA, array $teamB): float
     {
-        $tiersA = array_map(fn($p) => $p->tier->priority(), $teamA);
-        $tiersB = array_map(fn($p) => $p->tier->priority(), $teamB);
-        
+        $tiersA = array_map(fn ($p) => $p->tier->priority(), $teamA);
+        $tiersB = array_map(fn ($p) => $p->tier->priority(), $teamB);
+
         // Check if each team has same internal tier (e.g., [2,2] or [3,3])
         $sameTierA = $tiersA[0] === $tiersA[1];
         $sameTierB = $tiersB[0] === $tiersB[1];
-        
+
         // Case 1: Perfect match - both teams have same internal tier AND they match each other
         // e.g., Team A [đỏ,đỏ] and Team B [đỏ,đỏ] = 3.0
         if ($sameTierA && $sameTierB && $tiersA[0] === $tiersB[0]) {
             return 3.0;
         }
-        
+
         // Case 2: Same distribution after sorting
         // e.g., Team A [xanh,đỏ] = [1,3] and Team B [xanh,đỏ] = [1,3] = 2.0
         $sortedA = $tiersA;
@@ -2082,13 +2117,13 @@ class SchedulerService
         if ($sortedA === $sortedB) {
             return 2.0;
         }
-        
+
         // Case 3: Both teams have same internal tier but DIFFERENT between teams
         // e.g., Team A [vàng,vàng] and Team B [đỏ,đỏ] = 1.0 (PENALTY)
         if ($sameTierA && $sameTierB && $tiersA[0] !== $tiersB[0]) {
             return 1.0;
         }
-        
+
         // Case 4: All other cases = 0.0
         return 0.0;
     }
@@ -2101,14 +2136,14 @@ class SchedulerService
     private function calculateMatchScore(array $teamA, array $teamB, $settings, array $userDataMap): float
     {
         $balanceDiff = $this->calculateBalanceDiff($teamA, $teamB, $userDataMap);
-        
+
         // When prefer_high_tier_match is enabled, add tier matching bonus
         $tierBonus = 0;
         if ($settings->prefer_high_tier_match ?? false) {
             $tierMatch = $this->calculateTierDistributionMatch($teamA, $teamB);
             $tierBonus = $tierMatch * 10;
         }
-        
+
         // Normalize: subtract from a large number so higher = better
         return 1000 - $balanceDiff + $tierBonus;
     }
@@ -2145,13 +2180,13 @@ class SchedulerService
         $team1 = new TeamMatchDTO(
             id: null,
             name: 'Team 1',
-            members: array_map(fn($p) => $this->buildMemberDTO($p, $userDataMap), $team1Players),
+            members: array_map(fn ($p) => $this->buildMemberDTO($p, $userDataMap), $team1Players),
         );
 
         $team2 = new TeamMatchDTO(
             id: null,
             name: 'Team 2',
-            members: array_map(fn($p) => $this->buildMemberDTO($p, $userDataMap), $team2Players),
+            members: array_map(fn ($p) => $this->buildMemberDTO($p, $userDataMap), $team2Players),
         );
 
         return new SuggestionMatchDTO(
@@ -2191,6 +2226,7 @@ class SchedulerService
             if ($p->user_id === null) {
                 return !in_array($p->mini_participant_id, $excludeMiniParticipantIds);
             }
+
             return !in_array($p->user_id, $excludeUserIds);
         }));
     }
@@ -2205,7 +2241,8 @@ class SchedulerService
         }
 
         if (count($selected) < 4) {
-            $backups = array_filter($selected, fn($p) => $p->is_backup);
+            $backups = array_filter($selected, fn ($p) => $p->is_backup);
+
             return !empty($backups) ? reset($backups) : null;
         }
 
@@ -2221,12 +2258,14 @@ class SchedulerService
             if ($p->user_id === null) {
                 return in_array($p->mini_participant_id, $selectedMiniParticipantIds);
             }
+
             return in_array($p->user_id, $selectedIds);
         });
         $waiting = array_filter($pool, function ($p) use ($selectedIds, $selectedMiniParticipantIds) {
             if ($p->user_id === null) {
                 return !in_array($p->mini_participant_id, $selectedMiniParticipantIds);
             }
+
             return !in_array($p->user_id, $selectedIds);
         });
 
@@ -2265,6 +2304,7 @@ class SchedulerService
 
         if ($seed === null) {
             shuffle($players);
+
             return $players;
         }
 
@@ -2375,7 +2415,8 @@ class SchedulerService
      */
     private function sortByTierForBalance(array $players): array
     {
-        usort($players, fn($a, $b) => $a->tier->priority() - $b->tier->priority());
+        usort($players, fn ($a, $b) => $a->tier->priority() - $b->tier->priority());
+
         return $players;
     }
 
@@ -2400,8 +2441,8 @@ class SchedulerService
         // Get unique tiers sorted by priority (high to low)
         $maleTiers = array_keys($malesByTier);
         $femaleTiers = array_keys($femalesByTier);
-        usort($maleTiers, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
-        usort($femaleTiers, fn($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($maleTiers, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
+        usort($femaleTiers, fn ($a, $b) => PlayerTier::from($b)->priority() - PlayerTier::from($a)->priority());
 
         // Create low-tier versions (reversed)
         $maleTiersLow = array_reverse($maleTiers);
@@ -2472,6 +2513,7 @@ class SchedulerService
                 $currentRound = max($currentRound, $p->last_played_round + 1);
             }
         }
+
         return $currentRound;
     }
 
@@ -2491,6 +2533,7 @@ class SchedulerService
                 $main[] = $p;
             }
         }
+
         return [$main, $backup];
     }
 
@@ -2506,9 +2549,9 @@ class SchedulerService
      * Priority: played_count (asc) > not played prev round > rested longer
      * When fair_play is disabled, shuffle with seed for determinism.
      *
-     * @param array $players PlayerContextDTO[]
-     * @param int $currentRound Round being scheduled
-     * @param bool $useSeed shuffle deterministically when fair_play is off
+     * @param  array  $players  PlayerContextDTO[]
+     * @param  int  $currentRound  Round being scheduled
+     * @param  bool  $useSeed  shuffle deterministically when fair_play is off
      * @return array PlayerContextDTO[]
      */
     /**
@@ -2517,9 +2560,9 @@ class SchedulerService
      * When $useSeed is provided (int), shuffles deterministically (for fair_play=off).
      * When $useSeed is false, sorts by fairness only (no shuffle).
      *
-     * @param array $players PlayerContextDTO[]
-     * @param int $currentRound Round being scheduled
-     * @param int|false $useSeed shuffle deterministically when int; no shuffle when false
+     * @param  array  $players  PlayerContextDTO[]
+     * @param  int  $currentRound  Round being scheduled
+     * @param  int|false  $useSeed  shuffle deterministically when int; no shuffle when false
      * @return array PlayerContextDTO[]
      */
     private function sortByFairnessPriority(array $players, int $currentRound, int|false $useSeed = false): array
@@ -2533,6 +2576,7 @@ class SchedulerService
                 [$shuffled[$i], $shuffled[$j]] = [$shuffled[$j], $shuffled[$i]];
             }
             mt_srand();
+
             return $shuffled;
         }
 
@@ -2552,6 +2596,7 @@ class SchedulerService
             // 3) Rested longer (played longer ago)
             $aLast = $a->last_played_round ?? -999;
             $bLast = $b->last_played_round ?? -999;
+
             return ($currentRound - $bLast) <=> ($currentRound - $aLast);
         });
 
@@ -2566,11 +2611,9 @@ class SchedulerService
      * @deprecated Use generateCandidates() instead. This method uses anchor
      * constraint which can lead to suboptimal match selection.
      *
-     * @param array $queue Fairness-sorted players (PlayerContextDTO[])
-     * @param MatchSuggestionRequestDTO $request
-     * @param array $userDataMap
-     * @param int $backupStartsAt Index in queue where backup players begin
-     * @param int $anchorOffset Starting offset for anchor (default 0)
+     * @param  array  $queue  Fairness-sorted players (PlayerContextDTO[])
+     * @param  int  $backupStartsAt  Index in queue where backup players begin
+     * @param  int  $anchorOffset  Starting offset for anchor (default 0)
      * @return array|null ['team_a' => PlayerContextDTO[], 'team_b' => PlayerContextDTO[]]
      */
     private function expandingWindowSearch(
@@ -2685,11 +2728,11 @@ class SchedulerService
     ): ?array {
         $sameGender = array_values(array_filter(
             $window,
-            fn($p) => $p->gender === $anchor->gender,
+            fn ($p) => $p->gender === $anchor->gender,
         ));
         $oppGender = array_values(array_filter(
             $window,
-            fn($p) => $p->gender !== $anchor->gender,
+            fn ($p) => $p->gender !== $anchor->gender,
         ));
 
         if (count($sameGender) < 4) {
@@ -2760,11 +2803,11 @@ class SchedulerService
     ): ?array {
         $sameGender = array_values(array_filter(
             $window,
-            fn($p) => $p->gender === $anchor->gender,
+            fn ($p) => $p->gender === $anchor->gender,
         ));
         $oppGender = array_values(array_filter(
             $window,
-            fn($p) => $p->gender !== $anchor->gender,
+            fn ($p) => $p->gender !== $anchor->gender,
         ));
 
         if (count($sameGender) < 2 || count($oppGender) < 2) {
@@ -2853,6 +2896,7 @@ class SchedulerService
                 $total += $p->tier->score();
             }
         }
+
         return $total;
     }
 
@@ -2863,6 +2907,7 @@ class SchedulerService
                 return $i;
             }
         }
+
         return PHP_INT_MAX;
     }
 }

@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class UserSport extends Model
 {
@@ -26,12 +26,12 @@ class UserSport extends Model
     {
         return $this->belongsTo(User::class);
     }
-    
+
     public function sport()
     {
         return $this->belongsTo(Sport::class);
     }
-    
+
     public function scores()
     {
         return $this->hasMany(UserSportScore::class);

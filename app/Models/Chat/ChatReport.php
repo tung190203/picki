@@ -12,8 +12,11 @@ class ChatReport extends Model
     use HasFactory;
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_REVIEWED = 'reviewed';
+
     const STATUS_RESOLVED = 'resolved';
+
     const STATUS_DISMISSED = 'dismissed';
 
     protected $fillable = [

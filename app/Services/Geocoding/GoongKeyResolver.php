@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Cache;
 class GoongKeyResolver
 {
     protected const CACHE_TTL_SECONDS = 60;
+
     protected const CACHE_KEY_API = 'goong.api_key';
+
     protected const CACHE_KEY_MAP = 'goong.map_key';
 
     /**

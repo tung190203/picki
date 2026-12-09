@@ -6,13 +6,14 @@ use App\Models\DeviceToken;
 use Google\Auth\Credentials\ServiceAccountCredentials;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class FirebaseService
 {
     protected ?string $projectId;
+
     protected string $credentialsPath;
 
     public function __construct()
@@ -25,8 +26,10 @@ class FirebaseService
     {
         if (empty($this->projectId) || !file_exists($this->credentialsPath)) {
             Log::warning('Firebase chưa cấu hình: cần FIREBASE_PROJECT_ID trong .env và file storage/app/firebase/firebase.json');
+
             return false;
         }
+
         return true;
     }
 
@@ -39,6 +42,7 @@ class FirebaseService
             );
 
             $token = $credentials->fetchAuthToken();
+
             return $token['access_token'];
         });
     }
@@ -52,8 +56,10 @@ class FirebaseService
         $driver = config('cache.default');
         if ($driver === 'array' || $driver === 'null') {
             Log::warning('FirebaseService: CACHE_DRIVER là array/null, chuyển sang file cache cho FCM token persistence');
+
             return cache()->store('file');
         }
+
         return cache()->store($driver);
     }
 
@@ -115,7 +121,7 @@ class FirebaseService
         ]);
 
         try {
-            (new Client())->post($url, [
+            (new Client)->post($url, [
                 'headers' => [
                     'Authorization' => 'Bearer ' . $this->getAccessToken(),
                     'Content-Type' => 'application/json',
@@ -151,8 +157,7 @@ class FirebaseService
         DeviceToken::where('user_id', $userId)
             ->where('is_enabled', true)
             ->each(
-                fn($device) =>
-                $this->sendToDevice($device, $title, $body, $data)
+                fn ($device) => $this->sendToDevice($device, $title, $body, $data)
             );
     }
 
@@ -197,7 +202,7 @@ class FirebaseService
         ];
 
         try {
-            (new Client())->post($url, [
+            (new Client)->post($url, [
                 'headers' => [
                     'Authorization' => 'Bearer ' . $this->getAccessToken(),
                     'Content-Type' => 'application/json',
@@ -235,6 +240,7 @@ class FirebaseService
 
         if (!$this->isConfigured()) {
             $result['failed'] = count($tokens);
+
             return $result;
         }
 
@@ -286,7 +292,7 @@ class FirebaseService
             ]);
 
             try {
-                (new Client())->post($url, [
+                (new Client)->post($url, [
                     'headers' => [
                         'Authorization' => 'Bearer ' . $this->getAccessToken(),
                         'Content-Type' => 'application/json',

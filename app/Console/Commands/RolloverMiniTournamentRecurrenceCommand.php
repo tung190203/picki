@@ -44,6 +44,7 @@ class RolloverMiniTournamentRecurrenceCommand extends Command
                 $organizerId = $this->resolveOrganizerId($tournament);
                 if (!$organizerId) {
                     $this->warn("Skip series {$tournament->recurrence_series_id}: cannot resolve organizer.");
+
                     continue;
                 }
 

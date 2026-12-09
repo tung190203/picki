@@ -13,7 +13,7 @@ class CompetitionLocationYardController extends Controller
         $competitionLocationYards = CompetitionLocationYard::select('yard_type')
             ->distinct()
             ->get()
-            ->map(fn($yard) => [
+            ->map(fn ($yard) => [
                 'yard_type' => $yard->yard_type,
                 'name' => $yard->yard_type_name,
             ]);

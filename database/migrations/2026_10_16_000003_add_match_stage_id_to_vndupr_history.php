@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -29,7 +28,7 @@ return new class extends Migration
             // 1. Drop UNIQUE cũ
             try {
                 $table->dropUnique('vndupr_history_user_id_match_id_unique');
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // index có thể không tồn tại tùy môi trường; bỏ qua
             }
 
@@ -58,7 +57,7 @@ return new class extends Migration
             // Bỏ FK trước
             try {
                 $table->dropForeign(['match_stage_id']);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
             }
 
             $table->dropUnique('vndupr_history_user_match_stage_unique');

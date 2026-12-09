@@ -16,10 +16,10 @@ class CrossGroupRankingService
     /**
      * Cross-group ranking rule text block.
      */
-    public const RULE_BLOCK_MARKER = "Quy tắc xét Nhì/Ba bảng:";
+    public const RULE_BLOCK_MARKER = 'Quy tắc xét Nhì/Ba bảng:';
 
-    public const RULE_TEXT = "Quy tắc xét Nhì/Ba bảng:
-Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba được quy đổi về cùng số trận. Ở các bảng có nhiều đội hơn bảng nhỏ nhất, kết quả các trận gặp đội xếp cuối bảng sẽ không được tính khi so sánh Nhì/Ba giữa các bảng. Việc loại trận chỉ phục vụ xét Nhì/Ba, không làm thay đổi thứ hạng trong bảng hoặc điểm trình.";
+    public const RULE_TEXT = 'Quy tắc xét Nhì/Ba bảng:
+Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba được quy đổi về cùng số trận. Ở các bảng có nhiều đội hơn bảng nhỏ nhất, kết quả các trận gặp đội xếp cuối bảng sẽ không được tính khi so sánh Nhì/Ba giữa các bảng. Việc loại trận chỉ phục vụ xét Nhì/Ba, không làm thay đổi thứ hạng trong bảng hoặc điểm trình.';
 
     /**
      * Default cross_group_ranking config when nothing is sent.
@@ -41,9 +41,7 @@ Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba 
      * Runtime applicability = rule thực sự chạy được (đủ teams, không đồng đều).
      * Dùng cho API 1.
      *
-     * @param  TournamentType $type
-     * @param  array         $rawConfig  Raw cross_group_ranking from request
-     * @return array
+     * @param  array  $rawConfig  Raw cross_group_ranking from request
      */
     public function evaluate(TournamentType $type, array $rawConfig = []): array
     {
@@ -100,8 +98,6 @@ Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba 
      * Không yêu cầu !isUniform vì lúc user vừa chọn thể thức, các bảng có thể đang
      * trống chờ teams được assign sau.
      *
-     * @param  TournamentType $type
-     * @param  array         $rawConfig
      * @return array{enabled:bool, configured:bool, number_of_groups:int}
      */
     public function evaluateConfiguration(TournamentType $type, array $rawConfig = []): array
@@ -181,9 +177,7 @@ Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba 
      * Sync the cross-group ranking rule text into tournament.description.
      * Idempotent — safe to call multiple times.
      *
-     * @param Tournament $tournament
-     * @param array      $evaluation  Output từ evaluate() hoặc evaluateConfiguration()
-     * @param array      $rawConfig
+     * @param  array  $evaluation  Output từ evaluate() hoặc evaluateConfiguration()
      */
     public function syncDescription(Tournament $tournament, array $evaluation, array $rawConfig = []): void
     {
@@ -235,6 +229,7 @@ Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba 
             $separator = ($userContent !== '' && !str_ends_with($userContent, "\n"))
                 ? "\n\n"
                 : '';
+
             return $userContent . $separator . $ruleBlock;
         }
 
@@ -265,6 +260,7 @@ Khi các bảng có số đội không đều, thành tích các đội Nhì/Ba 
         if (empty($nonEmpty)) {
             return true;
         }
+
         return count(array_unique($nonEmpty)) === 1;
     }
 }

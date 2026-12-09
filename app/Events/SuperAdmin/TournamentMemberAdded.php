@@ -2,8 +2,6 @@
 
 namespace App\Events\SuperAdmin;
 
-use App\Models\Tournament;
-use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -15,10 +13,15 @@ class TournamentMemberAdded implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public int $tournamentId;
+
     public string $tournamentName;
+
     public array $memberData;
+
     public string $memberType;
+
     public string $action = 'member_added';
+
     public string $eventType = 'tournament';
 
     public function __construct(int $tournamentId, string $tournamentName, array $memberData, string $memberType = 'participant')

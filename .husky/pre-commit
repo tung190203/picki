@@ -1,0 +1,49 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+RED="\033[0;31m"
+GREEN="\033[0;32m"
+YELLOW="\033[0;33m"
+GRAY="\033[0;90m"
+RESET="\033[0m"
+
+BRANCH=$(git branch --show-current)
+
+# 1. Chặn commit public/build trên nhánh main (tránh conflict manifest.json khi deploy-local.sh merge sang dev/prod)
+if [ "$BRANCH" = "main" ]; then
+  STAGED_BUILD=$(git diff --cached --name-only -- public/build)
+  if [ -n "$STAGED_BUILD" ]; then
+    echo ""
+    echo "${RED}✖ Không được commit thư mục public/build trên nhánh main!${RESET}"
+    echo "${YELLOW}• Chạy lệnh sau để gỡ rồi commit lại:${RESET}"
+    echo "  git reset HEAD public/build && rm -rf public/build"
+    echo ""
+    exit 1
+  fi
+
+  if [ -d "public/build" ]; then
+    echo ""
+    echo "${RED}✖ Thư mục public/build đang tồn tại trên nhánh main!${RESET}"
+    echo "${YELLOW}• Hãy xóa trước khi commit (rm -rf public/build) để deploy-local.sh không bị chặn.${RESET}"
+    echo ""
+    exit 1
+  fi
+fi
+
+# 2. Tự động format các file PHP đã stage bằng Laravel Pint (nếu đã cài)
+if [ -x "./vendor/bin/pint" ]; then
+  STAGED_PHP=$(git diff --cached --name-only --diff-filter=ACM -- '*.php')
+  if [ -n "$STAGED_PHP" ]; then
+    echo "${GRAY}🎨 Formatting staged PHP files with Laravel Pint...${RESET}"
+    ./vendor/bin/pint --quiet $STAGED_PHP
+    PINT_EXIT=$?
+    if [ $PINT_EXIT -ne 0 ]; then
+      echo "${RED}✖ Laravel Pint gặp lỗi (exit=$PINT_EXIT)${RESET}"
+      exit $PINT_EXIT
+    fi
+    git add $STAGED_PHP
+    echo "${GREEN}✔ Pint format OK${RESET}"
+  fi
+fi
+
+exit 0

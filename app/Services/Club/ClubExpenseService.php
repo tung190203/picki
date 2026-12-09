@@ -3,10 +3,10 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubWalletTransactionDirection;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
 use App\Enums\PaymentMethod;
+use App\Exceptions\BusinessException;
 use App\Models\Club\Club;
 use App\Models\Club\ClubActivity;
 use App\Models\Club\ClubExpense;
@@ -17,8 +17,8 @@ class ClubExpenseService
 {
     public function __construct(
         protected ClubWalletService $walletService
-    ) {
-    }
+    ) {}
+
     public function getExpenses(Club $club, array $filters): LengthAwarePaginator
     {
         $query = $club->expenses()->with(['spender', 'walletTransaction']);
@@ -46,6 +46,7 @@ class ClubExpenseService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('spent_at', 'desc')->paginate($perPage);
     }
 
@@ -60,7 +61,7 @@ class ClubExpenseService
             $currentBalance = (float) ($club->mainWallet?->balance ?? 0);
             if ($currentBalance < $amount) {
                 throw new BusinessException(
-                    "Số dư quỹ CLB hiện tại (" . number_format($currentBalance) . "đ) không đủ để tạo chi phí (" . number_format($amount) . "đ). Vui lòng nạp thêm quỹ."
+                    'Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để tạo chi phí (' . number_format($amount) . 'đ). Vui lòng nạp thêm quỹ.'
                 );
             }
         }
@@ -129,6 +130,7 @@ class ClubExpenseService
         unset($data['description']);
 
         $expense->update($data);
+
         return $expense;
     }
 

@@ -28,7 +28,7 @@ class SystemNotificationController extends Controller
             'data' => $validated['data'] ?? [
                 'type' => 'SYSTEM_NOTIFICATION',
             ],
-            'scheduled_at' => $validated['scheduled_at']
+            'scheduled_at' => $validated['scheduled_at'],
         ]);
 
         return ResponseHelper::success(

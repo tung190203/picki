@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Badge;
 use App\Services\BadgeService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AdminBadgeController extends Controller
 {
@@ -18,10 +18,10 @@ class AdminBadgeController extends Controller
             ->when($request->search, function ($q) use ($request) {
                 $q->where(function ($subQ) use ($request) {
                     $subQ->where('name', 'like', '%' . $request->search . '%')
-                         ->orWhere('code', 'like', '%' . $request->search . '%');
+                        ->orWhere('code', 'like', '%' . $request->search . '%');
                 });
             })
-            ->when($request->type, fn($q) => $q->where('type', $request->type))
+            ->when($request->type, fn ($q) => $q->where('type', $request->type))
             ->orderBy('created_at', 'desc')
             ->orderBy('priority', 'desc')
             ->paginate($request->per_page ?? 15);
@@ -96,6 +96,7 @@ class AdminBadgeController extends Controller
         }
 
         $badge->delete();
+
         return ResponseHelper::success([], 'Badge deleted successfully');
     }
 
@@ -104,7 +105,7 @@ class AdminBadgeController extends Controller
         $request->validate(['code' => 'required|string|exists:badges,code']);
         $badgeService = app(BadgeService::class);
         $userBadge = $badgeService->awardBadge($userId, $request->code, auth()->id());
-        
+
         return ResponseHelper::success($userBadge, 'Assigned successfully');
     }
 
@@ -112,7 +113,7 @@ class AdminBadgeController extends Controller
     {
         $badgeService = app(BadgeService::class);
         $badgeService->revokeBadge($userId, $code);
-        
+
         return ResponseHelper::success([], 'Revoked successfully');
     }
 }

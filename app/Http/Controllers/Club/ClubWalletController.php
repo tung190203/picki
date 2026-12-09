@@ -4,29 +4,29 @@ namespace App\Http\Controllers\Club;
 
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Resources\Club\ClubWalletResource;
 use App\Http\Resources\Club\ClubWalletTransactionResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubWallet;
 use App\Services\Club\ClubWalletService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Exception;
 
 class ClubWalletController extends Controller
 {
     public function __construct(
         protected ClubWalletService $walletService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
         $club = Club::findOrFail($clubId);
         $wallet = $this->walletService->getWallets($club, []);
+
         return ResponseHelper::success(ClubWalletResource::collection($wallet), 'Lấy ví thành công');
     }
 
@@ -41,6 +41,7 @@ class ClubWalletController extends Controller
 
         try {
             $wallet = $this->walletService->createWallet($club, ['currency' => 'VND']);
+
             return ResponseHelper::success(new ClubWalletResource($wallet), 'Tạo ví thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -99,6 +100,7 @@ class ClubWalletController extends Controller
 
         try {
             $this->walletService->deleteWallet($wallet);
+
             return ResponseHelper::success('Xóa ví thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -141,6 +143,7 @@ class ClubWalletController extends Controller
             'total' => $transactions->total(),
             'last_page' => $transactions->lastPage(),
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách giao dịch thành công', 200, $meta);
     }
 

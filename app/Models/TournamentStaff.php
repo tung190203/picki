@@ -36,13 +36,16 @@ class TournamentStaff extends Model
     ];
 
     const ROLE_ORGANIZER = 1;
+
     const ROLE_STAFF = 2;
+
     const ROLE_REFEREE = 3;
 
     /**
      * Business alias giúp đọc code rõ ràng hơn (mapping 1-1 với ROLE_ORGANIZER).
      */
     const ROLE_ADMIN = self::ROLE_ORGANIZER;
+
     const ROLE_BTC = self::ROLE_STAFF;
 
     const ROLES = [
@@ -68,7 +71,6 @@ class TournamentStaff extends Model
      * Khi nào model CompetitionCourt được tạo chính thức, có thể thêm:
      *   return $this->belongsTo(CompetitionCourt::class, 'court_id');
      */
-
     protected $casts = [
         'is_absent' => 'boolean',
         'checked_in_at' => 'datetime',

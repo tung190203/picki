@@ -3,11 +3,17 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\AutoCloseTournaments;
+use App\Events\TournamentCompleted;
 use App\Models\Group;
 use App\Models\Matches;
+use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentType;
+use App\Services\TournamentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -54,13 +60,13 @@ class TournamentAutoCloseTest extends TestCase
             'duration' => 1440,
         ]);
 
-        $endDate = \Illuminate\Support\Carbon::parse($tournament->start_date)
+        $endDate = Carbon::parse($tournament->start_date)
             ->addMinutes($tournament->duration);
 
         // Cột phải là DATETIME, không phải DATE.
         $this->assertSame(
             'datetime',
-            \Illuminate\Support\Facades\Schema::getColumnType('tournaments', 'end_date')
+            Schema::getColumnType('tournaments', 'end_date')
         );
 
         // Khi lưu qua Eloquent, giá trị phải còn phần giờ.
@@ -84,7 +90,7 @@ class TournamentAutoCloseTest extends TestCase
             'duration' => 1440,
         ]);
 
-        $endDate = \Illuminate\Support\Carbon::parse($tournament->start_date)
+        $endDate = Carbon::parse($tournament->start_date)
             ->addMinutes($tournament->duration);
 
         $tournament->forceFill(['end_date' => $endDate])->save();
@@ -110,7 +116,7 @@ class TournamentAutoCloseTest extends TestCase
             'duration' => 1440,
         ]);
 
-        $endDate = \Illuminate\Support\Carbon::parse($tournament->start_date)
+        $endDate = Carbon::parse($tournament->start_date)
             ->addMinutes($tournament->duration);
 
         $tournament->forceFill(['end_date' => $endDate])->save();
@@ -135,21 +141,21 @@ class TournamentAutoCloseTest extends TestCase
             'duration' => 1440,
         ]);
 
-        $endDate = \Illuminate\Support\Carbon::parse($tournament->start_date)
+        $endDate = Carbon::parse($tournament->start_date)
             ->addMinutes($tournament->duration);
         $tournament->forceFill(['end_date' => $endDate])->save();
 
-        \Illuminate\Support\Facades\Event::fake([
-            \App\Events\TournamentCompleted::class,
+        Event::fake([
+            TournamentCompleted::class,
         ]);
 
         // Không được throw.
-        app(\App\Services\TournamentService::class)->closeTournament($tournament);
+        app(TournamentService::class)->closeTournament($tournament);
 
         $this->assertSame(Tournament::CLOSED, $tournament->fresh()->status);
 
-        \Illuminate\Support\Facades\Event::assertDispatched(
-            \App\Events\TournamentCompleted::class
+        Event::assertDispatched(
+            TournamentCompleted::class
         );
     }
 
@@ -178,8 +184,8 @@ class TournamentAutoCloseTest extends TestCase
         $group1 = Group::create(['tournament_type_id' => $type1->id, 'name' => 'G1']);
         $group2 = Group::create(['tournament_type_id' => $type2->id, 'name' => 'G2']);
 
-        $teamA = \App\Models\Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
-        $teamB = \App\Models\Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
+        $teamA = Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
+        $teamB = Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
 
         // Type 1: trận đã có kết quả.
         $match1 = Matches::create([
@@ -240,8 +246,8 @@ class TournamentAutoCloseTest extends TestCase
         ]);
         $group = Group::create(['tournament_type_id' => $type->id, 'name' => 'G1']);
 
-        $teamA = \App\Models\Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
-        $teamB = \App\Models\Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
+        $teamA = Team::create(['name' => 'A', 'tournament_id' => $tournament->id]);
+        $teamB = Team::create(['name' => 'B', 'tournament_id' => $tournament->id]);
 
         $realMatch = Matches::create([
             'group_id' => $group->id,

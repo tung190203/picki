@@ -49,10 +49,10 @@ class TournamentSearchController extends Controller
                 'data' => MapTournamentResource::collection($items),
                 'meta' => [
                     'current_page' => 1,
-                    'last_page'    => 1,
-                    'per_page'     => $items->count(),
-                    'total'        => $items->count(),
-                    'map_mode'     => true,
+                    'last_page' => 1,
+                    'per_page' => $items->count(),
+                    'total' => $items->count(),
+                    'map_mode' => true,
                 ],
             ], 'Lấy dữ liệu tournament thành công', 200);
         }

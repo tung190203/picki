@@ -10,7 +10,9 @@ use Illuminate\Notifications\Notification;
 class FollowNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     protected $follower;
+
     protected $followable;
 
     public function __construct($follower, $followable)

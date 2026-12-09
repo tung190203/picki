@@ -14,7 +14,7 @@ enum CampaignStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::DRAFT => 'Bản nháp',
             self::SCHEDULED => 'Đã lên lịch',
             self::PROCESSING => 'Đang gửi',
@@ -27,7 +27,7 @@ enum CampaignStatus: string
 
     public function color(): string
     {
-        return match($this) {
+        return match ($this) {
             self::DRAFT, self::CANCELLED => 'gray',
             self::SCHEDULED => 'blue',
             self::PROCESSING => 'yellow',

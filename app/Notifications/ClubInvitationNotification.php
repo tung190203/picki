@@ -11,8 +11,7 @@ class ClubInvitationNotification extends ClubNotificationBase
         public Club $club,
         public ClubMember $member,
         public string $inviterName
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

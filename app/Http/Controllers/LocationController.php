@@ -16,7 +16,7 @@ class LocationController extends Controller
             'per_page' => 'sometimes|integer|min:1|max:200',
         ]);
         $query = Location::query();
-        if($validated['name'] ?? false) {
+        if ($validated['name'] ?? false) {
             $query->where('name', 'like', '%' . $validated['name'] . '%');
         }
 

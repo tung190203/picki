@@ -3,8 +3,8 @@
 namespace App\Services\Geocoding;
 
 use App\Services\Geocoding\Contracts\GeocodingProvider;
-use Illuminate\Support\Facades\Http;
 use Exception;
+use Illuminate\Support\Facades\Http;
 
 /**
  * OpenStreetMap / Nominatim provider.
@@ -30,14 +30,15 @@ class OsmProvider implements GeocodingProvider
                 ])->json();
         } catch (Exception $e) {
             report($e);
+
             return [];
         }
 
-        return collect($response ?? [])->map(fn($item) => [
-            'id'          => $item['place_id'] ?? $item['osm_id'],
+        return collect($response ?? [])->map(fn ($item) => [
+            'id' => $item['place_id'] ?? $item['osm_id'],
             'description' => $item['display_name'],
-            'lat'         => $item['lat'],
-            'lng'         => $item['lon'],
+            'lat' => $item['lat'],
+            'lng' => $item['lon'],
         ])->all();
     }
 

@@ -2,18 +2,17 @@
 
 namespace App\Services\Club;
 
+use App\Enums\ClubActivityStatus;
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
-use App\Models\User;
-use App\Models\UserSportScore;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use App\Enums\ClubActivityStatus;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
+use App\Models\User;
+use App\Models\UserSportScore;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ClubDetailAssembler — assembles club data for detail view.
@@ -32,18 +31,15 @@ class ClubDetailAssembler
     public function __construct(
         protected ClubLeaderboardService $leaderboardService,
         protected ClubService $clubService,
-    ) {
-    }
+    ) {}
 
     /**
      * Assemble full club detail data.
      *
      * @param  Club  $club  Club model (should have creator, profile, mainWallet eager-loaded)
-     * @param  int|null  $userId
      * @param  array  $options  Additional options:
-     *                            - load_members: bool (default: true if user is member)
-     *                            - include_members: bool (force include/exclude members array)
-     * @return Club
+     *                          - load_members: bool (default: true if user is member)
+     *                          - include_members: bool (force include/exclude members array)
      */
     public function assemble(Club $club, ?int $userId, array $options = []): Club
     {
@@ -128,26 +124,22 @@ class ClubDetailAssembler
 
         $members = $memberships->get($club->id, collect());
 
-        $activeMember = $members->first(fn ($m) =>
-            $m->membership_status === ClubMembershipStatus::Joined
+        $activeMember = $members->first(fn ($m) => $m->membership_status === ClubMembershipStatus::Joined
             && $m->status === ClubMemberStatus::Active
         );
 
         $club->is_member = $activeMember !== null;
         $club->is_admin = $activeMember !== null
             && $activeMember->role === ClubMemberRole::Admin;
-        $club->has_pending_request = $members->contains(fn ($m) =>
-            $m->membership_status === ClubMembershipStatus::Pending
+        $club->has_pending_request = $members->contains(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending
             && $m->invited_by === null
         );
-        $club->has_invitation = $members->contains(fn ($m) =>
-            $m->membership_status === ClubMembershipStatus::Pending
+        $club->has_invitation = $members->contains(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending
             && $m->invited_by !== null
         );
 
         // Pre-set invited_by_user for Resource
-        $pendingInvite = $members->first(fn ($m) =>
-            $m->membership_status === ClubMembershipStatus::Pending
+        $pendingInvite = $members->first(fn ($m) => $m->membership_status === ClubMembershipStatus::Pending
             && $m->invited_by !== null
         );
         if ($pendingInvite && $pendingInvite->relationLoaded('invitedBy') && $pendingInvite->invitedBy) {
@@ -239,7 +231,7 @@ class ClubDetailAssembler
 
         // 3-4. returning_guests_percent + guests_count — whereNotExists thay vì whereNotIn(pluck).
         //    member = activeMembers (joined+active, có user) + guestProfiles (thành viên ảo).
-        $memberExistsSql = "(
+        $memberExistsSql = '(
             EXISTS (SELECT 1 FROM club_members cm
                      JOIN users u ON u.id = cm.user_id
                      WHERE cm.club_id = club_guests.club_id
@@ -248,7 +240,7 @@ class ClubDetailAssembler
             OR EXISTS (SELECT 1 FROM club_guest_profiles cgp
                         WHERE cgp.club_id = club_guests.club_id
                           AND cgp.user_id = club_guests.user_id)
-        )";
+        )';
         $bindings = [ClubMembershipStatus::Joined->value, ClubMemberStatus::Active->value];
 
         $recentTotal = (int) ClubGuest::where('club_id', $club->id)
@@ -318,6 +310,7 @@ class ClubDetailAssembler
 
         if ($members->isEmpty()) {
             $club->setRelation('members', $members);
+
             return;
         }
 

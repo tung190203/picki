@@ -964,6 +964,7 @@ import TableChartIcon from '@/assets/images/table_chart.svg';
 import ScheduleIcon from '@/assets/images/branch.svg';
 import { getTournamentCourts, getCourtBoard } from '@/service/tournamentCourt.js';
 import { useTournamentRealtime, patchRankingsFromPayload } from '@/composables/useTournamentRealtime.js';
+import { useTournamentInviteSearch } from '@/composables/useTournamentInviteSearch.js';
 
 const inviteType = ref('participant')
 const selectedStaffRole = ref(1) // RBAC v2: mặc định mời Admin (organizer)
@@ -1342,7 +1343,20 @@ watch(() => tournament.value?.tournament_types, () => {
 
 const isEditingDescription = ref(false);
 const descriptionModel = ref('');
-const inviteGroupData = ref([]);
+const {
+  inviteGroupData,
+  activeScope,
+  selectedClub,
+  searchQuery,
+  invitePage,
+  isLoadingMoreInvite,
+  hasMoreInvite,
+  getInviteGroupData,
+  onSearchChange,
+  onScopeChange,
+  onClubChange,
+  loadMoreInviteUsers,
+} = useTournamentInviteSearch(() => id);
 const listTeams = ref([])
 const isOpenUpdateTeamModal = ref(false)
 const isOpenCreateTeamModal = ref(false)
@@ -1357,13 +1371,7 @@ const isFetchingNonTeamUsers = ref(false);
 const isHandleOwnScore = ref(false);
 const ranks = ref([])
 const clubs = ref([])
-const activeScope = ref('all');
-const selectedClub = ref(null);
-const searchQuery = ref('')
 const showQRCodeModal = ref(false);
-const invitePage = ref(1)
-const isLoadingMoreInvite = ref(false)
-const hasMoreInvite = ref(true)
 
 
 const isDescriptionChanged = computed(() => {
@@ -1709,77 +1717,6 @@ const handleRemoveMember = async (data, teamId) => {
     toast.error(error.response?.data?.message || 'Xóa thành viên thất bại');
   }
 };
-
-const getInviteGroupData = async ({ loadMore = false } = {}) => {
-  if (activeScope.value === 'club' && !selectedClub.value) {
-    inviteGroupData.value = { result: [] }
-    return
-  }
-
-  if (isLoadingMoreInvite.value) return
-
-  if (!loadMore) {
-    invitePage.value = 1
-    hasMoreInvite.value = true
-  }
-
-  if (!hasMoreInvite.value) return
-
-  isLoadingMoreInvite.value = true
-
-  // Map scope -> search sub_tab (area removed; use 'all' as fallback if any leftover)
-  const subTabMap = { all: 'all', club: 'same_club', friends: 'friends' }
-  const subTab = subTabMap[activeScope.value] || 'all'
-
-  try {
-    const { result, meta } = await ParticipantService.searchUsersForInvite({
-      keyword: searchQuery.value || '',
-      subTab,
-      clubId: activeScope.value === 'club' ? selectedClub.value : null,
-      tournamentId: id,
-      page: invitePage.value,
-      perPage: 20,
-    })
-
-    if (loadMore) {
-      inviteGroupData.value.result.push(...result)
-    } else {
-      inviteGroupData.value = { result }
-    }
-
-    if (result.length < 20 || (meta.last_page && invitePage.value >= meta.last_page)) {
-      hasMoreInvite.value = false
-    } else {
-      invitePage.value++
-    }
-  } catch (e) {
-    if (!loadMore) {
-      inviteGroupData.value = { result: [] }
-    }
-  } finally {
-    isLoadingMoreInvite.value = false
-  }
-}
-
-const onSearchChange = debounce(async (query) => {
-  searchQuery.value = query
-  await getInviteGroupData({ loadMore: false })
-}, 300)
-
-const onScopeChange = async (scope) => {
-  activeScope.value = scope
-  await getInviteGroupData({ loadMore: false })
-}
-
-// Khi user đổi CLB trong component con
-const onClubChange = async (clubId) => {
-  selectedClub.value = clubId
-  await getInviteGroupData({ loadMore: false })
-}
-
-const loadMoreInviteUsers = async () => {
-  await getInviteGroupData({ loadMore: true })
-}
 
 const getRanks = async (silent = false) => {
   try {

@@ -10,6 +10,7 @@ use Illuminate\Notifications\Notifiable;
 class MiniParticipant extends Model
 {
     use HasFactory, Notifiable;
+
     protected $fillable = [
         'mini_tournament_id',
         'type',
@@ -130,7 +131,8 @@ class MiniParticipant extends Model
         return $query->where('is_guest', true)->where('is_pending_confirmation', true);
     }
 
-    public function scopeWithFullRelations($query) {
+    public function scopeWithFullRelations($query)
+    {
         return $query->with('user.sports.scores', 'user.sports.sport', 'invitedBy');
     }
 
@@ -265,5 +267,4 @@ class MiniParticipant extends Model
 
         return $vnduprScore !== null ? (float) $vnduprScore : null;
     }
-
 }

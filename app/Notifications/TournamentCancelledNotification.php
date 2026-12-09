@@ -15,8 +15,7 @@ class TournamentCancelledNotification extends Notification implements ShouldQueu
         public string $tournamentName,
         public string $reason = '',
         public ?int $clubId = null
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

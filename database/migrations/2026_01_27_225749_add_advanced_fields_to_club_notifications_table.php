@@ -17,7 +17,7 @@ return new class extends Migration
             $table->enum('status', ['draft', 'scheduled', 'sent', 'cancelled'])->default('draft')->after('priority');
             $table->timestamp('scheduled_at')->nullable()->after('status');
             $table->timestamp('sent_at')->nullable()->after('scheduled_at');
-            
+
             $table->index(['status']);
             $table->index(['scheduled_at']);
             $table->index(['sent_at']);

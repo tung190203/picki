@@ -7,11 +7,12 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Club\Club>
+ * @extends Factory<Club>
  */
 class ClubFactory extends Factory
 {
     protected $model = Club::class;
+
     /**
      * Define the model's default state.
      *

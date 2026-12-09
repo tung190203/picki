@@ -11,16 +11,15 @@ use App\Http\Resources\Club\ClubMonthlyFeePaymentResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMonthlyFeePayment;
 use App\Services\Club\ClubMonthlyFeePaymentService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Exception;
 
 class ClubMonthlyFeePaymentController extends Controller
 {
     public function __construct(
         protected ClubMonthlyFeePaymentService $paymentService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
@@ -43,6 +42,7 @@ class ClubMonthlyFeePaymentController extends Controller
             'total' => $payments->total(),
             'last_page' => $payments->lastPage(),
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách thanh toán thành công', 200, $meta);
     }
 
@@ -65,6 +65,7 @@ class ClubMonthlyFeePaymentController extends Controller
         try {
             $payment = $this->paymentService->createPayment($club, $validated, $userId);
             $payment->load(['user', 'monthlyFee', 'walletTransaction']);
+
             return ResponseHelper::success(new ClubMonthlyFeePaymentResource($payment), 'Thanh toán phí thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -101,6 +102,7 @@ class ClubMonthlyFeePaymentController extends Controller
             'total' => $payments->total(),
             'last_page' => $payments->lastPage(),
         ];
+
         return ResponseHelper::success($data, 'Lấy lịch sử thanh toán thành công', 200, $meta);
     }
 

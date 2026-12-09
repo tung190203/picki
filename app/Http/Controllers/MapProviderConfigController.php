@@ -19,12 +19,12 @@ class MapProviderConfigController extends Controller
     {
         $mapKey = $this->keyResolver->mapKey();
 
-        if (! $mapKey) {
+        if (!$mapKey) {
             return ResponseHelper::error('Map provider chua duoc cau hinh. Vui long lien he admin.', 503);
         }
 
         return ResponseHelper::success([
-            'map_key'   => $mapKey,
+            'map_key' => $mapKey,
             'style_url' => 'https://tiles.goong.io/assets/goong_map_web.json',
         ], 'Map provider config');
     }

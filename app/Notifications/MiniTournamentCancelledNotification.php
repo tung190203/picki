@@ -12,7 +12,9 @@ class MiniTournamentCancelledNotification extends Notification implements Should
     use Queueable;
 
     protected string $tournamentName;
+
     protected int $tournamentId;
+
     protected ?int $cancelledBy;
 
     public function __construct(string $tournamentName, int $tournamentId, ?int $cancelledBy = null)

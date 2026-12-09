@@ -4,9 +4,8 @@ namespace App\Services\Admin;
 
 use App\Exceptions\BusinessException;
 use App\Models\Club\ClubMember;
-use App\Models\MatchHistory;
 use App\Models\Matches;
-use App\Models\MiniMatch;
+use App\Models\MatchHistory;
 use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTeamMember;
@@ -19,7 +18,6 @@ use App\Models\UserBadge;
 use App\Models\UserMerge;
 use App\Models\UserSport;
 use App\Models\VnduprHistory;
-use App\Services\Admin\AuditLogService;
 use App\Services\Admin\UserMerge\DuplicateMatchDetector;
 use App\Support\MergedContactSuffix;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -515,7 +513,7 @@ class UserMergeService
 
         // Use estimated rating if provided, otherwise get from VnduprHistory
         $newScore = $estimatedRating;
-        
+
         if ($newScore === null) {
             $lastHistory = VnduprHistory::where('user_id', $survivorUserId)
                 ->orderBy('updated_at', 'desc')
@@ -578,7 +576,7 @@ class UserMergeService
             WHERE mh.user_id = ? AND qm.status = 'completed'
         ", [$survivorUserId]);
 
-        $totalMatches = 
+        $totalMatches =
             (int) ($tournamentMatches->total ?? 0) +
             (int) ($miniMatches->total ?? 0) +
             (int) ($quickMatches->total ?? 0);

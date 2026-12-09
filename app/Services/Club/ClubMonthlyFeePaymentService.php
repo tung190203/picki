@@ -29,6 +29,7 @@ class ClubMonthlyFeePaymentService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('period', 'desc')->paginate($perPage);
     }
 
@@ -85,6 +86,7 @@ class ClubMonthlyFeePaymentService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('period', 'desc')->paginate($perPage);
     }
 

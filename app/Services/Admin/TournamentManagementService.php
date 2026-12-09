@@ -8,7 +8,6 @@ use App\Events\SuperAdmin\TournamentUpdated;
 use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 class TournamentManagementService
 {
@@ -55,7 +54,7 @@ class TournamentManagementService
                 'tournaments.created_by',
                 'tournaments.created_at',
             ])
-            ->orderByRaw("FIELD(status, " . Tournament::OPEN . ", " . Tournament::DRAFT . ", " . Tournament::CLOSED . ") ASC")
+            ->orderByRaw('FIELD(status, ' . Tournament::OPEN . ', ' . Tournament::DRAFT . ', ' . Tournament::CLOSED . ') ASC')
             ->orderBy('tournaments.created_at', 'desc');
 
         if ($status !== null && $status !== '') {

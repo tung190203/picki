@@ -2,14 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Enums\AdminPushNotification\ActionType;
 use App\Enums\AdminPushNotification\CampaignStatus;
-use App\Enums\AdminPushNotification\RecipientType;
-use App\Enums\AdminPushNotification\SendType;
 use App\Models\AdminPushNotificationCampaign;
-use App\Models\AuditLog;
 use App\Models\Club\Club;
-use App\Models\Tournament;
+use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -32,6 +28,7 @@ class AdminPushNotificationAuthorizationTest extends TestCase
     private function authHeader(User $user): array
     {
         $token = $user->createToken('test')->accessToken;
+
         return ['Authorization' => 'Bearer ' . $token];
     }
 
@@ -63,7 +60,7 @@ class AdminPushNotificationAuthorizationTest extends TestCase
         $admin = $this->makeAdmin();
         // Create 3 active users with devices
         User::factory()->count(3)->create()->each(function ($u) {
-            \App\Models\DeviceToken::create([
+            DeviceToken::create([
                 'user_id' => $u->id, 'token' => 't-' . $u->id, 'platform' => 'android',
                 'is_enabled' => true, 'last_seen_at' => now(),
             ]);
@@ -191,7 +188,7 @@ class AdminPushNotificationAuthorizationTest extends TestCase
 
         $admin = $this->makeAdmin();
         User::factory()->count(2)->create()->each(function ($u) {
-            \App\Models\DeviceToken::create([
+            DeviceToken::create([
                 'user_id' => $u->id, 'token' => 't-' . $u->id, 'platform' => 'android',
                 'is_enabled' => true, 'last_seen_at' => now(),
             ]);

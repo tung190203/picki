@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Models\VnduprHistory;
-use App\Models\UserSportScore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +53,7 @@ class FixUserSportScores extends Command
             // If user has NO tournament history for this sport, skip
             if (!$hasTournamentHistory) {
                 $skipped++;
+
                 continue;
             }
 
@@ -83,7 +83,7 @@ class FixUserSportScores extends Command
             // Check if scores match
             if (abs($currentScore - $correctScore) > 0.001) {
                 $diff = $correctScore - $currentScore;
-                $this->line("User #{$userId}, Sport #{$sportId}: {$currentScore} -> {$correctScore} (diff: " . sprintf('%+.3f', $diff) . ")");
+                $this->line("User #{$userId}, Sport #{$sportId}: {$currentScore} -> {$correctScore} (diff: " . sprintf('%+.3f', $diff) . ')');
 
                 if (!$isDryRun) {
                     if ($currentRecord) {
@@ -105,7 +105,7 @@ class FixUserSportScores extends Command
         }
 
         $this->newLine();
-        $this->info("=== Tong ket ===");
+        $this->info('=== Tong ket ===');
         $this->table(
             ['Loai', 'So luong'],
             [

@@ -14,7 +14,6 @@ use App\Http\Resources\Club\ClubJoinRequestResource;
 use App\Http\Resources\Club\ClubMemberResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
-use App\Models\User;
 use App\Services\Club\ClubJoinRequestService;
 use Exception;
 use Illuminate\Http\Request;
@@ -23,8 +22,7 @@ class ClubJoinRequestController extends Controller
 {
     public function __construct(
         protected ClubJoinRequestService $joinRequestService
-    ) {
-    }
+    ) {}
 
     public function index(GetJoinRequestsRequest $request, $clubId)
     {
@@ -100,6 +98,7 @@ class ClubJoinRequestController extends Controller
 
         try {
             $this->joinRequestService->cancelMyRequest(Club::findOrFail($clubId), $userId);
+
             return ResponseHelper::success('Yêu cầu đã được hủy');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -188,6 +187,7 @@ class ClubJoinRequestController extends Controller
 
         try {
             $this->joinRequestService->rejectRequest($member, $reviewerId, $request->input('rejection_reason'));
+
             return ResponseHelper::success([], 'Yêu cầu đã bị từ chối');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -251,6 +251,7 @@ class ClubJoinRequestController extends Controller
 
         try {
             $this->joinRequestService->rejectInvitation($clubId, $userId);
+
             return ResponseHelper::success('Đã từ chối lời mời tham gia CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 class TestableUserPartnerService extends UserPartnerService
 {
     public ?Collection $mockOpponents = null;
+
     public ?Collection $mockPartners = null;
 
     // We can use reflection or override if methods were protected, but since they are private,
@@ -59,7 +60,7 @@ class UserPartnerServiceTest extends TestCase
         ]);
 
         $filtered = $stats
-            ->filter(fn($s) => $s['total_matches'] >= 3
+            ->filter(fn ($s) => $s['total_matches'] >= 3
                 && $s['losses'] > 0
                 && ($s['losses'] >= $s['wins'] || $s['loss_rate'] >= 33.0)
             )
@@ -119,7 +120,7 @@ class UserPartnerServiceTest extends TestCase
         ]);
 
         $filtered = $stats
-            ->filter(fn($s) => $s['total_matches'] >= 3
+            ->filter(fn ($s) => $s['total_matches'] >= 3
                 && $s['wins'] > 0
                 && $s['wins'] >= $s['losses']
             )
@@ -141,4 +142,3 @@ class UserPartnerServiceTest extends TestCase
         $this->assertCount(2, $filtered);
     }
 }
-

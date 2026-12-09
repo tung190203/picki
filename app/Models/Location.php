@@ -12,10 +12,11 @@ class Location extends Model
 
     protected $fillable = [
         'name',
-        'slug'
+        'slug',
     ];
 
     const PER_PAGE = 50;
+
     public static function boot()
     {
         parent::boot();
@@ -35,11 +36,11 @@ class Location extends Model
     public function scopeSearch($query, $field, $searchTerm)
     {
         $value = trim($searchTerm);
-    
+
         if (empty($field) || empty($value)) {
             return $query;
         }
-    
+
         return $query->where($field, 'like', '%' . $value . '%');
     }
 

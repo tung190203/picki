@@ -4,28 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\BannerResource;
-use App\Http\Resources\SponsorResource;
 use App\Http\Resources\ListClubResource;
 use App\Http\Resources\ListMiniTournamentResource;
 use App\Http\Resources\ListTournamentResource;
+use App\Http\Resources\SponsorResource;
 use App\Http\Resources\UserSportResource;
 use App\Models\Banner;
-use App\Models\Sponsor;
 use App\Models\Club\Club;
 use App\Models\MiniTournament;
+use App\Models\Sponsor;
 use App\Models\Sport;
 use App\Models\Tournament;
 use App\Models\User;
 use App\Models\UserSport;
 use App\Models\UserSportScore;
+use App\Services\BadgeService;
 use App\Services\Club\ClubService;
 use App\Services\LeaderboardQualifierService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use App\Services\BadgeService;
 
 class HomeController extends Controller
 {
@@ -35,16 +35,16 @@ class HomeController extends Controller
     {
         $validated = $request->validate([
             'mini_tournament_per_page' => 'sometimes|integer|min:1|max:200',
-            'tournament_per_page'      => 'sometimes|integer|min:1|max:200',
-            'banner_per_page'          => 'sometimes|integer|min:1|max:200',
-            'club_per_page'            => 'sometimes|integer|min:1|max:200',
-            'leaderboard_club_per_page'     => 'sometimes|integer|min:1|max:200',
+            'tournament_per_page' => 'sometimes|integer|min:1|max:200',
+            'banner_per_page' => 'sometimes|integer|min:1|max:200',
+            'club_per_page' => 'sometimes|integer|min:1|max:200',
+            'leaderboard_club_per_page' => 'sometimes|integer|min:1|max:200',
             'leaderboard_per_page' => 'sometimes|integer|min:1|max:200',
         ]);
-    
+
         $user = auth()->user();
         $userId = $user->id;
-    
+
         $sport = Sport::where('slug', 'pickleball')->first();
         if (!$sport) {
             return ResponseHelper::error('Sport không tồn tại.', 404);
@@ -71,27 +71,27 @@ class HomeController extends Controller
         }
 
         $userInfo = [
-            'win_rate'      => $primarySportStats['win_rate'] ?? 0.0,
-            'performance'   => $primarySportStats['performance'] ?? 0,
-            'sports'        => UserSportResource::collection($userSports),
-            'badges'        => $badgeService->getUserBadges($userId)['badges'],
+            'win_rate' => $primarySportStats['win_rate'] ?? 0.0,
+            'performance' => $primarySportStats['performance'] ?? 0,
+            'sports' => UserSportResource::collection($userSports),
+            'badges' => $badgeService->getUserBadges($userId)['badges'],
             'primary_badge' => $badgeService->getPrimaryBadge($userId),
-            'theme_mode'    => $user->theme_mode ?? 'system',
-            'settings'      => $userSettings,
+            'theme_mode' => $user->theme_mode ?? 'system',
+            'settings' => $userSettings,
         ];
         $nowVN = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
-    
+
         // Lấy upcoming mini tournaments
         $upcomingMiniTournaments = MiniTournament::withFullRelations()
             ->whereDate('start_time', '>=', $nowVN)
             ->where(function ($query) use ($userId) {
-                $query->whereHas('participants', fn($p) => $p->where('user_id', $userId)->whereNull('declined_at'))
-                      ->orWhereHas('staff', fn($s) => $s->where('user_id', $userId));
+                $query->whereHas('participants', fn ($p) => $p->where('user_id', $userId)->whereNull('declined_at'))
+                    ->orWhereHas('staff', fn ($s) => $s->where('user_id', $userId));
             })
             ->orderBy('start_time', 'asc')
             ->take($validated['mini_tournament_per_page'] ?? MiniTournament::PER_PAGE)
             ->get();
-    
+
         // Lấy upcoming tournaments
         // Logic: VĐV/staff/referee đã được add vào giải thì nhìn thấy giải đó (kể cả DRAFT)
         // Dùng chung scope với Livescore (`accessibleByUser` + `startingFromToday`).
@@ -101,23 +101,23 @@ class HomeController extends Controller
             ->orderBy('start_date', 'asc')
             ->take($validated['tournament_per_page'] ?? Tournament::PER_PAGE)
             ->get();
-    
+
         // Banners
         $todayStr = Carbon::today()->toDateString();
         $userObj = Auth::user();
         $rawBanners = Banner::where(function ($q) {
-                $q->where('is_enabled', true)
-                  ->orWhere(function ($q2) {
-                      $q2->whereNull('is_enabled')->where('is_active', true);
-                  });
-            })
+            $q->where('is_enabled', true)
+                ->orWhere(function ($q2) {
+                    $q2->whereNull('is_enabled')->where('is_active', true);
+                });
+        })
             ->where(function ($q) use ($todayStr) {
                 $q->whereNull('start_date')
-                  ->orWhere('start_date', '<=', $todayStr);
+                    ->orWhere('start_date', '<=', $todayStr);
             })
             ->where(function ($q) use ($todayStr) {
                 $q->whereNull('end_date')
-                  ->orWhere('end_date', '>=', $todayStr);
+                    ->orWhere('end_date', '>=', $todayStr);
             })
             ->orderByRaw('COALESCE(display_order, `order`, 0) ASC')
             ->get();
@@ -139,17 +139,18 @@ class HomeController extends Controller
             if (in_array('INACTIVE_USERS', $segments) && ($userObj->last_login && $userObj->last_login->lte(Carbon::now()->subDays(14)))) {
                 return true;
             }
+
             return false;
         })
-        ->take($validated['banner_per_page'] ?? Banner::PER_PAGE)
-        ->values();
-    
+            ->take($validated['banner_per_page'] ?? Banner::PER_PAGE)
+            ->values();
+
         // My club
         // withCount('virtualMembers') để quantity_members trong ListClubResource
         // cộng cả thành viên ảo (club_virtual_members) mà không N+1.
         $myClub = Club::with(['members.user.vnduprScores'])
             ->withCount('guestProfiles')
-            ->whereHas('members', fn($q) => $q->where('user_id', $userId))
+            ->whereHas('members', fn ($q) => $q->where('user_id', $userId))
             ->take($validated['club_per_page'] ?? Club::PER_PAGE)
             ->get();
 
@@ -168,9 +169,10 @@ class HomeController extends Controller
                 ->get()
                 ->map(function ($club) {
                     $maxScore = $club->members
-                        ->map(fn($member) => $member->user?->vnduprScores?->max('score_value') ?? 0)
+                        ->map(fn ($member) => $member->user?->vnduprScores?->max('score_value') ?? 0)
                         ->max() ?? 0;
                     $club->cached_max_vndupr_score = $maxScore;
+
                     return $club;
                 })
                 ->sortByDesc('cached_max_vndupr_score')
@@ -202,7 +204,7 @@ class HomeController extends Controller
                     $query->where('sport_id', $sportId)
                         ->with('scores', 'sport', 'user.scoreVerificationRequests');
                 },
-                'clubs:id,name'
+                'clubs:id,name',
             ])
             ->select(
                 'users.*',
@@ -223,17 +225,18 @@ class HomeController extends Controller
 
         // Trả về data
         $data = [
-            'user_info'              => $userInfo,
-            'settings'               => $userSettings,
+            'user_info' => $userInfo,
+            'settings' => $userSettings,
             'upcoming_mini_tournament' => ListMiniTournamentResource::collection($upcomingMiniTournaments),
-            'upcoming_tournaments'     => ListTournamentResource::collection($upcomingTournaments),
-            'banners'                   => BannerResource::collection($banners),
-            'sponsors'                  => SponsorResource::collection($sponsors),
-            'my_club'                   => ListClubResource::collection($myClub),
-            'leaderboard_club'               => ListClubResource::collection($leaderboardClub),
-            'leaderboard' => $leaderboard->map(function($user) use ($weeklyChanges, $sportId) {
+            'upcoming_tournaments' => ListTournamentResource::collection($upcomingTournaments),
+            'banners' => BannerResource::collection($banners),
+            'sponsors' => SponsorResource::collection($sponsors),
+            'my_club' => ListClubResource::collection($myClub),
+            'leaderboard_club' => ListClubResource::collection($leaderboardClub),
+            'leaderboard' => $leaderboard->map(function ($user) use ($weeklyChanges, $sportId) {
                 $isVerify = app(LeaderboardQualifierService::class)->inspectUser($user->id, $sportId)['qualified']
                     || (bool) $user->total_matches_has_anchor;
+
                 return [
                     'id' => $user->id,
                     'full_name' => $user->full_name,
@@ -242,18 +245,18 @@ class HomeController extends Controller
                     'rank' => $user->rank,
                     'weekly_change' => $weeklyChanges[$user->id] ?? null,
                     'sports' => $user->relationLoaded('sports') && $user->sports ? UserSportResource::collection($user->sports) : [],
-                    'clubs' => $user->clubs->map(function($club) {
+                    'clubs' => $user->clubs->map(function ($club) {
                         return [
                             'id' => $club->id,
-                            'name' => $club->name
+                            'name' => $club->name,
                         ];
                     }),
                     'is_anchor' => (bool) $user->is_anchor,
-                    'is_verify' => $isVerify
+                    'is_verify' => $isVerify,
                 ];
             }),
         ];
-    
+
         return ResponseHelper::success($data, 'Lấy dữ liệu thành công');
     }
 }

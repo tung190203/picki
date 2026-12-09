@@ -44,6 +44,7 @@ class ClubSearchResource extends ClubBaseResource
             // Profile excerpt
             'profile' => $this->whenLoaded('profile', function () {
                 $p = $this->profile;
+
                 return [
                     'id' => $p?->id,
                     'description' => $p?->description,

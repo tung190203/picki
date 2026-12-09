@@ -99,4 +99,3 @@ class BackfillCreatorBadgesSeeder extends Seeder
         $this->command->info('Hoàn tất cấp bù huy hiệu thành công!');
     }
 }
-

@@ -2,9 +2,9 @@
 
 namespace App\Helpers;
 
+use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Exception;
 
 class ActivityLog
 {
@@ -21,6 +21,7 @@ class ActivityLog
         try {
             if (DB::getSchemaBuilder()->hasTable('activity_logs')) {
                 DB::table('activity_logs')->insert($data);
+
                 return;
             }
         } catch (Exception $e) {

@@ -2,22 +2,22 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
+use App\Http\Controllers\LeaderboardController;
 use App\Models\Badge;
+use App\Models\Sport;
+use App\Models\User;
 use App\Models\UserBadge;
 use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
-use App\Models\UserSportScore;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\LeaderboardController;
-use App\Models\Sport;
+use Illuminate\Console\Command;
 
 class EvaluateLeaderboardBadges extends Command
 {
     protected $signature = 'badges:evaluate-leaderboards
                             {--wipe : Force wipe all existing leaderboard badges before re-evaluating}';
+
     protected $aliases = ['badges:evaluate-leaderboard'];
+
     protected $description = 'Evaluate Top Leaderboard milestones (Top 100, Top 50, Top 10, Top 3, #1) globally';
 
     protected array $tiers = [
@@ -107,6 +107,7 @@ class EvaluateLeaderboardBadges extends Command
                 }
             }
         }
+
         return $awarded;
     }
 }

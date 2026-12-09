@@ -8,10 +8,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class TeamLeaderboardResource extends JsonResource
 {
     private int $rank;
+
     private int $totalMatches;
+
     private float $winRate;
+
     private string|int|null $lastRound;
-    private string|null $rankLabel;
+
+    private ?string $rankLabel;
 
     public function __construct(array $data, int $rank, int $totalMatches, float $winRate, string|int|null $lastRound = null, ?string $rankLabel = null)
     {
@@ -23,7 +27,7 @@ class TeamLeaderboardResource extends JsonResource
         $this->rankLabel = $rankLabel;
     }
 
-    private function formatLastRound(string|int|null $round): string|null
+    private function formatLastRound(string|int|null $round): ?string
     {
         if ($round === null) {
             return null;
@@ -34,11 +38,11 @@ class TeamLeaderboardResource extends JsonResource
         }
 
         return match (true) {
-            $round === 1  => 'Vòng bảng',
-            $round === 2  => 'Tứ kết',
-            $round === 3  => 'Bán kết',
-            $round >= 4   => 'Chung kết',
-            default       => null,
+            $round === 1 => 'Vòng bảng',
+            $round === 2 => 'Tứ kết',
+            $round === 3 => 'Bán kết',
+            $round >= 4 => 'Chung kết',
+            default => null,
         };
     }
 
@@ -47,18 +51,18 @@ class TeamLeaderboardResource extends JsonResource
         $team = $this->resource;
 
         return [
-            'id'               => $team['id'],
-            'name'             => $team['name'],
-            'avatar_url'       => $team['avatar'],
-            'total_vndupr'     => $team['total_vndupr'],
-            'members'          => $team['members'],
+            'id' => $team['id'],
+            'name' => $team['name'],
+            'avatar_url' => $team['avatar'],
+            'total_vndupr' => $team['total_vndupr'],
+            'members' => $team['members'],
             'tournament_types' => $team['tournament_types'] ?? [],
-            'is_my_team'       => $team['is_my_team'] ?? false,
-            'rank'             => $this->rank,
-            'rank_label'       => $this->rankLabel,
-            'total_matches'    => $this->totalMatches,
-            'win_rate'         => round($this->winRate, 2),
-            'last_round'       => $this->formatLastRound($this->lastRound),
+            'is_my_team' => $team['is_my_team'] ?? false,
+            'rank' => $this->rank,
+            'rank_label' => $this->rankLabel,
+            'total_matches' => $this->totalMatches,
+            'win_rate' => round($this->winRate, 2),
+            'last_round' => $this->formatLastRound($this->lastRound),
         ];
     }
 
@@ -67,6 +71,7 @@ class TeamLeaderboardResource extends JsonResource
         if (in_array($key, ['rank', 'totalMatches', 'winRate', 'lastRound', 'rankLabel'])) {
             return $this->$key;
         }
+
         return $this->resource[$key] ?? null;
     }
 }

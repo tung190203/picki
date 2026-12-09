@@ -25,7 +25,7 @@ return new class extends Migration
             $table->string('qr_code_url')->nullable();
             $table->unsignedBigInteger('created_by');
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
             $table->foreign('created_by')->references('id')->on('users')->onDelete('restrict');
             $table->index(['club_id', 'status']);

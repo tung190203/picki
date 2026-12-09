@@ -22,6 +22,7 @@
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
         "knuckleswtf/scribe": "^5.3",
+        "laravel/pint": "^1.32",
         "laravel/sail": "^1.18",
         "mockery/mockery": "^1.4.4",
         "nunomaduro/collision": "^7.0",
@@ -53,7 +54,10 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
-        ]
+        ],
+        "format": "./vendor/bin/pint",
+        "format:dirty": "./vendor/bin/pint --dirty",
+        "lint": "./vendor/bin/pint --test"
     },
     "extra": {
         "laravel": {

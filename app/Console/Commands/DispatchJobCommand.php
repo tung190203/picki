@@ -24,6 +24,7 @@ class DispatchJobCommand extends Command
 
         if (!class_exists($jobClass)) {
             $this->error("Class không tồn tại: {$jobClass}");
+
             return self::FAILURE;
         }
 
@@ -31,21 +32,25 @@ class DispatchJobCommand extends Command
             $instance = app($jobClass);
         } catch (Throwable $e) {
             $this->error("Không thể khởi tạo {$jobClass}: " . $e->getMessage());
+
             return self::FAILURE;
         }
 
         if (!method_exists($instance, 'handle')) {
             $this->error("Class {$jobClass} không có method handle()");
+
             return self::FAILURE;
         }
 
         try {
             $instance->handle();
             $this->info("Job {$jobClass} đã chạy xong.");
+
             return self::SUCCESS;
         } catch (Throwable $e) {
             $this->error("Job {$jobClass} thất bại: " . $e->getMessage());
             report($e);
+
             return self::FAILURE;
         }
     }

@@ -14,8 +14,7 @@ class PromotionNotification extends Notification implements ShouldQueue
         public string $title,
         public string $message,
         public array $data
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

@@ -11,8 +11,11 @@ class TeamPairingService
 {
     // Pairing modes
     const PAIRING_MODE_SEQUENTIAL = 'sequential';              // Tuần tự: A-B, C-D, E-F, G-H
+
     const PAIRING_MODE_SYMMETRIC = 'symmetric';                // Đối xứng: A-H, B-G, C-F, D-E
+
     const PAIRING_MODE_GROUP_SEPARATION = 'group_separation';  // Tách nhánh: cùng bảng khác nhánh
+
     const PAIRING_MODE_MANUAL = 'manual';
 
     /**
@@ -53,6 +56,7 @@ class TeamPairingService
             if ($pairingMode === self::PAIRING_MODE_GROUP_SEPARATION) {
                 return $this->arrangeGroupSeparationWithVirtual($advancingByRank);
             }
+
             return $this->arrangeSequentialWithVirtual($advancingByRank);
         }
 
@@ -63,6 +67,7 @@ class TeamPairingService
         if ($pairingMode === self::PAIRING_MODE_GROUP_SEPARATION) {
             return $this->arrangeGroupSeparation($advancingByRank);
         }
+
         return $this->arrangeSequential($advancingByRank);
     }
 
@@ -79,6 +84,7 @@ class TeamPairingService
                 return true;
             }
         }
+
         return false;
     }
 
@@ -119,7 +125,9 @@ class TeamPairingService
 
         // Xử lý các hạng còn lại (hạng 3, 4...)
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -158,7 +166,9 @@ class TeamPairingService
 
         // Xử lý các hạng còn lại (hạng 3, 4...)
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -194,6 +204,7 @@ class TeamPairingService
             if ($numFirstPlace % 2 === 1) {
                 $reordered->push($firstPlaceTeams->get($numPairs));
             }
+
             return $reordered;
         }
 
@@ -211,7 +222,9 @@ class TeamPairingService
         }
 
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -248,6 +261,7 @@ class TeamPairingService
             if ($numFirstPlace % 2 === 1) {
                 $reordered->push($firstPlaceTeams->get($numPairs));
             }
+
             return $reordered;
         }
 
@@ -279,7 +293,9 @@ class TeamPairingService
         }
 
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -341,7 +357,9 @@ class TeamPairingService
         $advancing = $topHalf->concat($bottomHalf)->values();
 
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -405,7 +423,9 @@ class TeamPairingService
         $advancing = $topHalf->concat($bottomHalf)->values();
 
         foreach ($advancingByRank as $rank => $teamsAtRank) {
-            if ($rank < 2) continue;
+            if ($rank < 2) {
+                continue;
+            }
             foreach ($teamsAtRank as $team) {
                 $advancing->push($team);
             }
@@ -444,10 +464,10 @@ class TeamPairingService
         // New: position = slotIndex*2 + subIndex (0,1, 2,3, ...) max >= numSlots
         $maxPos = 0;
         foreach ($manualPairings as $p) {
-            $maxPos = max($maxPos, (int)($p['position'] ?? 0));
+            $maxPos = max($maxPos, (int) ($p['position'] ?? 0));
         }
         $numSlots = count($manualPairings) > 0
-            ? max(1, (int)ceil(sqrt(2 * count($manualPairings))))
+            ? max(1, (int) ceil(sqrt(2 * count($manualPairings))))
             : 1;
         $isOldConvention = $maxPos < $numSlots && $maxPos > 0;
 
@@ -455,8 +475,8 @@ class TeamPairingService
         // Old: (position, rank=1) → (position*2, rank=1), (position, rank=2) → (position*2+1, rank=2)
         // New: already in correct format, no change needed
         foreach ($manualPairings as &$p) {
-            $pos = (int)($p['position'] ?? 0);
-            $rank = (int)($p['rank'] ?? 1);
+            $pos = (int) ($p['position'] ?? 0);
+            $rank = (int) ($p['rank'] ?? 1);
             if ($isOldConvention) {
                 $p['position'] = $pos * 2 + ($rank - 1);
             }
@@ -467,7 +487,10 @@ class TeamPairingService
         // ✅ Bước 1: Sắp xếp FE pairings theo (position, rank) — Nhất (rank=1) trước Nhì (rank=2) trong cùng slot
         usort($manualPairings, function ($a, $b) {
             $posCmp = ($a['position'] ?? 0) <=> ($b['position'] ?? 0);
-            if ($posCmp !== 0) return $posCmp;
+            if ($posCmp !== 0) {
+                return $posCmp;
+            }
+
             return ($a['rank'] ?? 1) <=> ($b['rank'] ?? 1);
         });
 
@@ -499,8 +522,8 @@ class TeamPairingService
         $advancing = collect();
         foreach ($manualPairings as $pairing) {
             $groupId = $pairing['group_id'] ?? null;
-            $rankInput = (int)($pairing['rank'] ?? 1);
-            $position = (int)($pairing['position'] ?? 0);
+            $rankInput = (int) ($pairing['rank'] ?? 1);
+            $position = (int) ($pairing['position'] ?? 0);
             $rankIndex = $rankInput - 1; // 0-based: 0 = Nhất, 1 = Nhì, 2 = Ba
 
             // Virtual "Nhì/Ba tốt nhất" (group_id = 0, rank = 2 hoặc 3)
@@ -509,6 +532,7 @@ class TeamPairingService
                 if (isset($virtualByRank[$rankIndex][$virtualCursor[$rankIndex]])) {
                     $advancing->push($virtualByRank[$rankIndex][$virtualCursor[$rankIndex]]);
                 }
+
                 continue;
             }
 

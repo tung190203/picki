@@ -15,7 +15,9 @@ class UserRegistered implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public User $user;
+
     public string $action = 'created';
+
     public string $eventType = 'user';
 
     public function __construct(User $user)

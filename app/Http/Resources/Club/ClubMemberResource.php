@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources\Club;
 
-use App\Http\Resources\Club\ClubMemberUserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 

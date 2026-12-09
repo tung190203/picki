@@ -118,6 +118,7 @@ class FixedPairDTO
         if ((int) $this->player2_id === $userId) {
             return (int) $this->player1_id;
         }
+
         return null;
     }
 }
@@ -125,8 +126,8 @@ class FixedPairDTO
 class MatchSuggestionRequestDTO
 {
     /**
-     * @param ParticipantTierDTO[] $participants
-     * @param FixedPairDTO[] $fixed_pairs
+     * @param  ParticipantTierDTO[]  $participants
+     * @param  FixedPairDTO[]  $fixed_pairs
      */
     public function __construct(
         public readonly int $mini_tournament_id,
@@ -174,13 +175,13 @@ class MatchSuggestionRequestDTO
     {
         return [
             'mini_tournament_id' => $this->mini_tournament_id,
-            'participants' => array_map(fn($p) => $p->toArray(), $this->participants),
+            'participants' => array_map(fn ($p) => $p->toArray(), $this->participants),
             'settings' => $this->settings->toArray(),
             'seed' => $this->seed,
             'exclude_player_ids' => $this->exclude_player_ids,
             'anchor_participant_id' => $this->anchor_participant_id,
             'anchor_user_id' => $this->anchor_user_id,
-            'fixed_pairs' => array_map(fn($p) => $p->toArray(), $this->fixed_pairs),
+            'fixed_pairs' => array_map(fn ($p) => $p->toArray(), $this->fixed_pairs),
         ];
     }
 
@@ -193,7 +194,7 @@ class MatchSuggestionRequestDTO
      * value is NOT a known user_id, we try to resolve it as a
      * mini_participant_id by consulting the provided map.
      *
-     * @param array $miniParticipantIdToUserId mini_participant_id (int) => user_id (int|null)
+     * @param  array  $miniParticipantIdToUserId  mini_participant_id (int) => user_id (int|null)
      * @return self New instance with resolved fixed_pairs (unchanged when empty)
      */
     public function normalizeToUserIds(array $miniParticipantIdToUserId): self

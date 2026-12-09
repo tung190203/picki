@@ -43,6 +43,7 @@ class MiniMatchCreatedNotification extends Notification implements ShouldQueue
             'message' => "Trận đấu '{$this->match->name}' đã được tạo.",
         ]);
     }
+
     public function toArray($notifiable)
     {
         return [

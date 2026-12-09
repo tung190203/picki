@@ -15,7 +15,7 @@ return new class extends Migration
             $table->unsignedBigInteger('mini_tournament_id')->nullable()->after('club_id')->comment('Link đến kèo đấu (nếu activity là một kèo)');
             $table->boolean('is_recurring')->default(false)->after('type')->comment('Kèo cố định (lặp lại)');
             $table->string('recurring_schedule')->nullable()->after('is_recurring')->comment('Lịch lặp lại (ví dụ: "3-5-7" = thứ 3, 5, 7)');
-            
+
             $table->foreign('mini_tournament_id')->references('id')->on('mini_tournaments')->onDelete('set null');
             $table->index('mini_tournament_id');
         });

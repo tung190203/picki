@@ -11,7 +11,7 @@ enum PaymentStatusEnum: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'Chờ thanh toán',
             self::PAY_PENDING => 'Chờ xác nhận',
             self::CONFIRMED => 'Đã xác nhận',

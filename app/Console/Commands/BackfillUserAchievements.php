@@ -45,7 +45,7 @@ class BackfillUserAchievements extends Command
         $purged = 0;
         $written = 0;
         foreach ($tournaments as $t) {
-            if (! $t->hasAllMatchesCompleted()) {
+            if (!$t->hasAllMatchesCompleted()) {
                 $deleted = $this->recorder->purgeForTournament($t);
                 $purged += $deleted;
 
@@ -69,7 +69,7 @@ class BackfillUserAchievements extends Command
         $mPurged = 0;
         $mWritten = 0;
         foreach ($minis as $m) {
-            if (! $m->hasAllMatchesCompleted()) {
+            if (!$m->hasAllMatchesCompleted()) {
                 $deleted = $this->recorder->purgeForMiniTournament($m);
                 $mPurged += $deleted;
 

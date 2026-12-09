@@ -77,6 +77,7 @@ class TournamentFundCollection extends Model
         if ($this->target_amount == 0) {
             return 0;
         }
+
         return min(100, ($this->collected_amount / $this->target_amount) * 100);
     }
 }

@@ -29,8 +29,7 @@ class ClubNotificationController extends Controller
 
     public function __construct(
         protected ClubNotificationService $notificationService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $clubId)
     {
@@ -39,7 +38,7 @@ class ClubNotificationController extends Controller
 
         if ($request->has('is_pinned')) {
             $request->merge([
-                'is_pinned' => filter_var($request->input('is_pinned'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                'is_pinned' => filter_var($request->input('is_pinned'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             ]);
         }
 
@@ -96,6 +95,7 @@ class ClubNotificationController extends Controller
             'last_page' => $notifications->lastPage(),
             'unread_count' => $unreadCount,
         ];
+
         return ResponseHelper::success($data, 'Lấy danh sách thông báo thành công', 200, $meta);
     }
 
@@ -111,7 +111,7 @@ class ClubNotificationController extends Controller
 
         if ($request->has('is_pinned')) {
             $request->merge([
-                'is_pinned' => filter_var($request->input('is_pinned'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                'is_pinned' => filter_var($request->input('is_pinned'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             ]);
         }
 
@@ -149,6 +149,7 @@ class ClubNotificationController extends Controller
 
         $notification = $this->notificationService->createNotification($club, $validated, $userId, $attachmentUrl);
         $notification->load(['type', 'creator', 'recipients.user']);
+
         return ResponseHelper::success(new ClubNotificationResource($notification), 'Tạo thông báo thành công', 201);
     }
 
@@ -212,6 +213,7 @@ class ClubNotificationController extends Controller
 
         $notification = $this->notificationService->updateNotification($notification, $validated, $newAttachmentUrl);
         $notification->load(['type', 'creator', 'recipients.user']);
+
         return ResponseHelper::success(new ClubNotificationResource($notification), 'Cập nhật thông báo thành công');
     }
 
@@ -257,6 +259,7 @@ class ClubNotificationController extends Controller
         $notification->togglePin();
 
         $notification->load(['type', 'creator', 'recipients.user']);
+
         return ResponseHelper::success(new ClubNotificationResource($notification), 'Đã cập nhật trạng thái ghim');
     }
 
@@ -271,6 +274,7 @@ class ClubNotificationController extends Controller
 
         try {
             $this->notificationService->markAsRead($notification, $userId, $canManage);
+
             return ResponseHelper::success([], 'Đã đánh dấu đọc');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
@@ -317,6 +321,7 @@ class ClubNotificationController extends Controller
         try {
             $notification = $this->notificationService->sendNotification($notification, $club);
             $notification->load(['type', 'creator', 'recipients.user']);
+
             return ResponseHelper::success(new ClubNotificationResource($notification), 'Gửi thông báo thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());

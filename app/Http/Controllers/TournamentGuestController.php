@@ -7,8 +7,6 @@ use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\TournamentMemberAdded;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\ParticipantResource;
-use App\Http\Resources\UserListResource;
-use App\Models\Club;
 use App\Models\Club\Club as ModelsClub;
 use App\Models\Club\ClubGuestProfile;
 use App\Models\Participant;
@@ -19,12 +17,10 @@ use App\Models\User;
 use App\Notifications\TournamentGuestAddedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class TournamentGuestController extends Controller
 {
-
     public function store(Request $request, $tournamentId)
     {
         $data = $request->validate([
@@ -167,7 +163,7 @@ class TournamentGuestController extends Controller
                 $guestUser = User::create([
                     'full_name' => $data['guest_name'],
                     'phone' => null,
-                        'avatar_url' => $guestAvatarUrl,
+                    'avatar_url' => $guestAvatarUrl,
                     'password' => Str::random(12),
                     'visibility' => User::VISIBILITY_PRIVATE,
                     'is_guest' => true,
@@ -319,22 +315,22 @@ class TournamentGuestController extends Controller
     public function guarantorCandidates(Request $request, $tournamentId)
     {
         $tournament = Tournament::with([
-            'staff' => fn($q) => $q->wherePivot('role', TournamentStaff::ROLE_ORGANIZER),
-            'participants' => fn($q) => $q->where('is_confirmed', true)->where('is_guest', false),
+            'staff' => fn ($q) => $q->wherePivot('role', TournamentStaff::ROLE_ORGANIZER),
+            'participants' => fn ($q) => $q->where('is_confirmed', true)->where('is_guest', false),
         ])->findOrFail($tournamentId);
 
         if (!$tournament->hasOrganizer(Auth::id())) {
             return ResponseHelper::error('Bạn không có quyền xem danh sách này', 403);
         }
 
-        $organizers = collect($tournament->staff)->map(fn($user) => [
+        $organizers = collect($tournament->staff)->map(fn ($user) => [
             'user_id' => $user->id,
             'full_name' => $user->full_name,
             'avatar_url' => $user->avatar_url,
             'is_organizer' => true,
         ]);
 
-        $participants = collect($tournament->participants)->map(fn($participant) => [
+        $participants = collect($tournament->participants)->map(fn ($participant) => [
             'user_id' => $participant->user_id,
             'full_name' => $participant->user?->full_name,
             'avatar_url' => $participant->user?->avatar_url,
@@ -551,6 +547,7 @@ class TournamentGuestController extends Controller
                 $updates['full_name'] = $data['guest_name'];
             }
             $user->updateQuietly($updates);
+
             return $user;
         }
 

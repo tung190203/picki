@@ -11,7 +11,7 @@ enum ClubStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Active => 'Hoạt động',
             self::Inactive => 'Không hoạt động',
             self::Suspended => 'Bị đình chỉ',

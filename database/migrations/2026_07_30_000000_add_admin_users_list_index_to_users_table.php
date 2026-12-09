@@ -21,7 +21,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $indexName = 'idx_users_admin_users_list';
             $exists = collect(DB::select(
-                "SHOW INDEX FROM users WHERE Key_name = ?",
+                'SHOW INDEX FROM users WHERE Key_name = ?',
                 [$indexName]
             ))->isNotEmpty();
 

@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use App\DTO\MatchSuggestionRequestDTO;
 use App\DTO\MatchSuggestionSettingsDTO;
-use App\DTO\ParticipantTierDTO;
 use App\DTO\PlayerContextDTO;
 use App\Enums\PlayerTier;
 use App\Models\User;
@@ -18,7 +17,7 @@ class NextMatchFairnessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->scheduler = new SchedulerService();
+        $this->scheduler = new SchedulerService;
     }
 
     // -------------------------------------------------------------------------
@@ -118,8 +117,12 @@ class NextMatchFairnessTest extends TestCase
         $this->assertNotNull($response->match, 'Must return a match');
 
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // ID 10 (F-Red-Lone, 0 trận) phải được chọn — công bằng số trận
         $this->assertContains(10, $selectedIds,
@@ -156,8 +159,12 @@ class NextMatchFairnessTest extends TestCase
         $this->assertNotNull($response->match, 'Must return a match');
 
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // Anchor (ID=1, F-Green-A, 0 matches) phải trong trận
         $this->assertContains(1, $selectedIds,
@@ -190,8 +197,12 @@ class NextMatchFairnessTest extends TestCase
         $this->assertNotNull($response->match);
 
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // Người 0 trận (ID 2, 5, 6) phải được chọn trước người 5 trận
         $zeroMatchSelected = array_intersect([2, 5, 6], $selectedIds);
@@ -224,8 +235,12 @@ class NextMatchFairnessTest extends TestCase
         $this->assertNotNull($response->match);
 
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
 
         // IDs 1-4 có consecutive=2 phải bị loại
         $blockedSelected = array_intersect([1, 2, 3, 4], $selectedIds);
@@ -254,13 +269,21 @@ class NextMatchFairnessTest extends TestCase
         $response2 = $this->scheduler->generate($players, $this->createRequest(12345), []);
 
         $ids1 = [];
-        foreach ($response1->match->team1->members as $m) $ids1[] = $m->id;
-        foreach ($response1->match->team2->members as $m) $ids1[] = $m->id;
+        foreach ($response1->match->team1->members as $m) {
+            $ids1[] = $m->id;
+        }
+        foreach ($response1->match->team2->members as $m) {
+            $ids1[] = $m->id;
+        }
         sort($ids1);
 
         $ids2 = [];
-        foreach ($response2->match->team1->members as $m) $ids2[] = $m->id;
-        foreach ($response2->match->team2->members as $m) $ids2[] = $m->id;
+        foreach ($response2->match->team1->members as $m) {
+            $ids2[] = $m->id;
+        }
+        foreach ($response2->match->team2->members as $m) {
+            $ids2[] = $m->id;
+        }
         sort($ids2);
 
         $this->assertEquals($ids1, $ids2,
@@ -294,8 +317,12 @@ class NextMatchFairnessTest extends TestCase
         $firstCandidate = $evaluation['candidates'][0];
 
         $candidateIds = [];
-        foreach ($firstCandidate['team_a'] as $p) $candidateIds[] = $p->user_id;
-        foreach ($firstCandidate['team_b'] as $p) $candidateIds[] = $p->user_id;
+        foreach ($firstCandidate['team_a'] as $p) {
+            $candidateIds[] = $p->user_id;
+        }
+        foreach ($firstCandidate['team_b'] as $p) {
+            $candidateIds[] = $p->user_id;
+        }
 
         // Anchor (ID=1) phải trong candidate đầu tiên
         $this->assertContains(1, $candidateIds,
@@ -320,8 +347,12 @@ class NextMatchFairnessTest extends TestCase
         $response = $this->scheduler->generate($players, $request, []);
         $this->assertNotNull($response->match);
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
         $this->assertContains(3, $selectedIds);
         $this->assertContains(4, $selectedIds);
     }
@@ -359,7 +390,7 @@ class NextMatchFairnessTest extends TestCase
             $this->createPlayer(['id' => 5, 'gender' => User::MALE, 'tier' => PlayerTier::Red, 'played' => 0, 'backup' => false]),
             $this->createPlayer(['id' => 6, 'gender' => User::MALE, 'tier' => PlayerTier::Red, 'played' => 0, 'backup' => false]),
         ];
-        $settings = new \App\DTO\MatchSuggestionSettingsDTO(
+        $settings = new MatchSuggestionSettingsDTO(
             fair_play: true,
             balance_team: true,
             prefer_high_tier_match: false,
@@ -370,8 +401,12 @@ class NextMatchFairnessTest extends TestCase
         $response = $this->scheduler->generate($players, $request, []);
         $this->assertNotNull($response->match, 'Must return match from non-organizers');
         $selectedIds = [];
-        foreach ($response->match->team1->members as $m) $selectedIds[] = $m->mini_participant_id;
-        foreach ($response->match->team2->members as $m) $selectedIds[] = $m->mini_participant_id;
+        foreach ($response->match->team1->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
+        foreach ($response->match->team2->members as $m) {
+            $selectedIds[] = $m->mini_participant_id;
+        }
         $this->assertNotContains(1, $selectedIds, 'Organizer #1 should not be selected');
         $this->assertNotContains(2, $selectedIds, 'Organizer #2 should not be selected');
     }

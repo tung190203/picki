@@ -75,7 +75,7 @@ class MatchSuggestionResponseDTO
     {
         return [
             'match' => $this->match?->toArray(),
-            'waiting_players' => array_map(fn($p) => $p->toArray(), $this->waiting_players),
+            'waiting_players' => array_map(fn ($p) => $p->toArray(), $this->waiting_players),
             'backup_used' => $this->backup_used,
             'backup_player' => $this->backup_player?->toArray(),
             'statistics' => $this->statistics,

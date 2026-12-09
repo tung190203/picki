@@ -10,8 +10,7 @@ class ClubInvitationDeclinedNotification extends ClubNotificationBase
     public function __construct(
         public Club $club,
         public User $declinedUser
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

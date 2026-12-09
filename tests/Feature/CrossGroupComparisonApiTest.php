@@ -12,7 +12,6 @@ use App\Models\TournamentType;
 use App\Models\User;
 use App\Services\TournamentService;
 use App\Services\TournamentType\CrossGroupComparisonService;
-use App\Services\TournamentType\CrossGroupRankingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -180,6 +179,7 @@ class CrossGroupComparisonApiTest extends TestCase
                 $matches[] = $match;
             }
         }
+
         return $matches;
     }
 
@@ -430,7 +430,7 @@ class CrossGroupComparisonApiTest extends TestCase
         $this->assertCount(2, $runnerUps);
 
         // Kiểm tra ít nhất 1 candidate có pending_draw = true
-        $hasPending = $runnerUps->contains(fn($c) => $c['pending_draw'] === true);
+        $hasPending = $runnerUps->contains(fn ($c) => $c['pending_draw'] === true);
         $this->assertTrue($hasPending, 'Expected at least one pending_draw=true');
     }
 
@@ -452,7 +452,7 @@ class CrossGroupComparisonApiTest extends TestCase
         foreach ($type->groups()->orderBy('id')->get() as $group) {
             $matches = $group->matches()->where('status', 'completed')->get();
             $standings = TournamentService::calculateGroupStandings($matches);
-            $standingsBefore[$group->id] = $standings->map(fn($s) => [
+            $standingsBefore[$group->id] = $standings->map(fn ($s) => [
                 'team_id' => $s['team']['id'],
                 'rank' => $s['rank'],
                 'points' => $s['points'],
@@ -469,7 +469,7 @@ class CrossGroupComparisonApiTest extends TestCase
         foreach ($type->groups()->orderBy('id')->get() as $group) {
             $matches = $group->matches()->where('status', 'completed')->get();
             $standings = TournamentService::calculateGroupStandings($matches);
-            $standingsAfter = $standings->map(fn($s) => [
+            $standingsAfter = $standings->map(fn ($s) => [
                 'team_id' => $s['team']['id'],
                 'rank' => $s['rank'],
                 'points' => $s['points'],
@@ -494,12 +494,12 @@ class CrossGroupComparisonApiTest extends TestCase
         // Snapshot match data
         $matchCountBefore = Matches::count();
         $resultCountBefore = MatchResult::count();
-        $matchDataBefore = Matches::with('results')->get()->map(fn($m) => [
+        $matchDataBefore = Matches::with('results')->get()->map(fn ($m) => [
             'id' => $m->id,
             'home_team_id' => $m->home_team_id,
             'away_team_id' => $m->away_team_id,
             'winner_id' => $m->winner_id,
-            'results' => $m->results->map(fn($r) => [
+            'results' => $m->results->map(fn ($r) => [
                 'team_id' => $r->team_id,
                 'score' => $r->score,
             ])->toArray(),
@@ -520,12 +520,12 @@ class CrossGroupComparisonApiTest extends TestCase
         $this->assertEquals($matchCountBefore, Matches::count());
         $this->assertEquals($resultCountBefore, MatchResult::count());
 
-        $matchDataAfter = Matches::with('results')->get()->map(fn($m) => [
+        $matchDataAfter = Matches::with('results')->get()->map(fn ($m) => [
             'id' => $m->id,
             'home_team_id' => $m->home_team_id,
             'away_team_id' => $m->away_team_id,
             'winner_id' => $m->winner_id,
-            'results' => $m->results->map(fn($r) => [
+            'results' => $m->results->map(fn ($r) => [
                 'team_id' => $r->team_id,
                 'score' => $r->score,
             ])->toArray(),
@@ -705,7 +705,9 @@ class CrossGroupComparisonApiTest extends TestCase
 
         // --- Đội 1 thắng Đội 2, Đội 3, Đội 4 (→ rank 1 trong bảng B) ---
         foreach ($teamIdsB as $opponentId) {
-            if ($opponentId === $teamIdsB[0]) continue;
+            if ($opponentId === $teamIdsB[0]) {
+                continue;
+            }
             $this->createMatch(
                 $groupB,
                 $teamIdsB[0],  // Đội 1 (home)

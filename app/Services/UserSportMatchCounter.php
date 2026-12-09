@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\UserSport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Service quản lý counter total_matches trên user_sport.

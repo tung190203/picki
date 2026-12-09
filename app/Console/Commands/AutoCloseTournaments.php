@@ -27,6 +27,7 @@ class AutoCloseTournaments extends Command
 
         if ($tournaments->isEmpty()) {
             $this->info('Khong co giai dau nao can dong.');
+
             return 0;
         }
 
@@ -36,6 +37,7 @@ class AutoCloseTournaments extends Command
         }
 
         $this->info("Da dong {$tournaments->count()} giai dau.");
+
         return 0;
     }
 }

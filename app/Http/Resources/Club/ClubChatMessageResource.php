@@ -4,13 +4,13 @@ namespace App\Http\Resources\Club;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\UserResource;
 
 class ClubChatMessageResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
         $user = $this->user;
+
         return [
             'id' => $this->id,
             'conversation_id' => $this->conversation_id,

@@ -32,12 +32,12 @@ class UpdateClubRequest extends FormRequest
         }
         if ($this->has('qr_code_enabled')) {
             $this->merge([
-                'qr_code_enabled' => filter_var($this->qr_code_enabled, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                'qr_code_enabled' => filter_var($this->qr_code_enabled, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             ]);
         }
         if ($this->has('is_public')) {
             $this->merge([
-                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                'is_public' => filter_var($this->is_public, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             ]);
         }
         // Chuỗi rỗng cho latitude/longitude gây lỗi decimal - chuyển thành null

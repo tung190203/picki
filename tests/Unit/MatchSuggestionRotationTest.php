@@ -4,11 +4,7 @@ namespace Tests\Unit;
 
 use App\DTO\MatchSuggestionRequestDTO;
 use App\DTO\MatchSuggestionSettingsDTO;
-use App\DTO\MatchSuggestionResponseDTO;
 use App\DTO\PlayerContextDTO;
-use App\DTO\SuggestionMatchDTO;
-use App\DTO\TeamMatchDTO;
-use App\DTO\TeamMatchMemberDTO;
 use App\Enums\PlayerTier;
 use App\Models\MiniTournamentSession;
 use App\Models\User;
@@ -22,7 +18,7 @@ class MatchSuggestionRotationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->scheduler = new SchedulerService();
+        $this->scheduler = new SchedulerService;
     }
 
     /**
@@ -84,7 +80,7 @@ class MatchSuggestionRotationTest extends TestCase
         $request = $this->createRequest();
         $result = $this->scheduler->enumerateCandidates($players, $request, []);
 
-        $signatures = array_map(fn($c) => implode(',', $c['signature']), $result['candidates']);
+        $signatures = array_map(fn ($c) => implode(',', $c['signature']), $result['candidates']);
         $this->assertEquals(count($signatures), count(array_unique($signatures)), 'Each 4-player combo signature must be unique');
     }
 
@@ -127,7 +123,7 @@ class MatchSuggestionRotationTest extends TestCase
     public function test_session_tried_suggestions_round_trip(): void
     {
         // Direct test of the attribute without hitting the database.
-        $session = new MiniTournamentSession();
+        $session = new MiniTournamentSession;
         $session->tried_suggestions = [
             [3, 1, 2, 4],
             [10, 9, 8, 7],
@@ -144,7 +140,7 @@ class MatchSuggestionRotationTest extends TestCase
      */
     public function test_session_has_tried_and_remember_are_idempotent(): void
     {
-        $session = new MiniTournamentSession();
+        $session = new MiniTournamentSession;
 
         $signature = [1, 2, 3, 4];
 
@@ -163,7 +159,7 @@ class MatchSuggestionRotationTest extends TestCase
      */
     public function test_session_clear_history_wipes_list(): void
     {
-        $session = new MiniTournamentSession();
+        $session = new MiniTournamentSession;
         $session->remember([1, 2, 3, 4]);
         $session->remember([5, 6, 7, 8]);
 
@@ -180,7 +176,7 @@ class MatchSuggestionRotationTest extends TestCase
      */
     public function test_rotation_algorithm_wraps_when_every_signature_tried(): void
     {
-        $session = new MiniTournamentSession();
+        $session = new MiniTournamentSession;
 
         // Pretend we tried every possible 4-combo out of 6 users.
         $allSignatures = [
@@ -246,6 +242,7 @@ class MatchSuggestionRotationTest extends TestCase
         foreach ($rows as $row) {
             $out[] = $this->createPlayerContext($row);
         }
+
         return $out;
     }
 

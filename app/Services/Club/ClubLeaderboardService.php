@@ -4,10 +4,7 @@ namespace App\Services\Club;
 
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
-use App\Models\MatchHistory;
 use App\Models\Matches;
-use App\Models\MiniMatch;
-use App\Models\QuickMatch;
 use App\Models\Sport;
 use App\Models\VnduprHistory;
 use Carbon\Carbon;
@@ -187,8 +184,8 @@ class ClubLeaderboardService
         });
 
         $sorted = $leaderboardData->sortByDesc('vndupr_score')->values();
-        $verified = $sorted->filter(fn($item) => ($item['all_time_stats']['matches_played'] ?? 0) >= 10);
-        $unverified = $sorted->filter(fn($item) => ($item['all_time_stats']['matches_played'] ?? 0) < 10);
+        $verified = $sorted->filter(fn ($item) => ($item['all_time_stats']['matches_played'] ?? 0) >= 10);
+        $unverified = $sorted->filter(fn ($item) => ($item['all_time_stats']['matches_played'] ?? 0) < 10);
 
         $topThree = $verified->take(3)->values();
         $rest = $verified->skip(3)
@@ -200,6 +197,7 @@ class ClubLeaderboardService
             ->concat($rest)
             ->map(function ($item, $index) {
                 $item['rank'] = $index + 1;
+
                 return $item;
             });
     }
@@ -210,7 +208,7 @@ class ClubLeaderboardService
      * AFTER: 1 query per 100 users.
      *
      * @param  array<int>  $userIds
-     * @return array<int, array>  keyed by user_id
+     * @return array<int, array> keyed by user_id
      */
     private function batchFetchOverviewStats(array $userIds, int $sportId): array
     {
@@ -342,6 +340,7 @@ class ClubLeaderboardService
         }
         // Quick match block: user IDs only (JSON_CONTAINS references mh.user_id column)
         $bindings = array_merge($bindings, $userIds);
+
         return $bindings;
     }
 

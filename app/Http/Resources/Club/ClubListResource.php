@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ClubListResource extends JsonResource
 {
     use ResolvesClubMemberCount;
+
     public function toArray(Request $request): array
     {
         return [

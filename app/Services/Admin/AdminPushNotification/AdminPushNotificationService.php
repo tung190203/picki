@@ -5,20 +5,18 @@ namespace App\Services\Admin\AdminPushNotification;
 use App\Enums\AdminPushNotification\CampaignStatus;
 use App\Enums\AdminPushNotification\RecipientType;
 use App\Enums\AdminPushNotification\SendType;
+use App\Exceptions\BusinessException;
 use App\Jobs\SendAdminPushNotificationCampaignJob;
 use App\Models\AdminPushNotificationCampaign;
 use App\Models\DeviceToken;
 use App\Models\User;
 use App\Notifications\AdminPushTestNotification;
-use App\Services\Admin\AdminPushNotification\PushNotificationRecipientResolver;
 use App\Services\Admin\AuditLogService;
 use App\Services\ImageOptimizationService;
-use Illuminate\Database\Eloquent\Builder;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use App\Exceptions\BusinessException;
-use Carbon\Carbon;
 
 class AdminPushNotificationService
 {
@@ -33,6 +31,7 @@ class AdminPushNotificationService
     public function estimateRecipients(string $recipientType, array $config): int
     {
         $campaign = $this->buildDraftCampaignForEstimate($recipientType, $config);
+
         return $this->countEligibleRecipients($campaign);
     }
 
@@ -150,7 +149,7 @@ class AdminPushNotificationService
                 'content' => $content,
                 'devices_count' => $devicesCount,
             ],
-            "Sent test push notification"
+            'Sent test push notification'
         );
 
         return [
@@ -193,9 +192,10 @@ class AdminPushNotificationService
      */
     protected function buildDraftCampaignForEstimate(string $recipientType, array $config): AdminPushNotificationCampaign
     {
-        $campaign = new AdminPushNotificationCampaign();
+        $campaign = new AdminPushNotificationCampaign;
         $campaign->recipient_type = RecipientType::from($recipientType);
         $campaign->recipient_config = $config;
+
         return $campaign;
     }
 }

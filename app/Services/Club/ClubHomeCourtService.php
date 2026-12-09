@@ -4,7 +4,6 @@ namespace App\Services\Club;
 
 use App\Http\Resources\CompetitionLocationResource;
 use App\Models\Club\Club;
-use App\Models\CompetitionLocation;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -20,7 +19,9 @@ class ClubHomeCourtService
      */
     public function enrichCollection(EloquentCollection|Collection $courts, Club $club, Request $request): array
     {
-        if ($courts->isEmpty()) return [];
+        if ($courts->isEmpty()) {
+            return [];
+        }
 
         $anchor = $this->resolveAnchor($club, $request);
         $ids = $courts->pluck('id')->all();
@@ -28,6 +29,7 @@ class ClubHomeCourtService
 
         return $courts->map(function ($court) use ($anchor, $counts) {
             $pivot = $court->pivot;
+
             return [
                 'id' => (int) $court->id,
                 'competition_location_id' => (int) $court->id,
@@ -62,7 +64,7 @@ class ClubHomeCourtService
     }
 
     /**
-     * @return array<int,int>  competition_location_id => count
+     * @return array<int,int> competition_location_id => count
      */
     private function countFinishedEvents(int $clubId, array $locationIds): array
     {

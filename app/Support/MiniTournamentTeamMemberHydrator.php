@@ -21,10 +21,6 @@ class MiniTournamentTeamMemberHydrator
      * Hydrate all mini teams in a collection.
      * Đảm bảo mỗi member trong team->members có:
      *   - relation `miniTournamentParticipant` (MiniParticipant model hoặc null)
-     *
-     * @param Collection $teams
-     * @param int $miniTournamentId
-     * @return void
      */
     public static function hydrateCollection(Collection $teams, int $miniTournamentId): void
     {
@@ -65,10 +61,6 @@ class MiniTournamentTeamMemberHydrator
 
     /**
      * Hydrate a single mini team.
-     *
-     * @param MiniTeam $team
-     * @param int $miniTournamentId
-     * @return void
      */
     public static function hydrateTeam(MiniTeam $team, int $miniTournamentId): void
     {

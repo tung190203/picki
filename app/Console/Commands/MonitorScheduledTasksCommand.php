@@ -24,6 +24,7 @@ use Throwable;
 class MonitorScheduledTasksCommand extends Command
 {
     protected $signature = 'system:monitor-tasks';
+
     protected $description = 'Ghi heart-beat cho scheduler - phát hiện cron bị stuck';
 
     public function handle(): int

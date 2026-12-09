@@ -3,9 +3,9 @@
 namespace App\Services\Club;
 
 use App\Models\Club\Club;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Phase 0: Performance Profiler for Club module.
@@ -137,6 +137,7 @@ class ClubPerformanceProfiler
      * Profile a closure and return result.
      *
      * @template T
+     *
      * @param  string  $label  Phase label
      * @param  callable(): T  $callback
      * @return T
@@ -146,6 +147,7 @@ class ClubPerformanceProfiler
         $start = microtime(true);
         $result = $callback();
         $this->marks[$label] = microtime(true) - $start;
+
         return $result;
     }
 
@@ -162,6 +164,7 @@ class ClubPerformanceProfiler
         foreach ($logs as $log) {
             $total += ($log['time'] ?? 0) / 1000; // convert ms to s
         }
+
         return $total;
     }
 
@@ -171,6 +174,7 @@ class ClubPerformanceProfiler
     private function getQueryCount(): int
     {
         $current = DB::getQueryLog() ? count(DB::getQueryLog()) : 0;
+
         return max(0, $current - $this->queryCount);
     }
 
@@ -186,6 +190,7 @@ class ClubPerformanceProfiler
         if (isset($phases['serialize'])) {
             return $phases['serialize']['ms'];
         }
+
         return 0;
     }
 
@@ -197,6 +202,7 @@ class ClubPerformanceProfiler
         if (isset($phases['hydrate'])) {
             return $phases['hydrate']['ms'];
         }
+
         return 0;
     }
 
@@ -227,6 +233,7 @@ class ClubPerformanceProfiler
         if ($encodePct > 20) {
             return 'encode';
         }
+
         return 'none';
     }
 
@@ -275,6 +282,7 @@ class ClubPerformanceProfiler
         $afterQueries = DB::getQueryLog() ? count(DB::getQueryLog()) : 0;
 
         $totalMs = round($totalTime * 1000);
+
         return [
             'db_ms' => round($dbTime * 1000),
             'resource_ms' => round($resourceTime * 1000),

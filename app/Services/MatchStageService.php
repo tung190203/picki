@@ -3,20 +3,19 @@
 namespace App\Services;
 
 use App\Events\SuperAdmin\TournamentMatchUpdated;
+use App\Http\Controllers\MatchesController;
+use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\MatchStage;
 use App\Models\MatchStageMember;
-use App\Models\Matches;
+use App\Models\Participant;
 use App\Models\TeamMember;
 use App\Models\TournamentType;
 use App\Models\User;
 use App\Models\VnduprHistory;
-use App\Services\VnduprRatingEngine;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Http\Controllers\MatchesController;
-use App\Models\Participant;
-use Illuminate\Support\Collection;
 
 class MatchStageService
 {
@@ -27,10 +26,10 @@ class MatchStageService
     /**
      * Upsert stages for a rally match.
      *
-     * @param Matches $match Match đã load kèm tournamentType.tournament.
-     * @param array<int, array<string, mixed>> $stagesPayload Mảng các stage từ client, key: stage_no, cumulative_score_a, cumulative_score_b, members.
-     * @param int $actorUserId User thực hiện (chỉ để log/audit; auth đã check ở controller).
-     * @return \Illuminate\Support\Collection MatchStage collection vừa ghi.
+     * @param  Matches  $match  Match đã load kèm tournamentType.tournament.
+     * @param  array<int, array<string, mixed>>  $stagesPayload  Mảng các stage từ client, key: stage_no, cumulative_score_a, cumulative_score_b, members.
+     * @param  int  $actorUserId  User thực hiện (chỉ để log/audit; auth đã check ở controller).
+     * @return Collection MatchStage collection vừa ghi.
      *
      * @throws ValidationException Khi validate thất bại.
      */
@@ -74,7 +73,7 @@ class MatchStageService
 
             if ($cumA < 0 || $cumB < 0) {
                 throw ValidationException::withMessages([
-                    "stages.{$idx}.cumulative_score_a" => ["Điểm lũy kế phải ≥ 0."],
+                    "stages.{$idx}.cumulative_score_a" => ['Điểm lũy kế phải ≥ 0.'],
                 ]);
             }
 
@@ -101,7 +100,7 @@ class MatchStageService
                 }
                 if ($cumA < $prev['cumulative_score_a'] || $cumB < $prev['cumulative_score_b']) {
                     throw ValidationException::withMessages([
-                        "stages.{$idx}.cumulative_score_a" => ["Điểm lũy kế phải ≥ chặng trước."],
+                        "stages.{$idx}.cumulative_score_a" => ['Điểm lũy kế phải ≥ chặng trước.'],
                     ]);
                 }
             }
@@ -112,13 +111,13 @@ class MatchStageService
 
             if (!$isPlaceholder && ($stageA < 0 || $stageB < 0)) {
                 throw ValidationException::withMessages([
-                    "stages.{$idx}" => ["Điểm riêng stage phải ≥ 0."],
+                    "stages.{$idx}" => ['Điểm riêng stage phải ≥ 0.'],
                 ]);
             }
 
             if (!$isPlaceholder && $cumA === $target && $cumB === $target) {
                 throw ValidationException::withMessages([
-                    "stages.{$idx}.cumulative_score_a" => ["Cả hai đội cùng chạm mốc — không hợp lệ."],
+                    "stages.{$idx}.cumulative_score_a" => ['Cả hai đội cùng chạm mốc — không hợp lệ.'],
                 ]);
             }
 
@@ -291,12 +290,12 @@ class MatchStageService
                 $teamId = (int) ($m['team_id'] ?? 0);
                 if (!in_array($teamId, [$homeTeamId, $awayTeamId], true)) {
                     throw ValidationException::withMessages([
-                        "members.{$idx}.team_id" => ["team_id không thuộc trận đấu."],
+                        "members.{$idx}.team_id" => ['team_id không thuộc trận đấu.'],
                     ]);
                 }
                 if ($userId <= 0) {
                     throw ValidationException::withMessages([
-                        "members.{$idx}.user_id" => ["user_id bắt buộc."],
+                        "members.{$idx}.user_id" => ['user_id bắt buộc.'],
                     ]);
                 }
                 $exists = TeamMember::where('team_id', $teamId)
@@ -324,7 +323,9 @@ class MatchStageService
         } elseif ($membersPayload === null) {
             // Fallback: nếu caller không gửi members (null) -> lấy default từ team_members
             foreach ([$homeTeamId, $awayTeamId] as $teamId) {
-                if (!$teamId) continue;
+                if (!$teamId) {
+                    continue;
+                }
                 $teamMembers = TeamMember::where('team_id', $teamId)
                     ->whereNotNull('user_id')
                     ->get();
@@ -440,6 +441,7 @@ class MatchStageService
             'is_guest' => true,
             'guest_name' => $key,
         ]);
+
         return $created->id;
     }
 
@@ -520,7 +522,7 @@ class MatchStageService
      * Chỉ được sửa stage khi match.status chưa COMPLETED tổng. Sau khi tất cả stage
      * completed thì match auto COMPLETED; revision ở đây xử lý được cả khi đó.
      *
-     * @param array $newPayload ['cumulative_score_a', 'cumulative_score_b', 'members'?]
+     * @param  array  $newPayload  ['cumulative_score_a', 'cumulative_score_b', 'members'?]
      */
     public function reviseStage(Matches $match, int $stageNo, array $newPayload, int $actorUserId): MatchStage
     {

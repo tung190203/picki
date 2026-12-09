@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Helper dùng chung cho các ClubResource để tính `quantity_members`.
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  *  `_virtual_members_counted` = true. Nếu không có cờ thì đây là raw count của
  *  `withCount('activeMembers')` và vẫn phải cộng thêm CLB guest.
  *
- * @mixin \Illuminate\Http\Resources\Json\JsonResource
+ * @mixin JsonResource
  */
 trait ResolvesClubMemberCount
 {

@@ -14,9 +14,9 @@ use InvalidArgumentException;
 
 /**
  * @group Match Suggestions
- * 
+ *
  * APIs for generating match suggestions in Mini Tournaments.
- * 
+ *
  * **Business Rules:**
  * - Frontend (mobile app) is the source of truth for participant list and tier (purple/red/yellow/green).
  * - Only participants that are available for matching should be sent.
@@ -32,12 +32,12 @@ class MatchSuggestionController extends Controller
 
     /**
      * Generate match suggestion.
-     * 
+     *
      * Generate a new match suggestion based on:
      * - Participants list from Frontend (source of truth for availability and tier)
      * - Settings for fair play, balance, etc.
      * - Stats (played_count, consecutive) from Database
-     * 
+     *
      * @unauthenticated
      */
     public function generate(MatchSuggestionRequest $request, int $miniTournamentId): JsonResponse
@@ -77,10 +77,10 @@ class MatchSuggestionController extends Controller
 
     /**
      * Regenerate match suggestion.
-     * 
+     *
      * Generate a new suggestion excluding players from the previous suggestion.
      * Automatically excludes players from previous match and generates with new seed.
-     * 
+     *
      * @unauthenticated
      */
     public function regenerate(MatchSuggestionRequest $request, int $miniTournamentId): JsonResponse

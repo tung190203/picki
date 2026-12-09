@@ -41,14 +41,17 @@ class QuickMatch extends Model
     ];
 
     const STATUS_PENDING = 'pending';
+
     const STATUS_COMPLETED = 'completed';
 
     const MATCH_TYPE_RANK = 'rank';
+
     const MATCH_TYPE_CASUAL = 'casual';
 
     const DEFAULT_SPORT_ID = 1;
 
     const WINNER_TEAM_A = 'team_a';
+
     const WINNER_TEAM_B = 'team_b';
 
     public function creator(): BelongsTo
@@ -69,12 +72,14 @@ class QuickMatch extends Model
     public function teamAMembers()
     {
         $ids = $this->team_a ?? [];
+
         return User::whereIn('id', $ids)->get();
     }
 
     public function teamBMembers()
     {
         $ids = $this->team_b ?? [];
+
         return User::whereIn('id', $ids)->get();
     }
 

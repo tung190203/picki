@@ -13,6 +13,7 @@ class QuickMatchInvitationNotification extends Notification implements ShouldQue
     use Queueable;
 
     protected QuickMatch $quickMatch;
+
     protected int $invitedBy;
 
     public function __construct(QuickMatch $quickMatch, ?int $invitedBy = null)

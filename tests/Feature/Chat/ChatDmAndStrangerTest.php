@@ -2,13 +2,10 @@
 
 namespace Tests\Feature\Chat;
 
-use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
-use App\Models\Chat\UserBlock;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\User;
-use App\Services\Chat\ChatAntiSpamService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -17,6 +14,7 @@ class ChatDmAndStrangerTest extends TestCase
     use DatabaseTransactions;
 
     protected User $userA;
+
     protected User $userB;
 
     protected function setUp(): void
@@ -236,4 +234,3 @@ class ChatDmAndStrangerTest extends TestCase
         $this->assertEquals('seen', $firstMsg['status']);
     }
 }
-

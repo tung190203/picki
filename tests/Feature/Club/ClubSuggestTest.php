@@ -2,9 +2,8 @@
 
 namespace Tests\Feature\Club;
 
-use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
@@ -21,6 +20,7 @@ class ClubSuggestTest extends TestCase
     use RefreshDatabase;
 
     private const TOTAL_LIMIT = 30;
+
     private const GROUP_LIMIT = 10;
 
     private function makeUser(): User
@@ -98,6 +98,7 @@ class ClubSuggestTest extends TestCase
         foreach ($data as $it) {
             $byCat[$it['category']][] = $it;
         }
+
         return $byCat;
     }
 
@@ -220,7 +221,7 @@ class ClubSuggestTest extends TestCase
         $data = $resp->json('data');
 
         $ids = array_column($data, 'id');
-        $this->assertCount(1, array_filter($ids, fn($id) => $id === $club->id));
+        $this->assertCount(1, array_filter($ids, fn ($id) => $id === $club->id));
 
         $cats = $this->categoriesOf($data);
         $this->assertArrayHasKey('friend_in_club', $cats);

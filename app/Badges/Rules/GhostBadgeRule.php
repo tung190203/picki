@@ -3,13 +3,13 @@
 namespace App\Badges\Rules;
 
 use App\Events\MatchResultConfirmed;
+use App\Models\Badge;
 use App\Models\Matches;
 use App\Models\MiniMatch;
 use App\Models\QuickMatch;
 use App\Models\UserBadge;
 use App\Services\BadgeService;
 use Illuminate\Support\Facades\DB;
-use App\Models\Badge;
 
 class GhostBadgeRule implements BadgeRuleInterface
 {
@@ -31,7 +31,9 @@ class GhostBadgeRule implements BadgeRuleInterface
 
         // Lọc ngay xem TRẬN HIỆN TẠI có phải là trận "Ghost" không (đối thủ <= 5đ)
         if ($match instanceof Matches) {
-            if (!$match->winner_id || $match->is_bye) return;
+            if (!$match->winner_id || $match->is_bye) {
+                return;
+            }
 
             $opponentTeamId = ($match->home_team_id == $match->winner_id) ? $match->away_team_id : $match->home_team_id;
             $hasScore = DB::table('match_results')
@@ -42,7 +44,7 @@ class GhostBadgeRule implements BadgeRuleInterface
                 ->where('match_id', $match->id)
                 ->where('team_id', $opponentTeamId)
                 ->sum('score');
-            
+
             if ($hasScore && $opponentScore <= 5) {
                 $isGhostMatch = true;
                 $winnerUserIds = DB::table('team_members')
@@ -50,8 +52,10 @@ class GhostBadgeRule implements BadgeRuleInterface
                     ->pluck('user_id')->toArray();
             }
         } elseif ($match instanceof MiniMatch) {
-            if ($match->is_bye) return;
-            
+            if ($match->is_bye) {
+                return;
+            }
+
             $opponentScore = null;
             if ($match->team_win_id) {
                 $opponentScore = ($match->team_win_id == $match->team1_id) ? $match->team_2_score : $match->team_1_score;
@@ -68,11 +72,13 @@ class GhostBadgeRule implements BadgeRuleInterface
             }
         } elseif ($match instanceof QuickMatch) {
             $winnerSide = $match->winner; // 'team_a' or 'team_b'
-            if (!$winnerSide) return;
+            if (!$winnerSide) {
+                return;
+            }
 
             $loserSide = ($winnerSide == 'team_a') ? 'team_b' : 'team_a';
             $scoreData = is_string($match->score) ? json_decode($match->score, true) : $match->score;
-            
+
             if (is_array($scoreData) && isset($scoreData[$loserSide])) {
                 $opponentScore = 0;
                 foreach ($scoreData[$loserSide] as $s) {
@@ -96,10 +102,14 @@ class GhostBadgeRule implements BadgeRuleInterface
         $badgeService = app(BadgeService::class);
         $badgeCode = $this->badgeCode();
         $badge = Badge::where('code', $badgeCode)->first();
-        if (!$badge) return;
+        if (!$badge) {
+            return;
+        }
 
         foreach ($winnerUserIds as $userId) {
-            if (!$userId) continue;
+            if (!$userId) {
+                continue;
+            }
 
             // Kiểm tra nhanh xem đã có huy hiệu này chưa
             if (UserBadge::where('user_id', $userId)->where('badge_id', $badge->id)->exists()) {
@@ -108,7 +118,7 @@ class GhostBadgeRule implements BadgeRuleInterface
 
             // Đếm chuỗi thắng "Ghost" liên tiếp của user này
             $ghostStreak = $this->calculateCurrentGhostStreak((int) $userId);
-            
+
             if ($ghostStreak >= 20) {
                 $badgeService->awardBadge((int) $userId, $badgeCode);
             }

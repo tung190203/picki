@@ -17,7 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('user_id');
             $table->enum('status', ['invited', 'accepted', 'declined', 'attended', 'absent'])->default('invited');
             $table->timestamps();
-            
+
             $table->foreign('club_activity_id')->references('id')->on('club_activities')->onDelete('cascade');
             $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
             $table->unique(['club_activity_id', 'user_id']);

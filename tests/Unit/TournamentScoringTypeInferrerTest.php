@@ -13,7 +13,7 @@ class TournamentScoringTypeInferrerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->svc = new TournamentScoringTypeInferrer();
+        $this->svc = new TournamentScoringTypeInferrer;
     }
 
     // -------------------------------------------------------------------------

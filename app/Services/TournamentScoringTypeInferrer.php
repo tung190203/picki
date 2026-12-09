@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 class TournamentScoringTypeInferrer
 {
     public const SIDE_OUT = 'side_out';
+
     public const RALLY = 'rally';
 
     /** Allowed values for `tournaments.player_per_team`. */
@@ -29,10 +30,13 @@ class TournamentScoringTypeInferrer
     public const RALLY_PLAYER_THRESHOLD = 3;
 
     public const MIN_STAGES = 2;
+
     public const MAX_STAGES = 5;
+
     public const MIN_STAGE_GAP = 5;
 
     public const DEFAULT_STAGES = 3;
+
     public const DEFAULT_STAGE_VALUES = [10, 20, 30];
 
     /**
@@ -43,6 +47,7 @@ class TournamentScoringTypeInferrer
         if ($playerPerTeam < self::RALLY_PLAYER_THRESHOLD) {
             return self::SIDE_OUT;
         }
+
         return self::RALLY;
     }
 
@@ -65,6 +70,7 @@ class TournamentScoringTypeInferrer
         for ($i = 0; $i < self::MAX_STAGES; $i++) {
             $full[] = self::DEFAULT_STAGE_VALUES[0] + ($i * 10);
         }
+
         return array_values(array_slice($full, 0, $count));
     }
 
@@ -78,7 +84,7 @@ class TournamentScoringTypeInferrer
      *  - consecutive diff >= MIN_STAGE_GAP
      *
      * @param  array<int, mixed>  $stagePoints
-     * @return array<int, int>   The validated, normalized array.
+     * @return array<int, int> The validated, normalized array.
      *
      * @throws ValidationException
      */
@@ -89,14 +95,14 @@ class TournamentScoringTypeInferrer
         if ($count < self::MIN_STAGES) {
             throw ValidationException::withMessages([
                 'match_rules.stage_points' => [
-                    "Số chặng tối thiểu là " . self::MIN_STAGES . " (hiện tại: {$count}).",
+                    'Số chặng tối thiểu là ' . self::MIN_STAGES . " (hiện tại: {$count}).",
                 ],
             ]);
         }
         if ($count > self::MAX_STAGES) {
             throw ValidationException::withMessages([
                 'match_rules.stage_points' => [
-                    "Số chặng tối đa là " . self::MAX_STAGES . " (hiện tại: {$count}).",
+                    'Số chặng tối đa là ' . self::MAX_STAGES . " (hiện tại: {$count}).",
                 ],
             ]);
         }
@@ -106,7 +112,7 @@ class TournamentScoringTypeInferrer
             if (!is_numeric($value) || (int) $value != $value) {
                 throw ValidationException::withMessages([
                     "match_rules.stage_points.{$idx}" => [
-                        "Mốc điểm chặng " . ($idx + 1) . " phải là số nguyên.",
+                        'Mốc điểm chặng ' . ($idx + 1) . ' phải là số nguyên.',
                     ],
                 ]);
             }
@@ -114,7 +120,7 @@ class TournamentScoringTypeInferrer
             if ($intVal < 1) {
                 throw ValidationException::withMessages([
                     "match_rules.stage_points.{$idx}" => [
-                        "Mốc điểm chặng " . ($idx + 1) . " phải ≥ 1.",
+                        'Mốc điểm chặng ' . ($idx + 1) . ' phải ≥ 1.',
                     ],
                 ]);
             }
@@ -127,15 +133,15 @@ class TournamentScoringTypeInferrer
             if ($curr <= $prev) {
                 throw ValidationException::withMessages([
                     'match_rules.stage_points' => [
-                        "Các mốc điểm phải tăng nghiêm ngặt (chặng " . ($i + 1) . " ≤ chặng {$i}).",
+                        'Các mốc điểm phải tăng nghiêm ngặt (chặng ' . ($i + 1) . " ≤ chặng {$i}).",
                     ],
                 ]);
             }
             if (($curr - $prev) < self::MIN_STAGE_GAP) {
                 throw ValidationException::withMessages([
                     'match_rules.stage_points' => [
-                        "Khoảng cách tối thiểu giữa hai mốc liền kề là " . self::MIN_STAGE_GAP
-                            . " điểm (chặng " . ($i + 1) . " - chặng {$i} = " . ($curr - $prev) . ").",
+                        'Khoảng cách tối thiểu giữa hai mốc liền kề là ' . self::MIN_STAGE_GAP
+                            . ' điểm (chặng ' . ($i + 1) . " - chặng {$i} = " . ($curr - $prev) . ').',
                     ],
                 ]);
             }

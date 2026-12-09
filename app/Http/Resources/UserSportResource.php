@@ -42,10 +42,10 @@ class UserSportResource extends JsonResource
         }
 
         return [
-            'sport_id'   => $this->sport_id,
+            'sport_id' => $this->sport_id,
             'sport_icon' => $this->relationLoaded('sport') ? optional($this->sport)->icon : null,
             'sport_name' => $this->relationLoaded('sport') ? optional($this->sport)->name : null,
-            'scores'     => $formattedScores,
+            'scores' => $formattedScores,
             'total_matches' => $stats['total_matches'],
             'total_tournaments' => $stats['total_tournaments'],
             'total_mini_tournaments' => $stats['total_mini_tournaments'],
@@ -64,6 +64,7 @@ class UserSportResource extends JsonResource
             if (in_array($type, ['dupr_score', 'spcn_score'])) {
                 return null;
             }
+
             return 0;
         }
 

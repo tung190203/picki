@@ -17,10 +17,10 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->tinyInteger('role')->nullable();
             $table->timestamps();
-        
+
             $table->unique(['mini_tournament_id', 'user_id', 'role']);
         });
-    }        
+    }
 
     /**
      * Reverse the migrations.

@@ -22,7 +22,7 @@ return new class extends Migration
             $table->enum('status', ['pending', 'paid', 'failed'])->default('pending');
             $table->timestamp('paid_at')->nullable();
             $table->timestamps();
-            
+
             $table->foreign('club_id')->references('id')->on('clubs')->onDelete('cascade');
             $table->foreign('club_monthly_fee_id')->references('id')->on('club_monthly_fees')->onDelete('cascade');
             $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');

@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
 class MiniTournament extends Model
 {
     use HasFactory, Notifiable, SoftDeletes;
+
     protected $fillable = [
         'poster',
         'created_by',
@@ -90,8 +91,11 @@ class MiniTournament extends Model
 
     // Play Mode: 1=casual, 2=competition, 3=practice
     const PLAY_MODE_CASUAL = 1;
+
     const PLAY_MODE_COMPETITION = 2;
+
     const PLAY_MODE_PRACTICE = 3;
+
     const PLAY_MODE = [
         self::PLAY_MODE_CASUAL,
         self::PLAY_MODE_COMPETITION,
@@ -100,17 +104,24 @@ class MiniTournament extends Model
 
     // Format: 1=single, 2=double, 3=mens_doubles, 4=womens_doubles, 5=mixed
     const FORMAT_SINGLE = 1;
+
     const FORMAT_DOUBLE = 2;
+
     const FORMAT_MENS_DOUBLES = 3;
+
     const FORMAT_WOMENS_DOUBLES = 4;
+
     const FORMAT_MIXED = 5;
+
     const FORMAT = [
         self::FORMAT_SINGLE,
         self::FORMAT_DOUBLE,
     ];
 
     const MALE = 1;
+
     const FEMALE = 2;
+
     const MIXED = 3;
 
     const GENDER = [
@@ -120,9 +131,13 @@ class MiniTournament extends Model
     ];
 
     const STATUS_DRAFT = 1;
+
     const STATUS_OPEN = 2;
+
     const STATUS_CLOSED = 3;
+
     const STATUS_CANCELLED = 4;
+
     const STATUS = [
         self::STATUS_DRAFT,
         self::STATUS_OPEN,
@@ -132,8 +147,11 @@ class MiniTournament extends Model
 
     // Age group constants
     const ALL_AGES = 1;
+
     const YOUTH = 2; // dưới 18
+
     const ADULT = 3; // 18-55
+
     const SENIOR = 4; // trên 55
 
     const AGE_GROUPS = [
@@ -145,27 +163,35 @@ class MiniTournament extends Model
 
     // Fee settings constants
     const HAS_FEE_FALSE = false;
+
     const HAS_FEE_TRUE = true;
 
     const AUTO_SPLIT_FALSE = false;
+
     const AUTO_SPLIT_TRUE = true;
 
     // Match Format constants (Round Robin session)
     const MATCH_FORMAT_STANDARD = 'standard';
+
     const MATCH_FORMAT_PARTNER_ROTATION = 'partner_rotation';
+
     const MATCH_FORMAT_MIXED_GENDER = 'mixed_gender';
+
     const MATCH_FORMAT_RANK_PAIRING = 'rank_pairing';
 
     // Session Status constants
     const SESSION_STATUS_PENDING_GROUP = 'pending_group';
+
     const SESSION_STATUS_READY = 'ready';
+
     const SESSION_STATUS_ONGOING = 'ongoing';
+
     const SESSION_STATUS_FINISHED = 'finished';
 
     // Gender constants
     public function getGenderTextAttribute(): string
     {
-        return match($this->attributes['gender'] ?? $this->gender) {
+        return match ($this->attributes['gender'] ?? $this->gender) {
             self::MALE => 'Nam',
             self::FEMALE => 'Nữ',
             self::MIXED => 'Nam nữ',
@@ -180,6 +206,7 @@ class MiniTournament extends Model
             self::PLAY_MODE_COMPETITION => 'competition',
             self::PLAY_MODE_PRACTICE => 'practice',
         ];
+
         return $map[$value] ?? $value;
     }
 
@@ -192,12 +219,13 @@ class MiniTournament extends Model
             self::FORMAT_WOMENS_DOUBLES => 'womens_doubles',
             self::FORMAT_MIXED => 'mixed',
         ];
+
         return $map[$value] ?? $value;
     }
 
     public function getPlayModeTextAttribute(): string
     {
-        return match($this->play_mode) {
+        return match ($this->play_mode) {
             self::PLAY_MODE_CASUAL => 'Vui vẻ',
             self::PLAY_MODE_COMPETITION => 'Thi đấu',
             self::PLAY_MODE_PRACTICE => 'Luyện tập',
@@ -207,7 +235,7 @@ class MiniTournament extends Model
 
     public function getFormatTextAttribute(): string
     {
-        return match($this->format) {
+        return match ($this->format) {
             self::FORMAT_SINGLE => 'Đánh đơn',
             self::FORMAT_DOUBLE => 'Đánh đôi',
             self::FORMAT_MENS_DOUBLES => 'Đánh đôi nam',
@@ -302,6 +330,7 @@ class MiniTournament extends Model
             if ($participantCount > 0) {
                 return round($this->fee_amount / $participantCount);
             }
+
             return null;
         }
 
@@ -327,7 +356,7 @@ class MiniTournament extends Model
 
     public function getStatusTextAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             self::STATUS_DRAFT => 'Nháp',
             self::STATUS_OPEN => 'Mở',
             self::STATUS_CLOSED => 'Đóng',
@@ -354,10 +383,11 @@ class MiniTournament extends Model
                 ->where('round', $maxRound)
                 ->where('participant_win_id', '!=', null)
                 ->first();
+
             return $finalMatch !== null;
         }
 
-        return $matches->every(fn($m) => $m->status === 'completed');
+        return $matches->every(fn ($m) => $m->status === 'completed');
     }
 
     public function participants()
@@ -539,6 +569,7 @@ class MiniTournament extends Model
     {
         if (!$value) {
             $this->attributes['recurring_schedule'] = null;
+
             return;
         }
 
@@ -682,8 +713,7 @@ class MiniTournament extends Model
     {
         // Backward-compat alias của hasAdmin() — ROLE_ORGANIZER == ROLE_ADMIN == 1
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
                 && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_ADMIN
         );
     }
@@ -696,8 +726,7 @@ class MiniTournament extends Model
     public function hasBtc(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
                 && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_STAFF
         );
     }
@@ -705,8 +734,7 @@ class MiniTournament extends Model
     public function hasReferee(int $userId): bool
     {
         return $this->staff->contains(
-            fn($staff) =>
-            (int) $staff->pivot->user_id === $userId
+            fn ($staff) => (int) $staff->pivot->user_id === $userId
                 && (int) $staff->pivot->role === MiniTournamentStaff::ROLE_REFEREE
         );
     }
@@ -751,6 +779,7 @@ class MiniTournament extends Model
         }
 
         $club = $this->relationLoaded('club') ? $this->club : $this->club()->first();
+
         return $club ? $club->canManage($userId) : false;
     }
 
@@ -801,25 +830,25 @@ class MiniTournament extends Model
         return $query
             ->when(
                 !empty($filter['sport_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'sport',
-                    fn($sq) => $sq->where('id', $filter['sport_id'])
+                    fn ($sq) => $sq->where('id', $filter['sport_id'])
                 )
             )
             ->when(
                 !empty($filter['competition_location_id']),
-                fn($q) => $q->where('competition_location_id', $filter['competition_location_id'])
+                fn ($q) => $q->where('competition_location_id', $filter['competition_location_id'])
             )
             ->when(
                 !empty($filter['location_id']),
-                fn($q) => $q->whereHas(
+                fn ($q) => $q->whereHas(
                     'competitionLocation',
-                    fn($lq) => $lq->where('location_id', $filter['location_id'])
+                    fn ($lq) => $lq->where('location_id', $filter['location_id'])
                 )
             )
             ->when(
                 !empty($filter['keyword']),
-                fn($q) => $q->where(function ($kq) use ($filter) {
+                fn ($q) => $q->where(function ($kq) use ($filter) {
                     $kq->where('mini_tournaments.name', 'like', '%' . $filter['keyword'] . '%')
                         ->orWhereHas('competitionLocation', function ($locSub) use ($filter) {
                             $locSub->where('competition_locations.name', 'like', '%' . $filter['keyword'] . '%')
@@ -829,9 +858,9 @@ class MiniTournament extends Model
             )
             ->when(
                 !empty($filter['date_from']),
-                fn($q) => $q->whereBetween('start_time', [
+                fn ($q) => $q->whereBetween('start_time', [
                     Carbon::parse($filter['date_from'])->startOfDay(),
-                    Carbon::parse($filter['date_from'])->endOfDay()
+                    Carbon::parse($filter['date_from'])->endOfDay(),
                 ])
             )
             ->when(
@@ -933,7 +962,7 @@ class MiniTournament extends Model
             ->when(
                 !empty($filter['play_mode']) && is_array($filter['play_mode']),
                 function ($q) use ($filter) {
-                    $modes = collect($filter['play_mode'])->map(fn($m) => match ($m) {
+                    $modes = collect($filter['play_mode'])->map(fn ($m) => match ($m) {
                         'casual' => 1, 'competition' => 2, 'practice' => 3,
                         default => null,
                     })->filter()->values()->all();
@@ -945,7 +974,7 @@ class MiniTournament extends Model
             ->when(
                 !empty($filter['gender']) && is_array($filter['gender']),
                 function ($q) use ($filter) {
-                    $genders = collect($filter['gender'])->map(fn($g) => match ($g) {
+                    $genders = collect($filter['gender'])->map(fn ($g) => match ($g) {
                         'male' => 1, 'female' => 2, 'mixed' => 3,
                         default => null,
                     })->filter()->values()->all();
@@ -1020,10 +1049,10 @@ class MiniTournament extends Model
         return match ($timeFilter) {
             'mine' => $query->where(function ($q) use ($userId) {
                 $q->where('created_by', $userId)
-                    ->orWhereHas('miniTournamentStaffs', fn($s) => $s
+                    ->orWhereHas('miniTournamentStaffs', fn ($s) => $s
                         ->where('user_id', $userId)
                         ->where('role', MiniTournamentStaff::ROLE_ORGANIZER))
-                    ->orWhereHas('participants', fn($p) => $p->where('user_id', $userId)->whereNull('declined_at'));
+                    ->orWhereHas('participants', fn ($p) => $p->where('user_id', $userId)->whereNull('declined_at'));
             }),
             'today' => $query->whereDate('start_time', now()->toDateString()),
             'this_week' => $query->whereBetween('start_time', [
@@ -1040,13 +1069,13 @@ class MiniTournament extends Model
 
     public function scopeNearBy($query, $lat, $lng, float $radiusKm)
     {
-        $haversine = "(6371 * acos(
+        $haversine = '(6371 * acos(
             cos(radians(?))
             * cos(radians(competition_locations.latitude))
             * cos(radians(competition_locations.longitude) - radians(?))
             + sin(radians(?))
             * sin(radians(competition_locations.latitude))
-        ))";
+        ))';
 
         return $query
             ->leftJoin('competition_locations', 'competition_locations.id', '=', 'mini_tournaments.competition_location_id')
@@ -1073,7 +1102,7 @@ class MiniTournament extends Model
         return $query
             ->leftJoin('competition_locations', 'competition_locations.id', '=', 'mini_tournaments.competition_location_id')
             ->select('mini_tournaments.*')
-            ->selectRaw("
+            ->selectRaw('
                 (
                     6371 * acos(
                         cos(radians(?))
@@ -1083,7 +1112,7 @@ class MiniTournament extends Model
                         * sin(radians(competition_locations.latitude))
                     )
                 ) AS distance
-            ", [$lat, $lng, $lat])
+            ', [$lat, $lng, $lat])
             ->orderByRaw('competition_locations.latitude IS NULL OR competition_locations.longitude IS NULL')
             ->orderBy('distance', 'asc');
     }
@@ -1106,6 +1135,7 @@ class MiniTournament extends Model
         }
 
         $data = json_decode($value, true);
+
         return $data && isset($data['period']) ? $data : null;
     }
 
@@ -1137,6 +1167,7 @@ class MiniTournament extends Model
         if (!$schedule || empty($schedule['recurring_date'])) {
             return null;
         }
+
         return $this->parseDate($schedule['recurring_date']);
     }
 
@@ -1154,7 +1185,7 @@ class MiniTournament extends Model
         $fromDate = $fromDate ?? Carbon::now();
         $period = $schedule['period'];
 
-        return match($period) {
+        return match ($period) {
             'weekly' => $this->calculateNextWeeklyOccurrence($fromDate, $schedule['week_days'] ?? []),
             'monthly' => $this->calculateNextMonthlyOccurrence($fromDate, $schedule['recurring_date'] ?? null),
             'quarterly' => $this->calculateNextQuarterlyOccurrence($fromDate, $schedule['recurring_date'] ?? null),
@@ -1176,11 +1207,13 @@ class MiniTournament extends Model
         foreach ($weekDays as $targetDay) {
             if ($targetDay > $currentDayOfWeek) {
                 $daysToAdd = $targetDay - $currentDayOfWeek;
+
                 return $fromDate->copy()->addDays($daysToAdd)->setTimeFromTimeString($timeString);
             }
         }
 
         $daysToAdd = 7 - $currentDayOfWeek + $weekDays[0];
+
         return $fromDate->copy()->addDays($daysToAdd)->setTimeFromTimeString($timeString);
     }
 
@@ -1323,7 +1356,7 @@ class MiniTournament extends Model
 
         // Check if any matches exist (regardless of current format)
         $hasMatches = $this->matches()->exists();
-        
+
         // If no matches at all, allow changing format
         if (!$hasMatches) {
             return true;
@@ -1337,6 +1370,7 @@ class MiniTournament extends Model
                 ->where('team_win_id', '!=', null)
                 ->where('is_bye', false)
                 ->exists();
+
             return !$hasRealResults;
         }
 

@@ -97,8 +97,9 @@ class RevertGuestMatchVnduprScores extends Command
         $matches = $query->get();
 
         return $matches->filter(function ($match) {
-            $homeHasGuest = $match->homeTeam->members->contains(fn($m) => $m->is_guest ?? false);
-            $awayHasGuest = $match->awayTeam->members->contains(fn($m) => $m->is_guest ?? false);
+            $homeHasGuest = $match->homeTeam->members->contains(fn ($m) => $m->is_guest ?? false);
+            $awayHasGuest = $match->awayTeam->members->contains(fn ($m) => $m->is_guest ?? false);
+
             return $homeHasGuest || $awayHasGuest;
         });
     }
@@ -138,6 +139,7 @@ class RevertGuestMatchVnduprScores extends Command
     {
         if (empty($userIds)) {
             $this->info('Khong co user nao can recalculate.');
+
             return;
         }
 

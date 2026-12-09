@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('mini_tournaments', function (Blueprint $table) {
-            $table->tinyInteger('age_group')->default(1)->comment('1: All Ages, 2: Youth, 3: Adult, 4: Senior'); 
+            $table->tinyInteger('age_group')->default(1)->comment('1: All Ages, 2: Youth, 3: Adult, 4: Senior');
             $table->dropColumn(['min_age', 'max_age']);
-            $table->enum('fee', ['none','free', 'auto_split', 'per_person'])->default('none')->after('is_private');
+            $table->enum('fee', ['none', 'free', 'auto_split', 'per_person'])->default('none')->after('is_private');
             $table->unsignedBigInteger('prize_pool')->default(0)->after('fee_amount');
             $table->tinyInteger('lock_cancellation')->default(1)->change();
             $table->dropForeign(['created_by']);

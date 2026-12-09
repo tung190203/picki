@@ -34,13 +34,13 @@ return new class extends Migration
             $name = $fk->CONSTRAINT_NAME;
             try {
                 DB::statement("ALTER TABLE `match_results` DROP FOREIGN KEY `{$name}`");
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // FK không tồn tại -> bỏ qua, index mồ côi vẫn được xử lý bên dưới.
             }
         }
 
         // Bỏ index mồ côi (FK đã drop nhưng index còn) -> mới drop được cột.
-        foreach (DB::select("SHOW INDEX FROM `match_results`") as $index) {
+        foreach (DB::select('SHOW INDEX FROM `match_results`') as $index) {
             $indexName = $index->Key_name ?? null;
             if (!$indexName || $indexName === 'PRIMARY') {
                 continue;
@@ -61,7 +61,7 @@ return new class extends Migration
             if ($usesParticipant) {
                 try {
                     DB::statement("ALTER TABLE `match_results` DROP INDEX `{$indexName}`");
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     // Index đã bị drop -> bỏ qua.
                 }
             }
@@ -69,7 +69,7 @@ return new class extends Migration
 
         try {
             DB::statement('ALTER TABLE `match_results` DROP COLUMN `participant_id`');
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Đã drop rồi -> bỏ qua.
         }
     }

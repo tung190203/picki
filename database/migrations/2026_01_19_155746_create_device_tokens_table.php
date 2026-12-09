@@ -19,7 +19,7 @@ return new class extends Migration
             $table->boolean('is_enabled')->default(true);
             $table->timestamp('last_seen_at')->nullable();
             $table->timestamps();
-        });        
+        });
     }
 
     /**

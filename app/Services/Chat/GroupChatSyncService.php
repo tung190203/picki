@@ -2,17 +2,17 @@
 
 namespace App\Services\Chat;
 
+use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
 use App\Models\Chat\ConversationParticipant;
 use App\Models\Club\Club;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentMessage;
 use App\Models\Tournament;
+use App\Models\TournamentMessage;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use App\Models\Chat\ChatMessage;
-use App\Models\MiniTournamentMessage;
-use App\Models\TournamentMessage;
 
 class GroupChatSyncService
 {

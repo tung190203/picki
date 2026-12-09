@@ -3,8 +3,8 @@
 namespace Tests\Feature\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\Club\ClubRecurringSchedule;
@@ -40,6 +40,7 @@ class HomeCourtsAndSchedulesTest extends TestCase
             'membership_status' => ClubMembershipStatus::Joined->value,
             'status' => ClubMemberStatus::Active->value,
         ]);
+
         return $club;
     }
 

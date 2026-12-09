@@ -22,7 +22,6 @@ use App\Http\Controllers\Club\ClubActivityController;
 use App\Http\Requests\StoreMiniTournamentRequest;
 use App\Http\Requests\UpdateMiniTournamentRequest;
 use App\Http\Resources\ListMiniTournamentResource;
-use App\Http\Resources\MiniParticipantPaymentResource;
 use App\Http\Resources\MiniParticipantResource;
 use App\Http\Resources\MiniTournamentResource;
 use App\Jobs\SendPushJob;
@@ -36,7 +35,6 @@ use App\Models\CompetitionLocation;
 use App\Models\Follow;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
-use App\Models\MiniParticipantPayment;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
@@ -45,9 +43,6 @@ use App\Models\User;
 use App\Notifications\ClubTournamentCreatedNotification;
 use App\Notifications\MiniTournamentCancelledNotification;
 use App\Notifications\MiniTournamentInvitationNotification;
-use App\Notifications\PaymentConfirmedNotification;
-use App\Notifications\PaymentRejectedNotification;
-use App\Notifications\PaymentReminderNotification;
 use App\Services\Admin\AuditLogService;
 use App\Services\Club\ClubFundContributionService;
 use App\Services\EventEditGuardService;
@@ -63,8 +58,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 class MiniTournamentController extends Controller
@@ -72,8 +65,7 @@ class MiniTournamentController extends Controller
     public function __construct(
         protected MiniTournamentService $tournamentService,
         protected ClubFundContributionService $fundContributionService,
-    ) {
-    }
+    ) {}
 
     /**
      * Sau khi cập nhật check-in ở mini_participants, đồng thời cập nhật
@@ -129,7 +121,7 @@ class MiniTournamentController extends Controller
         $miniTournament = $this->tournamentService->createTournament($data, Auth::id());
         // Dùng syncWithoutDetaching để tránh lỗi trùng khi recurring tạo occurrence
         $miniTournament->staff()->syncWithoutDetaching([
-            Auth::id() => ['role' => MiniTournamentStaff::ROLE_ORGANIZER]
+            Auth::id() => ['role' => MiniTournamentStaff::ROLE_ORGANIZER],
         ]);
 
         if ($request->has('invite_user')) {
@@ -169,6 +161,7 @@ class MiniTournamentController extends Controller
                     $currentBalance = (float) ($club->mainWallet?->balance ?? 0);
                     if ($currentBalance < $feeAmount) {
                         $miniTournament->forceDelete();
+
                         return ResponseHelper::error('Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount) . 'đ). Vui lòng nạp thêm quỹ.', 422);
                     }
 
@@ -311,6 +304,7 @@ class MiniTournamentController extends Controller
 
         return ResponseHelper::success(new MiniTournamentResource($miniTournament), 'Tạo kèo đấu thành công', 201);
     }
+
     /**
      * danh sách mini tournament
      */
@@ -320,7 +314,7 @@ class MiniTournamentController extends Controller
             'sport_id' => 'sometimes|integer|exists:sports,id',
             'status' => 'sometimes|in:upcoming,ongoing,completed,cancelled',
             'per_page' => 'sometimes|integer|min:1|max:200',
-            'keyword'  => 'nullable|string'
+            'keyword' => 'nullable|string',
         ]);
         $nowVN = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
         $query = MiniTournament::withFullRelations();
@@ -339,10 +333,10 @@ class MiniTournamentController extends Controller
 
             $query->where(function ($q) use ($kw) {
                 $q->where('mini_tournaments.name', 'LIKE', "%{$kw}%")
-                  ->orWhereHas('competitionLocation', function ($loc) use ($kw) {
-                      $loc->where('competition_locations.name', 'LIKE', "%{$kw}%")
-                          ->orWhere('competition_locations.address', 'LIKE', "%{$kw}%");
-                  });
+                    ->orWhereHas('competitionLocation', function ($loc) use ($kw) {
+                        $loc->where('competition_locations.name', 'LIKE', "%{$kw}%")
+                            ->orWhere('competition_locations.address', 'LIKE', "%{$kw}%");
+                    });
             });
         }
 
@@ -405,6 +399,7 @@ class MiniTournamentController extends Controller
 
         return ResponseHelper::success($data, 'Lấy danh sách kèo đấu thành công', 200, $meta);
     }
+
     /**
      * chi tiết mini tournament
      */
@@ -424,6 +419,7 @@ class MiniTournamentController extends Controller
 
         return ResponseHelper::success(new MiniTournamentResource($miniTournament), 'Lấy thông tin chi tiết kèo đấu thành công');
     }
+
     /**
      * cập nhật mini tournament
      */
@@ -494,6 +490,7 @@ class MiniTournamentController extends Controller
 
             try {
                 $updatedTournament = $this->tournamentService->updateTournamentAsNewSeries($miniTournament, $data, Auth::id());
+
                 return ResponseHelper::success(
                     new MiniTournamentResource($updatedTournament->loadFullRelations()),
                     'Cập nhật chuỗi kèo đấu thành công'
@@ -658,7 +655,7 @@ class MiniTournamentController extends Controller
     {
         $miniTournament = MiniTournament::with(['participants', 'miniTournamentStaffs'])->find($id);
 
-        if(!$miniTournament) {
+        if (!$miniTournament) {
             return ResponseHelper::error('Kèo đấu không tồn tại', 404);
         }
 
@@ -689,7 +686,7 @@ class MiniTournamentController extends Controller
             ->pluck('user_id')
             ->filter()
             ->unique()
-            ->reject(fn($userId) => in_array((int)$userId, $organizerIds, true))
+            ->reject(fn ($userId) => in_array((int) $userId, $organizerIds, true))
             ->values()
             ->toArray();
 
@@ -732,7 +729,6 @@ class MiniTournamentController extends Controller
         return ResponseHelper::success(null, 'Xoá kèo đấu thành công');
     }
 
-
     private function syncParticipantsPaymentStatus(MiniTournament $miniTournament, bool $isNowPaid): void
     {
         $this->tournamentService->syncParticipantsPaymentStatus($miniTournament, $isNowPaid);
@@ -774,6 +770,7 @@ class MiniTournamentController extends Controller
 
         try {
             $count = $this->tournamentService->cancelRecurrenceSeries((string) $tournamentId, $userId);
+
             return ResponseHelper::success(
                 ['deleted_count' => $count],
                 'Đã xóa các kèo hợp lệ trong chuỗi lặp lại',
@@ -789,8 +786,8 @@ class MiniTournamentController extends Controller
     /**
      * Format schedule rounds với thông tin user cho partner_rotation matches.
      *
-     * @param array $rounds
-     * @param Collection $participants
+     * @param  array  $rounds
+     * @param  Collection  $participants
      * @return array
      */
     /**
@@ -799,7 +796,7 @@ class MiniTournamentController extends Controller
      */
     private function createMiniTeam(array $playerIds, int $miniTournamentId, array $participantUserMap): int
     {
-        $userIds = array_map(fn($pid) => $participantUserMap[$pid] ?? $pid, $playerIds);
+        $userIds = array_map(fn ($pid) => $participantUserMap[$pid] ?? $pid, $playerIds);
         $team = MiniTeam::create([
             'name' => MiniTeamNameBuilder::buildFromUserIds($userIds, $miniTournamentId),
             'mini_tournament_id' => $miniTournamentId,
@@ -811,6 +808,7 @@ class MiniTournamentController extends Controller
                 'is_guest' => false,
             ]);
         }
+
         return $team->id;
     }
 
@@ -825,6 +823,7 @@ class MiniTournamentController extends Controller
         if (!isset($this->miniTeamCache[$key])) {
             $this->miniTeamCache[$key] = $this->createMiniTeam($playerIds, $miniTournamentId, $participantUserMap);
         }
+
         return $this->miniTeamCache[$key];
     }
 
@@ -851,6 +850,7 @@ class MiniTournamentController extends Controller
             foreach ($loadedTeams as $team) {
                 $members = $team->members->map(function ($member) {
                     $user = $member->relationLoaded('user') ? $member->user : null;
+
                     return [
                         'id' => $member->user_id,
                         'full_name' => $user?->full_name ?? ($member->is_guest ? 'Guest' : 'Unknown'),
@@ -866,7 +866,9 @@ class MiniTournamentController extends Controller
             }
 
             foreach ($rounds as &$round) {
-                if (!isset($round['matches'])) continue;
+                if (!isset($round['matches'])) {
+                    continue;
+                }
                 foreach ($round['matches'] as &$match) {
                     $roundNumber = $round['round_number'];
 
@@ -928,7 +930,9 @@ class MiniTournamentController extends Controller
         } else {
             // Single format
             foreach ($rounds as &$round) {
-                if (!isset($round['matches'])) continue;
+                if (!isset($round['matches'])) {
+                    continue;
+                }
                 foreach ($round['matches'] as &$match) {
                     $p1Id = $match['participant1_id'] ?? null;
                     $p2Id = $match['participant2_id'] ?? null;
@@ -1103,10 +1107,12 @@ class MiniTournamentController extends Controller
         foreach ($participants as $participant) {
             if (!$participant->is_confirmed) {
                 $skippedIds[] = $participant->id;
+
                 continue;
             }
             if ($participant->checked_in_at) {
                 $skippedIds[] = $participant->id;
+
                 continue;
             }
 
@@ -1270,14 +1276,17 @@ class MiniTournamentController extends Controller
         foreach ($participants as $participant) {
             if (!$participant->is_confirmed) {
                 $skipped[] = ['participant_id' => $participant->id, 'reason' => 'not_confirmed'];
+
                 continue;
             }
             if ($participant->is_absent) {
                 $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_absent'];
+
                 continue;
             }
             if ($participant->checked_in_at) {
                 $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_checked_in'];
+
                 continue;
             }
 
@@ -1378,7 +1387,7 @@ class MiniTournamentController extends Controller
         foreach ($confirmedParticipants as $p) {
             $participantUserMap[$p->id] = $p->user_id;
         }
-        $scheduler = new RoundRobinSchedulerService();
+        $scheduler = new RoundRobinSchedulerService;
         $schedule = null;
 
         $isDouble = $miniTournament->format === 'double';
@@ -1504,6 +1513,7 @@ class MiniTournamentController extends Controller
                             $matchesToInsert[$matchOffset]['is_bye'] = true;
                             $matchesToInsert[$matchOffset]['status'] = MiniMatch::STATUS_COMPLETED;
                             $matchOffset++;
+
                             continue;
                         }
 
@@ -1533,12 +1543,13 @@ class MiniTournamentController extends Controller
                             $matchesToInsert[$matchOffset]['is_bye'] = true;
                             $matchesToInsert[$matchOffset]['status'] = MiniMatch::STATUS_COMPLETED;
                             $matchOffset++;
+
                             continue;
                         }
 
                         // Build team name from user names
-                        $team1UserIds = array_map(fn($pid) => $participantUserMap[$pid] ?? $pid, $match['team1_players']);
-                        $team2UserIds = array_map(fn($pid) => $participantUserMap[$pid] ?? $pid, $match['team2_players']);
+                        $team1UserIds = array_map(fn ($pid) => $participantUserMap[$pid] ?? $pid, $match['team1_players']);
+                        $team2UserIds = array_map(fn ($pid) => $participantUserMap[$pid] ?? $pid, $match['team2_players']);
 
                         // Team 1: members in team1_players
                         $key1 = implode('-', $match['team1_players']);
@@ -1732,7 +1743,7 @@ class MiniTournamentController extends Controller
                 ->filter()
                 ->countBy();
             $maxCount = $matchCounts->max();
-            $hasExtraMatch = $maxCount > 0 && $matchCounts->filter(fn($count) => $count === $maxCount)->count() < $matchCounts->count();
+            $hasExtraMatch = $maxCount > 0 && $matchCounts->filter(fn ($count) => $count === $maxCount)->count() < $matchCounts->count();
         }
 
         $grouped = $matches->groupBy('round_number')->map(function ($roundMatches, $roundNumber) use ($isDouble, $hasTeamMatches, $teamMap, $miniTournament, $hasExtraMatch) {
@@ -1777,7 +1788,9 @@ class MiniTournamentController extends Controller
                 'matches' => $roundMatches->map(function ($match) use ($isDouble, $hasTeamMatches, $teamMap, $hasExtraMatch) {
                     // Format member từ participant
                     $formatMember = function ($participant) use ($hasExtraMatch) {
-                        if (!$participant) return null;
+                        if (!$participant) {
+                            return null;
+                        }
                         $user = $participant->relationLoaded('user') ? $participant->user : null;
                         $isGuest = (bool) ($participant->is_guest);
 
@@ -1902,7 +1915,7 @@ class MiniTournamentController extends Controller
     public function getLeaderboard(int $id)
     {
         $miniTournament = MiniTournament::findOrFail($id);
-        $scheduler = new RoundRobinSchedulerService();
+        $scheduler = new RoundRobinSchedulerService;
         $result = $scheduler->calculateLeaderboard($id);
 
         return ResponseHelper::success($result, 'Lấy bảng xếp hạng thành công');

@@ -10,7 +10,7 @@ enum ClubWalletTransactionStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'Chờ xác nhận',
             self::Confirmed => 'Đã xác nhận',
             self::Rejected => 'Đã từ chối',

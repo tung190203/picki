@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserMergeExecuteRequest;
 use App\Http\Requests\Admin\UserMergePreviewRequest;
 use App\Http\Resources\UserResource;
-use App\Models\User;
 use App\Services\Admin\UserManagementService;
 use App\Services\Admin\UserMergeService;
 use App\Services\BadgeService;

@@ -2,18 +2,18 @@
 
 namespace App\Services;
 
-use App\Helpers\ActivityLog;
+use App\Enums\ScoreType;
 use App\Enums\ScoreVerificationStatus;
+use App\Helpers\ActivityLog;
 use App\Models\ScoreVerificationRequest;
 use App\Models\User;
 use App\Models\UserSport;
 use App\Notifications\ScoreVerificationApprovedNotification;
 use App\Notifications\ScoreVerificationRejectedNotification;
 use App\Repositories\ScoreVerificationRepository;
+use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use App\Enums\ScoreType;
-use Exception;
 
 class ScoreVerificationService
 {
@@ -105,6 +105,7 @@ class ScoreVerificationService
     public function getDetail(int $id): array
     {
         $request = $this->repository->findOrFail($id);
+
         return $this->enrichWithScoreData($request, true);
     }
 
@@ -112,7 +113,7 @@ class ScoreVerificationService
     {
         $paginator = $this->repository->getList($filters, $perPage);
 
-        $items = $paginator->map(fn($request) => $this->enrichWithScoreData($request))->toArray();
+        $items = $paginator->map(fn ($request) => $this->enrichWithScoreData($request))->toArray();
 
         return [
             'items' => $items,

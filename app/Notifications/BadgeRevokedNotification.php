@@ -9,8 +9,7 @@ class BadgeRevokedNotification extends ClubNotificationBase
     public function __construct(
         public string $code,
         public ?int $revokedBy = null
-    ) {
-    }
+    ) {}
 
     public function toDatabase(object $notifiable): array
     {

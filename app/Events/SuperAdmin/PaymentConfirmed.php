@@ -13,6 +13,7 @@ class PaymentConfirmed implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public string $action = 'confirmed';
+
     public string $eventType = 'payment';
 
     public function __construct(

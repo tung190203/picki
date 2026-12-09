@@ -189,6 +189,7 @@ class AdminCompetitionLocationManagementService
             $location->sports()->detach();
             $location->facilities()->detach();
             $location->competitionLocationYards()->delete();
+
             return (bool) $location->delete();
         });
     }

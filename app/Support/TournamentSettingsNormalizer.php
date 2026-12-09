@@ -147,6 +147,7 @@ class TournamentSettingsNormalizer
             return null;
         }
         $str = trim((string) $value);
+
         return $str === '' ? null : $str;
     }
 
@@ -167,6 +168,7 @@ class TournamentSettingsNormalizer
         if (is_numeric($value)) {
             return (int) $value;
         }
+
         return null;
     }
 
@@ -190,6 +192,7 @@ class TournamentSettingsNormalizer
             return null;
         }
         $str = trim((string) $value);
+
         return $str === '' ? null : $str;
     }
 
@@ -198,6 +201,7 @@ class TournamentSettingsNormalizer
         if ($value === '' || $value === null) {
             return null;
         }
+
         return $value;
     }
 }

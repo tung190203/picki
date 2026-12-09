@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\DB;
 class UserMiniTournamentResource extends JsonResource
 {
     protected ?int $targetUserId = null;
+
     protected static array $preloadedRanks = [];
+
     protected static array $preloadedRatings = [];
 
     public static function preloadRanks(array $userIds, int $sportId = 1): void
@@ -24,6 +26,7 @@ class UserMiniTournamentResource extends JsonResource
     {
         if (empty($userIds)) {
             self::$preloadedRatings = [];
+
             return;
         }
         $rows = DB::table('user_sport_scores')
@@ -80,7 +83,7 @@ class UserMiniTournamentResource extends JsonResource
 
             // Participants list (app tự filter: is_confirmed=true && payment_status=confirmed)
             'participants' => $this->relationLoaded('participants')
-                ? $this->participants->map(fn($p) => [
+                ? $this->participants->map(fn ($p) => [
                     'id' => $p->id,
                     'user_id' => $p->user_id,
                     'user' => $p->user ? [
@@ -128,7 +131,7 @@ class UserMiniTournamentResource extends JsonResource
             return false;
         }
 
-        return $matches->contains(fn($m) => $m->relationLoaded('results') && $m->results->isNotEmpty());
+        return $matches->contains(fn ($m) => $m->relationLoaded('results') && $m->results->isNotEmpty());
     }
 
     protected function getTargetParticipant(): ?MiniParticipant
@@ -143,7 +146,7 @@ class UserMiniTournamentResource extends JsonResource
 
         if (!$participant && $this->relationLoaded('participants')) {
             $participant = $this->participants
-                ->filter(fn($p) => $p->user_id === $this->targetUserId)
+                ->filter(fn ($p) => $p->user_id === $this->targetUserId)
                 ->first();
         }
 

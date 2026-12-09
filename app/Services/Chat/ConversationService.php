@@ -4,6 +4,10 @@ namespace App\Services\Chat;
 
 use App\Events\Chat\ChatMessageSent;
 use App\Events\Chat\ConversationUpdated;
+use App\Events\Chat\MessagesRead;
+use App\Events\MiniTournamentMessageSent;
+use App\Events\TournamentMessageSent;
+use App\Http\Resources\MessageResource;
 use App\Jobs\SendPushJob;
 use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
@@ -11,17 +15,13 @@ use App\Models\Chat\ConversationParticipant;
 use App\Models\Chat\UserBlock;
 use App\Models\Club\Club;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentMessage;
 use App\Models\Tournament;
+use App\Models\TournamentMessage;
 use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Events\Chat\MessagesRead;
-use App\Events\MiniTournamentMessageSent;
-use App\Events\TournamentMessageSent;
-use App\Http\Resources\MessageResource;
-use App\Models\MiniTournamentMessage;
-use App\Models\TournamentMessage;
 use Throwable;
 
 class ConversationService

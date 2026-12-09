@@ -11,7 +11,6 @@ use App\Enums\ClubMembershipStatus;
 use App\Enums\ClubMemberStatus;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
 
@@ -63,6 +62,7 @@ abstract class ClubBaseResource extends JsonResource
                 return $this->{$rel};
             }
         }
+
         return null;
     }
 
@@ -93,6 +93,7 @@ abstract class ClubBaseResource extends JsonResource
                 }
             }
         }
+
         return $score;
     }
 
@@ -109,11 +110,11 @@ abstract class ClubBaseResource extends JsonResource
         if (!$userId) {
             return false;
         }
-        $member = $members->first(fn ($m) =>
-            (int) $m->user_id === (int) $userId
+        $member = $members->first(fn ($m) => (int) $m->user_id === (int) $userId
             && $m->membership_status === ClubMembershipStatus::Joined
             && $m->status === ClubMemberStatus::Active
         );
+
         return $member && in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Secretary]);
     }
 
@@ -126,6 +127,7 @@ abstract class ClubBaseResource extends JsonResource
             return $this->getDefaultProfile();
         }
         $settings = $profile->settings ?? [];
+
         return [
             'id' => $profile->id,
             'description' => $profile->description,

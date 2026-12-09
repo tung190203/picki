@@ -2,40 +2,40 @@
 
 namespace App\Services;
 
+use App\Enums\ClubFundContributionStatus;
 use App\Enums\ClubMemberRole;
+use App\Enums\ClubNotificationPriority;
+use App\Enums\ClubNotificationStatus;
 use App\Enums\ClubNotificationType;
+use App\Enums\PaymentStatusEnum;
+use App\Exceptions\BusinessException;
 use App\Models\Club\Club;
-use App\Models\MiniTournament;
+use App\Models\Club\ClubFundCollection;
+use App\Models\Club\ClubFundContribution;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
-use App\Support\MiniTeamNameBuilder;
-use App\Models\Club\ClubFundCollection;
-use App\Models\Club\ClubFundContribution;
 use App\Services\Club\ClubFundContributionService;
-use App\Enums\PaymentStatusEnum;
-use App\Enums\ClubFundContributionStatus;
-use App\Exceptions\BusinessException;
+use App\Services\Club\ClubNotificationService;
+use App\Support\MiniTeamNameBuilder;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Enums\ClubNotificationPriority;
-use App\Enums\ClubNotificationStatus;
-use App\Services\Club\ClubNotificationService;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class MiniTournamentService
 {
     public function __construct(
         protected ClubFundContributionService $fundContributionService,
-    ) {
-    }
+    ) {}
+
     public function createTournament(array $data, int $userId): MiniTournament
     {
         $recurringSchedule = $data['recurring_schedule'] ?? null;
@@ -141,7 +141,7 @@ class MiniTournamentService
                         'club_notification_type_id' => ClubNotificationType::Event->value,
                         'title' => "Kèo mới: {$miniTournament->name}",
                         'content' => "CLB {$club->name} tổ chức kèo mới \"{$miniTournament->name}\". "
-                            . "Thời gian: " . ($miniTournament->start_time ? $miniTournament->start_time->format('H:i d/m/Y') : 'N/A') . ". "
+                            . 'Thời gian: ' . ($miniTournament->start_time ? $miniTournament->start_time->format('H:i d/m/Y') : 'N/A') . '. '
                             . ($miniTournament->address ? "Địa điểm: {$miniTournament->address}" : ''),
                         'priority' => ClubNotificationPriority::Normal,
                         'status' => ClubNotificationStatus::Sent,
@@ -185,6 +185,7 @@ class MiniTournamentService
                     }
                 }
             }
+
             return $list;
         }
 
@@ -209,6 +210,7 @@ class MiniTournamentService
                     $list[] = $occurrence;
                 }
             }
+
             return $list;
         }
 
@@ -244,6 +246,7 @@ class MiniTournamentService
                 }
                 $m += 3;
             }
+
             return $list;
         }
 
@@ -262,6 +265,7 @@ class MiniTournamentService
                     $list[] = $occurrence;
                 }
             }
+
             return $list;
         }
 
@@ -516,7 +520,7 @@ class MiniTournamentService
         // Lấy recurring_schedule mới (nếu có thay đổi)
         $newRecurringSchedule = $data['recurring_schedule'] ?? null;
 
-        return DB::transaction(function () use ($allTournaments, $data, $newRecurringSchedule, $userId) {
+        return DB::transaction(function () use ($allTournaments, $data, $newRecurringSchedule) {
             $updatedCount = 0;
 
             // Cập nhật thông tin cho TẤT CẢ kèo trong chuỗi
@@ -823,6 +827,7 @@ class MiniTournamentService
                 $creatorId,
                 $feeAmount
             );
+
             return;
         }
 
@@ -890,7 +895,7 @@ class MiniTournamentService
             $deleteIds[] = $t->id;
         }
 
-        DB::transaction(function () use ($deleteIds, $seriesId, $now, $club) {
+        DB::transaction(function () use ($deleteIds, $seriesId, $now) {
             if (!empty($deleteIds)) {
                 MiniTournament::whereIn('id', $deleteIds)->delete();
             }
@@ -952,7 +957,7 @@ class MiniTournamentService
             ->where('status', MiniMatch::STATUS_COMPLETED)
             ->where(function ($query) use ($teamIds) {
                 $query->whereIn('team1_id', $teamIds)
-                      ->orWhereIn('team2_id', $teamIds);
+                    ->orWhereIn('team2_id', $teamIds);
             })
             ->get(['id', 'team1_id', 'team2_id']);
 
@@ -1007,6 +1012,7 @@ class MiniTournamentService
                 'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
                 'is_session_started' => true,
             ]);
+
             return;
         }
 
@@ -1015,7 +1021,7 @@ class MiniTournamentService
             ? RoundRobinSchedulerService::MATCH_TYPE_DOUBLE
             : RoundRobinSchedulerService::MATCH_TYPE_SINGLE;
 
-        $scheduler = new RoundRobinSchedulerService();
+        $scheduler = new RoundRobinSchedulerService;
         try {
             $schedule = $scheduler->generatePartnerRotationSchedule($participantIds, $matchType);
         } catch (InvalidArgumentException $e) {
@@ -1023,6 +1029,7 @@ class MiniTournamentService
                 'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
                 'is_session_started' => true,
             ]);
+
             return;
         }
 
@@ -1034,7 +1041,7 @@ class MiniTournamentService
         $miniTeamCache = [];
         $getOrCreateTeam = function (string $key, array $playerIds) use ($miniTournament, $participantUserMap, &$miniTeamCache): int {
             if (!isset($miniTeamCache[$key])) {
-                $userIds = array_map(fn($pid) => $participantUserMap[$pid] ?? $pid, $playerIds);
+                $userIds = array_map(fn ($pid) => $participantUserMap[$pid] ?? $pid, $playerIds);
                 $team = MiniTeam::create([
                     'name' => MiniTeamNameBuilder::buildFromUserIds($userIds, $miniTournament->id),
                     'mini_tournament_id' => $miniTournament->id,
@@ -1048,6 +1055,7 @@ class MiniTournamentService
                 }
                 $miniTeamCache[$key] = $team->id;
             }
+
             return $miniTeamCache[$key];
         };
 

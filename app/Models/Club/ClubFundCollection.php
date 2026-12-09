@@ -96,6 +96,7 @@ class ClubFundCollection extends Model
         if ($this->target_amount == 0) {
             return 0;
         }
+
         return min(100, ($this->collected_amount / $this->target_amount) * 100);
     }
 
@@ -119,8 +120,10 @@ class ClubFundCollection extends Model
             && $this->end_date
             && now()->isAfter($this->end_date->endOfDay())) {
             $this->update(['status' => ClubFundCollectionStatus::Completed]);
+
             return true;
         }
+
         return false;
     }
 
@@ -132,7 +135,7 @@ class ClubFundCollection extends Model
         return $query->where('status', ClubFundCollectionStatus::Active)
             ->where(function ($q) {
                 $q->whereNull('end_date')
-                  ->orWhere('end_date', '>=', now()->startOfDay());
+                    ->orWhere('end_date', '>=', now()->startOfDay());
             });
     }
 }

@@ -16,7 +16,9 @@ class ChatRecentSearchTest extends TestCase
     use DatabaseTransactions;
 
     protected User $authUser;
+
     protected User $userB;
+
     protected User $userC;
 
     protected function setUp(): void
@@ -272,4 +274,3 @@ class ChatRecentSearchTest extends TestCase
             ->assertJsonFragment(['id' => $this->userB->id]);
     }
 }
-

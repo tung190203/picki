@@ -19,8 +19,11 @@ class MiniRecurringSchedule extends Model
     ];
 
     const REPEAT_DAILY = 'daily';
+
     const REPEAT_WEEKLY = 'weekly';
+
     const REPEAT_BIWEEKLY = 'biweekly';
+
     const REPEAT_MONTHLY = 'monthly';
 
     const REPEAT_TYPES = [
@@ -43,7 +46,7 @@ class MiniRecurringSchedule extends Model
      */
     public function getRepeatTypeTextAttribute(): string
     {
-        return match($this->repeat_type) {
+        return match ($this->repeat_type) {
             self::REPEAT_DAILY => 'Hàng ngày',
             self::REPEAT_WEEKLY => 'Hàng tuần',
             self::REPEAT_BIWEEKLY => '2 tuần một lần',
@@ -60,11 +63,11 @@ class MiniRecurringSchedule extends Model
         if (empty($this->repeat_days)) {
             return [];
         }
-        
+
         if (is_array($this->repeat_days)) {
             return $this->repeat_days;
         }
-        
+
         return json_decode($this->repeat_days, true) ?? [];
     }
 
@@ -75,11 +78,11 @@ class MiniRecurringSchedule extends Model
     {
         $days = $this->repeat_days_array;
         $dayNames = [1 => 'T2', 2 => 'T3', 3 => 'T4', 4 => 'T5', 5 => 'T6', 6 => 'T7', 7 => 'CN'];
-        
+
         if (empty($days)) {
             return '';
         }
-        
-        return implode(', ', array_map(fn($d) => $dayNames[$d] ?? $d, $days));
+
+        return implode(', ', array_map(fn ($d) => $dayNames[$d] ?? $d, $days));
     }
 }

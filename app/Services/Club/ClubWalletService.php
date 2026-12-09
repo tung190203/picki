@@ -3,9 +3,9 @@
 namespace App\Services\Club;
 
 use App\Enums\ClubFundCollectionStatus;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionStatus;
+use App\Exceptions\BusinessException;
 use App\Models\Club\Club;
 use App\Models\Club\ClubWallet;
 use Carbon\Carbon;
@@ -26,7 +26,7 @@ class ClubWalletService
         }
 
         return ClubWallet::create([
-            'club_id'  => $club->id,
+            'club_id' => $club->id,
             'currency' => $data['currency'] ?? 'VND',
         ]);
     }
@@ -34,6 +34,7 @@ class ClubWalletService
     public function updateWallet(ClubWallet $wallet, array $data): ClubWallet
     {
         $wallet->update($data);
+
         return $wallet;
     }
 
@@ -67,6 +68,7 @@ class ClubWalletService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 

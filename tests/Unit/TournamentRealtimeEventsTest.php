@@ -123,7 +123,7 @@ class TournamentRealtimeEventsTest extends TestCase
     public function test_build_bracket_match_payload_and_compact_standings(): void
     {
         $rankService = Mockery::mock(TournamentRankService::class);
-        $bracketService = new BracketService();
+        $bracketService = new BracketService;
         $service = new TournamentRealtimeService($rankService, $bracketService);
 
         $compactGroups = $service->compactGroupRankings([
@@ -155,19 +155,19 @@ class TournamentRealtimeEventsTest extends TestCase
         $this->assertArrayNotHasKey('team_avatar', $row);
         $this->assertArrayNotHasKey('members', $row);
 
-        $homeTeam = new Team();
+        $homeTeam = new Team;
         $homeTeam->id = 21;
         $homeTeam->name = 'Team Alpha';
-        $homeTeam->setRelation('members', new Collection());
-        $homeTeam->setRelation('guestMembers', new Collection());
+        $homeTeam->setRelation('members', new Collection);
+        $homeTeam->setRelation('guestMembers', new Collection);
 
-        $awayTeam = new Team();
+        $awayTeam = new Team;
         $awayTeam->id = 22;
         $awayTeam->name = 'Team Beta';
-        $awayTeam->setRelation('members', new Collection());
-        $awayTeam->setRelation('guestMembers', new Collection());
+        $awayTeam->setRelation('members', new Collection);
+        $awayTeam->setRelation('guestMembers', new Collection);
 
-        $match = new Matches();
+        $match = new Matches;
         $match->id = 500;
         $match->group_id = 3;
         $match->round = 1;

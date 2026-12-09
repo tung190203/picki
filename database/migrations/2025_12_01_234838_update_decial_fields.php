@@ -11,12 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('user_sport_scores', function(Blueprint $table) {
-            $table->decimal('score_value',8, 3)->change();
+        Schema::table('user_sport_scores', function (Blueprint $table) {
+            $table->decimal('score_value', 8, 3)->change();
         });
-        Schema::table('vndupr_history', function(Blueprint $table) {
-            $table->decimal('score_before',8, 3)->change();
-            $table->decimal('score_after',8, 3)->change();
+        Schema::table('vndupr_history', function (Blueprint $table) {
+            $table->decimal('score_before', 8, 3)->change();
+            $table->decimal('score_after', 8, 3)->change();
         });
     }
 
@@ -25,12 +25,12 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('user_sport_scores', function(Blueprint $table) {
+        Schema::table('user_sport_scores', function (Blueprint $table) {
             $table->decimal('score_value', 8, 2)->change();
         });
-        Schema::table('vndupr_history', function(Blueprint $table) {
-            $table->decimal('score_before',8, 2)->change();
-            $table->decimal('score_after',8,2)->change();
+        Schema::table('vndupr_history', function (Blueprint $table) {
+            $table->decimal('score_before', 8, 2)->change();
+            $table->decimal('score_after', 8, 2)->change();
         });
     }
 };

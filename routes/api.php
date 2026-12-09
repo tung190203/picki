@@ -1,102 +1,110 @@
 <?php
 
-use App\Http\Controllers\GuestController;
-use App\Http\Controllers\MiniTournamentStaffController;
-use App\Http\Controllers\UserMatchStatsController;
+use App\Http\Controllers\Admin\AdminBadgeController;
+use App\Http\Controllers\Admin\AdminBadgeTypeController;
+use App\Http\Controllers\Admin\AdminBannerController;
+use App\Http\Controllers\Admin\AdminClubManagementController;
+use App\Http\Controllers\Admin\AdminCompetitionLocationManagementController;
+use App\Http\Controllers\Admin\AdminMiniTournamentController;
+use App\Http\Controllers\Admin\AdminNotificationController;
+use App\Http\Controllers\Admin\AdminPushNotificationController;
+use App\Http\Controllers\Admin\AdminPushNotificationLookupController;
+use App\Http\Controllers\Admin\AdminSponsorController;
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BroadcastController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DisputeController;
+use App\Http\Controllers\Admin\NotificationTemplateController;
+use App\Http\Controllers\Admin\ScoreVerificationManagementController;
+use App\Http\Controllers\Admin\SearchController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\TournamentManagementController;
+use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admin\UserMergeController;
+use App\Http\Controllers\Api\BadgeController;
+use App\Http\Controllers\Api\TiebreakerController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BannerController;
-use App\Http\Controllers\Admin\AdminBannerController;
-use App\Http\Controllers\Admin\AdminSponsorController;
-use App\Http\Controllers\SponsorController;
-use App\Http\Controllers\CompetitionLocationController;
-use App\Http\Controllers\LocationController;
-use App\Http\Controllers\MatchesController;
-use App\Http\Controllers\MatchScoreController;
-use App\Http\Controllers\MiniMatchController;
-use App\Http\Controllers\MiniParticipantController;
-use App\Http\Controllers\MiniTournamentNotificationController;
-use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\PartnerController;
-use App\Http\Controllers\ParticipantController;
-use App\Http\Controllers\TournamentController;
-use App\Http\Controllers\TournamentGuestController;
-use App\Http\Controllers\PublicLiveScoreController;
-use App\Http\Controllers\LivescorePickerController;
-use App\Http\Controllers\TournamentPaymentController;
-use App\Http\Controllers\TournamentTypeController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\VerificationController;
-use App\Http\Controllers\ClubController;
-use App\Http\Controllers\Club\ClubMemberController;
-use App\Http\Controllers\Club\ClubGuestProfileController;
-use App\Http\Controllers\Club\ClubWalletController;
-use App\Http\Controllers\Club\ClubWalletTransactionController;
+use App\Http\Controllers\Chat\ChatRecentSearchController;
+use App\Http\Controllers\Chat\ChatReportController;
+use App\Http\Controllers\Chat\ChatShortcutController;
+use App\Http\Controllers\Chat\ConversationController;
+use App\Http\Controllers\Chat\InboxController;
+use App\Http\Controllers\Chat\UserBlockController;
+use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\Club\ClubActivityController;
 use App\Http\Controllers\Club\ClubActivityParticipantController;
-use App\Http\Controllers\Club\ClubGuestController;
-use App\Http\Controllers\Club\ClubNotificationController;
-use App\Http\Controllers\Club\ClubNotificationRecipientController;
+use App\Http\Controllers\Club\ClubDashboardController;
+use App\Http\Controllers\Club\ClubExpenseController;
 use App\Http\Controllers\Club\ClubFundCollectionController;
 use App\Http\Controllers\Club\ClubFundContributionController;
-use App\Http\Controllers\Club\ClubExpenseController;
+use App\Http\Controllers\Club\ClubGuestController;
+use App\Http\Controllers\Club\ClubGuestProfileController;
+use App\Http\Controllers\Club\ClubHomeCourtController;
+use App\Http\Controllers\Club\ClubJoinRequestController;
+use App\Http\Controllers\Club\ClubMemberController;
+use App\Http\Controllers\Club\ClubMiniTournamentController;
 use App\Http\Controllers\Club\ClubMonthlyFeeController;
 use App\Http\Controllers\Club\ClubMonthlyFeePaymentController;
-use App\Http\Controllers\Club\ClubDashboardController;
-use App\Http\Controllers\Club\ClubJoinRequestController;
+use App\Http\Controllers\Club\ClubNotificationController;
+use App\Http\Controllers\Club\ClubNotificationRecipientController;
 use App\Http\Controllers\Club\ClubReportController;
-use App\Http\Controllers\Club\ClubMiniTournamentController;
 use App\Http\Controllers\Club\ClubTournamentController;
+use App\Http\Controllers\Club\ClubWalletController;
+use App\Http\Controllers\Club\ClubWalletTransactionController;
+use App\Http\Controllers\ClubChatController;
+use App\Http\Controllers\ClubController;
+use App\Http\Controllers\CompetitionLocationController;
 use App\Http\Controllers\CompetitionLocationYardController;
 use App\Http\Controllers\DeviceTokenController;
 use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FollowController;
+use App\Http\Controllers\FreeMatchController;
+use App\Http\Controllers\GuestController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\PromotionController;
+use App\Http\Controllers\LeaderboardController;
+use App\Http\Controllers\LivescorePickerController;
+use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MapController;
+use App\Http\Controllers\MapProviderConfigController;
+use App\Http\Controllers\MatchesController;
+use App\Http\Controllers\MatchScoreController;
+use App\Http\Controllers\MatchSuggestionController;
 use App\Http\Controllers\MessageController;
-use App\Http\Controllers\Chat\ConversationController;
-use App\Http\Controllers\Chat\UserBlockController;
-use App\Http\Controllers\Chat\ChatRecentSearchController;
-use App\Http\Controllers\Chat\ChatReportController;
-use App\Http\Controllers\Chat\ChatShortcutController;
-use App\Http\Controllers\Chat\InboxController;
+use App\Http\Controllers\MiniMatchController;
+use App\Http\Controllers\MiniParticipantController;
 use App\Http\Controllers\MiniTournamentController;
+use App\Http\Controllers\MiniTournamentNotificationController;
+use App\Http\Controllers\MiniTournamentPaymentController;
 use App\Http\Controllers\MiniTournamentSearchController;
+use App\Http\Controllers\MiniTournamentStaffController;
+use App\Http\Controllers\MiniTournamentTemplateController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ParticipantController;
+use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\PromotionController;
+use App\Http\Controllers\PublicLiveScoreController;
+use App\Http\Controllers\QuickMatchController;
+use App\Http\Controllers\RefereeController;
+use App\Http\Controllers\ScoreVerificationController;
 use App\Http\Controllers\SearchV2Controller;
 use App\Http\Controllers\SendMessageController;
+use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\SportController;
-use App\Http\Controllers\SystemNotificationController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TournamentCourtController;
+use App\Http\Controllers\TournamentGuestController;
+use App\Http\Controllers\TournamentPaymentController;
 use App\Http\Controllers\TournamentSearchController;
 use App\Http\Controllers\TournamentStaffController;
-use App\Http\Controllers\MiniTournamentPaymentController;
-use App\Http\Controllers\MiniTournamentTemplateController;
 use App\Http\Controllers\TournamentTemplateController;
-use App\Http\Controllers\LeaderboardController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\UserManagementController;
-use App\Http\Controllers\Admin\TournamentManagementController;
-use App\Http\Controllers\Admin\AdminMiniTournamentController;
-use App\Http\Controllers\Admin\SettingsController;
-use App\Http\Controllers\Admin\BroadcastController;
-use App\Http\Controllers\Admin\DisputeController;
-use App\Http\Controllers\Admin\SearchController;
-use App\Http\Controllers\Admin\AdminNotificationController;
-use App\Http\Controllers\Admin\AuditLogController;
-use App\Http\Controllers\Admin\AdminClubManagementController;
-use App\Http\Controllers\Admin\AdminCompetitionLocationManagementController;
-use App\Http\Controllers\Admin\ScoreVerificationManagementController;
-use App\Http\Controllers\Admin\UserMergeController;
-use App\Http\Controllers\Admin\AdminPushNotificationController;
-use App\Http\Controllers\Admin\AdminPushNotificationLookupController;
-use App\Http\Controllers\Admin\NotificationTemplateController;
-use App\Http\Controllers\ScoreVerificationController;
-use App\Http\Controllers\QuickMatchController;
-use App\Http\Controllers\MatchSuggestionController;
-use App\Http\Controllers\ChatbotController;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\MapProviderConfigController;
+use App\Http\Controllers\TournamentTypeController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserMatchStatsController;
+use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
 
 /*
 ------------------------------------------------
@@ -138,7 +146,7 @@ Route::prefix('auth')->group(function () {
     // Mobile login with Google
     Route::post('/google', [AuthController::class, 'loginWithGoogle']);
     Route::post('/facebook', [AuthController::class, 'loginWithFacebook']);
-    Route::post('/apple',[AuthController::class, 'loginWithApple']);
+    Route::post('/apple', [AuthController::class, 'loginWithApple']);
 
     // Biometrics Auth
     Route::post('/biometric/challenge', [AuthController::class, 'getBiometricChallenge']);
@@ -179,7 +187,7 @@ Route::prefix('search')->group(function () {
 });
 
 // Search V2 - giữ nguyên endpoint cũ, chỉ sửa logic bên trong
-    Route::match(['get', 'post'], '/matches/search', [SearchV2Controller::class, 'search'])
+Route::match(['get', 'post'], '/matches/search', [SearchV2Controller::class, 'search'])
     ->defaults('tab', 'mini-tournament');
 Route::match(['get', 'post'], '/clubs/search', [SearchV2Controller::class, 'search'])
     ->defaults('tab', 'club');
@@ -202,12 +210,12 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
 
     // Chat CLB (phải nằm trong group có auth:api)
     Route::prefix('clubs/{clubId}/chat')->group(function () {
-        Route::get('/conversation', \App\Http\Controllers\ClubChatController::class.'@conversation');
-        Route::get('/messages', \App\Http\Controllers\ClubChatController::class.'@index');
-        Route::post('/messages', \App\Http\Controllers\ClubChatController::class.'@store');
-        Route::post('/upload', \App\Http\Controllers\ClubChatController::class.'@upload');
-        Route::post('/read', \App\Http\Controllers\ClubChatController::class.'@markRead');
-        Route::get('/reads', \App\Http\Controllers\ClubChatController::class.'@reads');
+        Route::get('/conversation', ClubChatController::class . '@conversation');
+        Route::get('/messages', ClubChatController::class . '@index');
+        Route::post('/messages', ClubChatController::class . '@store');
+        Route::post('/upload', ClubChatController::class . '@upload');
+        Route::post('/read', ClubChatController::class . '@markRead');
+        Route::get('/reads', ClubChatController::class . '@reads');
     });
 });
 
@@ -219,203 +227,202 @@ Route::prefix('clubs')->middleware(['performance'])->group(function () {
     Route::get('/my-invitations', [ClubJoinRequestController::class, 'myInvitations']);
     Route::get('/search-location', [ClubController::class, 'searchLocation']);
     Route::get('/location-detail', [ClubController::class, 'detailGooglePlace']);
-Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']);
+    Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']);
     Route::get('/{clubId}', [ClubController::class, 'show']);
     Route::put('/{clubId}', [ClubController::class, 'update']);
-        Route::delete('/{clubId}', [ClubController::class, 'destroy']);
-        Route::post('/{clubId}/restore', [ClubController::class, 'restore']);
-        Route::post('/{clubId}/leave', [ClubController::class, 'leave']);
+    Route::delete('/{clubId}', [ClubController::class, 'destroy']);
+    Route::post('/{clubId}/restore', [ClubController::class, 'restore']);
+    Route::post('/{clubId}/leave', [ClubController::class, 'leave']);
 
-        Route::prefix('{clubId}')->group(function () {
-            Route::get('/profile', [ClubController::class, 'getProfile']);
-            Route::get('/content', [ClubActivityController::class, 'index']);
-            Route::get('/fund', [ClubController::class, 'getFund']);
-            Route::put('/fund', [ClubController::class, 'updateFund']);
-            Route::get('/fund/overview', [ClubWalletController::class, 'getFundOverview']);
-            Route::get('/fund/qr-code', [ClubWalletController::class, 'getFundQrCode']);
-            Route::get('/dashboard', [ClubDashboardController::class, 'index']);
-            Route::get('/leaderboard', [ClubController::class, 'getLeaderboard']);
-            Route::post('/report', [ClubReportController::class, 'store']);
-            Route::get('/reports', [ClubReportController::class, 'index']);
+    Route::prefix('{clubId}')->group(function () {
+        Route::get('/profile', [ClubController::class, 'getProfile']);
+        Route::get('/content', [ClubActivityController::class, 'index']);
+        Route::get('/fund', [ClubController::class, 'getFund']);
+        Route::put('/fund', [ClubController::class, 'updateFund']);
+        Route::get('/fund/overview', [ClubWalletController::class, 'getFundOverview']);
+        Route::get('/fund/qr-code', [ClubWalletController::class, 'getFundQrCode']);
+        Route::get('/dashboard', [ClubDashboardController::class, 'index']);
+        Route::get('/leaderboard', [ClubController::class, 'getLeaderboard']);
+        Route::post('/report', [ClubReportController::class, 'store']);
+        Route::get('/reports', [ClubReportController::class, 'index']);
 
-            Route::prefix('members')->group(function () {
-                Route::get('/', [ClubMemberController::class, 'index']);
-                Route::post('/', [ClubMemberController::class, 'store']);
-                Route::get('/statistics', [ClubMemberController::class, 'statistics']);
-                Route::get('/{memberId}', [ClubMemberController::class, 'show']);
-                Route::get('/{memberId}/achievements', [ClubMemberController::class, 'achievements']);
-                Route::put('/{memberId}', [ClubMemberController::class, 'update']);
-                Route::delete('/{memberId}', [ClubMemberController::class, 'destroy']);
-            });
+        Route::prefix('members')->group(function () {
+            Route::get('/', [ClubMemberController::class, 'index']);
+            Route::post('/', [ClubMemberController::class, 'store']);
+            Route::get('/statistics', [ClubMemberController::class, 'statistics']);
+            Route::get('/{memberId}', [ClubMemberController::class, 'show']);
+            Route::get('/{memberId}/achievements', [ClubMemberController::class, 'achievements']);
+            Route::put('/{memberId}', [ClubMemberController::class, 'update']);
+            Route::delete('/{memberId}', [ClubMemberController::class, 'destroy']);
+        });
 
-            Route::prefix('guests/profiles')->group(function () {
-                Route::get('/', [ClubGuestProfileController::class, 'index']);
-                Route::post('/', [ClubGuestProfileController::class, 'store']);
-                Route::put('/{id}', [ClubGuestProfileController::class, 'update']);
-                Route::delete('/{id}', [ClubGuestProfileController::class, 'destroy']);
-            });
+        Route::prefix('guests/profiles')->group(function () {
+            Route::get('/', [ClubGuestProfileController::class, 'index']);
+            Route::post('/', [ClubGuestProfileController::class, 'store']);
+            Route::put('/{id}', [ClubGuestProfileController::class, 'update']);
+            Route::delete('/{id}', [ClubGuestProfileController::class, 'destroy']);
+        });
 
-            Route::prefix('guests')->group(function () {
-                Route::get('/', [ClubGuestController::class, 'index']);
-                Route::post('/invite', [ClubGuestController::class, 'invite']);
-                Route::delete('/{userId}', [ClubGuestController::class, 'destroy']);
-            });
+        Route::prefix('guests')->group(function () {
+            Route::get('/', [ClubGuestController::class, 'index']);
+            Route::post('/invite', [ClubGuestController::class, 'invite']);
+            Route::delete('/{userId}', [ClubGuestController::class, 'destroy']);
+        });
 
-            Route::prefix('invitations')->group(function () {
-                Route::post('/accept', [ClubJoinRequestController::class, 'acceptInvitation']);
-                Route::post('/reject', [ClubJoinRequestController::class, 'rejectInvitation']);
-            });
-            Route::prefix('join-requests')->group(function () {
-                Route::get('/', [ClubJoinRequestController::class, 'index']);
-                Route::post('/', [ClubJoinRequestController::class, 'store']);
-                Route::post('/reject', [ClubJoinRequestController::class, 'reject']);
-                Route::delete('/', [ClubJoinRequestController::class, 'destroyMyRequest']);
-                Route::get('/{requestId}', [ClubJoinRequestController::class, 'show']);
-                Route::post('/{requestId}/approve', [ClubJoinRequestController::class, 'approve']);
-                Route::post('/{requestId}/reject', [ClubJoinRequestController::class, 'reject']);
-            });
+        Route::prefix('invitations')->group(function () {
+            Route::post('/accept', [ClubJoinRequestController::class, 'acceptInvitation']);
+            Route::post('/reject', [ClubJoinRequestController::class, 'rejectInvitation']);
+        });
+        Route::prefix('join-requests')->group(function () {
+            Route::get('/', [ClubJoinRequestController::class, 'index']);
+            Route::post('/', [ClubJoinRequestController::class, 'store']);
+            Route::post('/reject', [ClubJoinRequestController::class, 'reject']);
+            Route::delete('/', [ClubJoinRequestController::class, 'destroyMyRequest']);
+            Route::get('/{requestId}', [ClubJoinRequestController::class, 'show']);
+            Route::post('/{requestId}/approve', [ClubJoinRequestController::class, 'approve']);
+            Route::post('/{requestId}/reject', [ClubJoinRequestController::class, 'reject']);
+        });
 
-            Route::prefix('wallets')->group(function () {
-                Route::get('/', [ClubWalletController::class, 'index']);
-                Route::post('/', [ClubWalletController::class, 'store']);
-                Route::get('/{walletId}', [ClubWalletController::class, 'show']);
-                Route::put('/{walletId}', [ClubWalletController::class, 'update']);
-                Route::delete('/{walletId}', [ClubWalletController::class, 'destroy']);
-                Route::get('/{walletId}/balance', [ClubWalletController::class, 'getBalance']);
-                Route::get('/{walletId}/transactions', [ClubWalletController::class, 'getTransactions']);
-            });
+        Route::prefix('wallets')->group(function () {
+            Route::get('/', [ClubWalletController::class, 'index']);
+            Route::post('/', [ClubWalletController::class, 'store']);
+            Route::get('/{walletId}', [ClubWalletController::class, 'show']);
+            Route::put('/{walletId}', [ClubWalletController::class, 'update']);
+            Route::delete('/{walletId}', [ClubWalletController::class, 'destroy']);
+            Route::get('/{walletId}/balance', [ClubWalletController::class, 'getBalance']);
+            Route::get('/{walletId}/transactions', [ClubWalletController::class, 'getTransactions']);
+        });
 
-            Route::prefix('wallet-transactions')->group(function () {
-                Route::get('/', [ClubWalletTransactionController::class, 'index']);
-                Route::get('/my-transactions', [ClubWalletTransactionController::class, 'myTransactions']);
-                Route::post('/', [ClubWalletTransactionController::class, 'store']);
-                Route::get('/{transactionId}', [ClubWalletTransactionController::class, 'show']);
-                Route::put('/{transactionId}', [ClubWalletTransactionController::class, 'update']);
-                Route::post('/{transactionId}/confirm', [ClubWalletTransactionController::class, 'confirm']);
-                Route::post('/{transactionId}/reject', [ClubWalletTransactionController::class, 'reject']);
-            });
+        Route::prefix('wallet-transactions')->group(function () {
+            Route::get('/', [ClubWalletTransactionController::class, 'index']);
+            Route::get('/my-transactions', [ClubWalletTransactionController::class, 'myTransactions']);
+            Route::post('/', [ClubWalletTransactionController::class, 'store']);
+            Route::get('/{transactionId}', [ClubWalletTransactionController::class, 'show']);
+            Route::put('/{transactionId}', [ClubWalletTransactionController::class, 'update']);
+            Route::post('/{transactionId}/confirm', [ClubWalletTransactionController::class, 'confirm']);
+            Route::post('/{transactionId}/reject', [ClubWalletTransactionController::class, 'reject']);
+        });
 
-            Route::prefix('activities')->group(function () {
-                Route::post('/', [ClubActivityController::class, 'store']);
-                Route::get('/{activityId}', [ClubActivityController::class, 'show']);
-                Route::match(['put', 'post'], '/{activityId}', [ClubActivityController::class, 'update']);
-                Route::delete('/{activityId}', [ClubActivityController::class, 'destroy']);
-                Route::post('/{activityId}/complete', [ClubActivityController::class, 'complete']);
-                Route::post('/{activityId}/cancel', [ClubActivityController::class, 'cancel']);
-                Route::post('/{activityId}/recurrence-series/cancel', [ClubActivityController::class, 'cancelRecurrenceSeries']);
-                Route::post('/{activityId}/check-in', [ClubActivityParticipantController::class, 'checkIn']);
-                Route::get('/{activityId}/check-ins', [ClubActivityParticipantController::class, 'checkInList']);
+        Route::prefix('activities')->group(function () {
+            Route::post('/', [ClubActivityController::class, 'store']);
+            Route::get('/{activityId}', [ClubActivityController::class, 'show']);
+            Route::match(['put', 'post'], '/{activityId}', [ClubActivityController::class, 'update']);
+            Route::delete('/{activityId}', [ClubActivityController::class, 'destroy']);
+            Route::post('/{activityId}/complete', [ClubActivityController::class, 'complete']);
+            Route::post('/{activityId}/cancel', [ClubActivityController::class, 'cancel']);
+            Route::post('/{activityId}/recurrence-series/cancel', [ClubActivityController::class, 'cancelRecurrenceSeries']);
+            Route::post('/{activityId}/check-in', [ClubActivityParticipantController::class, 'checkIn']);
+            Route::get('/{activityId}/check-ins', [ClubActivityParticipantController::class, 'checkInList']);
 
-                Route::prefix('{activityId}/participants')->group(function () {
-                    Route::get('/', [ClubActivityParticipantController::class, 'index']);
-                    Route::post('/', [ClubActivityParticipantController::class, 'store']);
-                    Route::post('/invite', [ClubActivityParticipantController::class, 'invite']);
-                    Route::put('/{participantId}', [ClubActivityParticipantController::class, 'update']);
-                    Route::delete('/{participantId}', [ClubActivityParticipantController::class, 'destroy']);
-                    Route::post('/{participantId}/approve', [ClubActivityParticipantController::class, 'approve']);
-                    Route::post('/{participantId}/reject', [ClubActivityParticipantController::class, 'reject']);
-                    Route::post('/{participantId}/accept-invite', [ClubActivityParticipantController::class, 'acceptInvite']);
-                    Route::post('/{participantId}/decline-invite', [ClubActivityParticipantController::class, 'declineInvite']);
-                    Route::post('/{participantId}/cancel', [ClubActivityParticipantController::class, 'cancel']);
-                    Route::post('/{participantId}/withdraw', [ClubActivityParticipantController::class, 'withdraw']);
-                    Route::post('/self/check-in', [ClubActivityParticipantController::class, 'selfCheckIn']);
-                    Route::post('/self/absent', [ClubActivityParticipantController::class, 'selfMarkAbsent']);
-                    Route::post('/{participantId}/mark-check-in', [ClubActivityController::class, 'markCheckIn']);
-                });
-            });
-
-            Route::prefix('notifications')->group(function () {
-                Route::get('/types', [ClubNotificationController::class, 'getNotificationTypes']);
-                Route::get('/', [ClubNotificationController::class, 'index']);
-                Route::post('/', [ClubNotificationController::class, 'store']);
-                Route::post('/mark-read-all', [ClubNotificationController::class, 'markAllAsRead']);
-                Route::get('/{notificationId}', [ClubNotificationController::class, 'show']);
-                Route::put('/{notificationId}', [ClubNotificationController::class, 'update']);
-                Route::delete('/{notificationId}', [ClubNotificationController::class, 'destroy']);
-                Route::post('/{notificationId}/send', [ClubNotificationController::class, 'send']);
-                Route::post('/{notificationId}/pin', [ClubNotificationController::class, 'togglePin']);
-                Route::post('/{notificationId}/mark-read', [ClubNotificationController::class, 'markAsRead']);
-
-                Route::prefix('{notificationId}/recipients')->group(function () {
-                    Route::get('/', [ClubNotificationRecipientController::class, 'index']);
-                    Route::post('/', [ClubNotificationRecipientController::class, 'store']);
-                    Route::get('/read', [ClubNotificationRecipientController::class, 'getRead']);
-                    Route::get('/unread', [ClubNotificationRecipientController::class, 'getUnread']);
-                });
-            });
-
-            Route::prefix('fund-collections')->group(function () {
-                Route::get('/', [ClubFundCollectionController::class, 'index']);
-                Route::post('/', [ClubFundCollectionController::class, 'store']);
-                Route::get('/my-collections', [ClubFundCollectionController::class, 'getMyCollections']);
-                Route::get('/qr-codes', [ClubFundCollectionController::class, 'listQrCodes']);
-                Route::post('/qr-codes', [ClubFundCollectionController::class, 'createQrCode']);
-                Route::delete('/qr-codes/main', [ClubFundCollectionController::class, 'destroyMainQrCode']);
-                Route::delete('/qr-codes/{qrCodeId}', [ClubFundCollectionController::class, 'destroyQrCode']);
-                Route::get('/{collectionId}', [ClubFundCollectionController::class, 'show']);
-                Route::put('/{collectionId}', [ClubFundCollectionController::class, 'update']);
-                Route::delete('/{collectionId}', [ClubFundCollectionController::class, 'destroy']);
-                Route::get('/{collectionId}/qr-code', [ClubFundCollectionController::class, 'getQrCode']);
-                Route::post('/{collectionId}/remind/{userId}', [ClubFundCollectionController::class, 'remind']);
-
-                Route::prefix('{collectionId}/contributions')->group(function () {
-                    Route::get('/', [ClubFundContributionController::class, 'index']);
-                    Route::post('/receipt', [ClubFundContributionController::class, 'store']);
-                    Route::post('/mark-paid', [ClubFundContributionController::class, 'markMemberPaid']);
-                    Route::get('/{contributionId}', [ClubFundContributionController::class, 'show']);
-                    Route::post('/{contributionId}/confirm', [ClubFundContributionController::class, 'confirm']);
-                    Route::post('/{contributionId}/reject', [ClubFundContributionController::class, 'reject']);
-                });
-            });
-
-            Route::prefix('expenses')->group(function () {
-                Route::get('/', [ClubExpenseController::class, 'index']);
-                Route::post('/', [ClubExpenseController::class, 'store']);
-                Route::get('/statistics', [ClubExpenseController::class, 'getStatistics']);
-                Route::get('/{expenseId}', [ClubExpenseController::class, 'show']);
-                Route::put('/{expenseId}', [ClubExpenseController::class, 'update']);
-                Route::delete('/{expenseId}', [ClubExpenseController::class, 'destroy']);
-            });
-
-            Route::prefix('monthly-fees')->group(function () {
-                Route::get('/', [ClubMonthlyFeeController::class, 'index']);
-                Route::post('/', [ClubMonthlyFeeController::class, 'store']);
-                Route::get('/{feeId}', [ClubMonthlyFeeController::class, 'show']);
-                Route::put('/{feeId}', [ClubMonthlyFeeController::class, 'update']);
-                Route::delete('/{feeId}', [ClubMonthlyFeeController::class, 'destroy']);
-            });
-
-            Route::prefix('monthly-fee-payments')->group(function () {
-                Route::get('/', [ClubMonthlyFeePaymentController::class, 'index']);
-                Route::post('/', [ClubMonthlyFeePaymentController::class, 'store']);
-                Route::get('/statistics', [ClubMonthlyFeePaymentController::class, 'getStatistics']);
-                Route::get('/{paymentId}', [ClubMonthlyFeePaymentController::class, 'show']);
-                Route::get('/member/{memberId}', [ClubMonthlyFeePaymentController::class, 'getMemberPayments']);
-            });
-
-            // Sân nhà (club_competition_locations) — public GET, canManage cho CRUD
-            Route::prefix('home-courts')->group(function () {
-                Route::get('/', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'index']);
-                Route::post('/', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'store']);
-                Route::match(['put', 'patch'], '/{homeCourtId}', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'update']);
-                Route::delete('/{homeCourtId}', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'destroy']);
-            });
-
-
-            Route::post('/mini-tournaments', [ClubMiniTournamentController::class, 'store']);
-            Route::match(['put', 'patch'], '/mini-tournaments/{miniTournamentId}', [ClubMiniTournamentController::class, 'update']);
-
-            Route::prefix('tournaments')->group(function () {
-                Route::get('/', [ClubTournamentController::class, 'index']);
-                Route::post('/', [ClubTournamentController::class, 'store']);
-                Route::get('/{tournamentId}', [ClubTournamentController::class, 'show']);
-                Route::match(['put', 'patch'], '/{tournamentId}', [ClubTournamentController::class, 'update']);
-                Route::delete('/{tournamentId}', [ClubTournamentController::class, 'destroy']);
-                Route::post('/{tournamentId}/participants/{participantId}/check-in', [ClubTournamentController::class, 'markCheckIn']);
-                Route::post('/{tournamentId}/participants/{participantId}/absent', [ClubTournamentController::class, 'markAbsent']);
+            Route::prefix('{activityId}/participants')->group(function () {
+                Route::get('/', [ClubActivityParticipantController::class, 'index']);
+                Route::post('/', [ClubActivityParticipantController::class, 'store']);
+                Route::post('/invite', [ClubActivityParticipantController::class, 'invite']);
+                Route::put('/{participantId}', [ClubActivityParticipantController::class, 'update']);
+                Route::delete('/{participantId}', [ClubActivityParticipantController::class, 'destroy']);
+                Route::post('/{participantId}/approve', [ClubActivityParticipantController::class, 'approve']);
+                Route::post('/{participantId}/reject', [ClubActivityParticipantController::class, 'reject']);
+                Route::post('/{participantId}/accept-invite', [ClubActivityParticipantController::class, 'acceptInvite']);
+                Route::post('/{participantId}/decline-invite', [ClubActivityParticipantController::class, 'declineInvite']);
+                Route::post('/{participantId}/cancel', [ClubActivityParticipantController::class, 'cancel']);
+                Route::post('/{participantId}/withdraw', [ClubActivityParticipantController::class, 'withdraw']);
+                Route::post('/self/check-in', [ClubActivityParticipantController::class, 'selfCheckIn']);
+                Route::post('/self/absent', [ClubActivityParticipantController::class, 'selfMarkAbsent']);
+                Route::post('/{participantId}/mark-check-in', [ClubActivityController::class, 'markCheckIn']);
             });
         });
+
+        Route::prefix('notifications')->group(function () {
+            Route::get('/types', [ClubNotificationController::class, 'getNotificationTypes']);
+            Route::get('/', [ClubNotificationController::class, 'index']);
+            Route::post('/', [ClubNotificationController::class, 'store']);
+            Route::post('/mark-read-all', [ClubNotificationController::class, 'markAllAsRead']);
+            Route::get('/{notificationId}', [ClubNotificationController::class, 'show']);
+            Route::put('/{notificationId}', [ClubNotificationController::class, 'update']);
+            Route::delete('/{notificationId}', [ClubNotificationController::class, 'destroy']);
+            Route::post('/{notificationId}/send', [ClubNotificationController::class, 'send']);
+            Route::post('/{notificationId}/pin', [ClubNotificationController::class, 'togglePin']);
+            Route::post('/{notificationId}/mark-read', [ClubNotificationController::class, 'markAsRead']);
+
+            Route::prefix('{notificationId}/recipients')->group(function () {
+                Route::get('/', [ClubNotificationRecipientController::class, 'index']);
+                Route::post('/', [ClubNotificationRecipientController::class, 'store']);
+                Route::get('/read', [ClubNotificationRecipientController::class, 'getRead']);
+                Route::get('/unread', [ClubNotificationRecipientController::class, 'getUnread']);
+            });
+        });
+
+        Route::prefix('fund-collections')->group(function () {
+            Route::get('/', [ClubFundCollectionController::class, 'index']);
+            Route::post('/', [ClubFundCollectionController::class, 'store']);
+            Route::get('/my-collections', [ClubFundCollectionController::class, 'getMyCollections']);
+            Route::get('/qr-codes', [ClubFundCollectionController::class, 'listQrCodes']);
+            Route::post('/qr-codes', [ClubFundCollectionController::class, 'createQrCode']);
+            Route::delete('/qr-codes/main', [ClubFundCollectionController::class, 'destroyMainQrCode']);
+            Route::delete('/qr-codes/{qrCodeId}', [ClubFundCollectionController::class, 'destroyQrCode']);
+            Route::get('/{collectionId}', [ClubFundCollectionController::class, 'show']);
+            Route::put('/{collectionId}', [ClubFundCollectionController::class, 'update']);
+            Route::delete('/{collectionId}', [ClubFundCollectionController::class, 'destroy']);
+            Route::get('/{collectionId}/qr-code', [ClubFundCollectionController::class, 'getQrCode']);
+            Route::post('/{collectionId}/remind/{userId}', [ClubFundCollectionController::class, 'remind']);
+
+            Route::prefix('{collectionId}/contributions')->group(function () {
+                Route::get('/', [ClubFundContributionController::class, 'index']);
+                Route::post('/receipt', [ClubFundContributionController::class, 'store']);
+                Route::post('/mark-paid', [ClubFundContributionController::class, 'markMemberPaid']);
+                Route::get('/{contributionId}', [ClubFundContributionController::class, 'show']);
+                Route::post('/{contributionId}/confirm', [ClubFundContributionController::class, 'confirm']);
+                Route::post('/{contributionId}/reject', [ClubFundContributionController::class, 'reject']);
+            });
+        });
+
+        Route::prefix('expenses')->group(function () {
+            Route::get('/', [ClubExpenseController::class, 'index']);
+            Route::post('/', [ClubExpenseController::class, 'store']);
+            Route::get('/statistics', [ClubExpenseController::class, 'getStatistics']);
+            Route::get('/{expenseId}', [ClubExpenseController::class, 'show']);
+            Route::put('/{expenseId}', [ClubExpenseController::class, 'update']);
+            Route::delete('/{expenseId}', [ClubExpenseController::class, 'destroy']);
+        });
+
+        Route::prefix('monthly-fees')->group(function () {
+            Route::get('/', [ClubMonthlyFeeController::class, 'index']);
+            Route::post('/', [ClubMonthlyFeeController::class, 'store']);
+            Route::get('/{feeId}', [ClubMonthlyFeeController::class, 'show']);
+            Route::put('/{feeId}', [ClubMonthlyFeeController::class, 'update']);
+            Route::delete('/{feeId}', [ClubMonthlyFeeController::class, 'destroy']);
+        });
+
+        Route::prefix('monthly-fee-payments')->group(function () {
+            Route::get('/', [ClubMonthlyFeePaymentController::class, 'index']);
+            Route::post('/', [ClubMonthlyFeePaymentController::class, 'store']);
+            Route::get('/statistics', [ClubMonthlyFeePaymentController::class, 'getStatistics']);
+            Route::get('/{paymentId}', [ClubMonthlyFeePaymentController::class, 'show']);
+            Route::get('/member/{memberId}', [ClubMonthlyFeePaymentController::class, 'getMemberPayments']);
+        });
+
+        // Sân nhà (club_competition_locations) — public GET, canManage cho CRUD
+        Route::prefix('home-courts')->group(function () {
+            Route::get('/', [ClubHomeCourtController::class, 'index']);
+            Route::post('/', [ClubHomeCourtController::class, 'store']);
+            Route::match(['put', 'patch'], '/{homeCourtId}', [ClubHomeCourtController::class, 'update']);
+            Route::delete('/{homeCourtId}', [ClubHomeCourtController::class, 'destroy']);
+        });
+
+        Route::post('/mini-tournaments', [ClubMiniTournamentController::class, 'store']);
+        Route::match(['put', 'patch'], '/mini-tournaments/{miniTournamentId}', [ClubMiniTournamentController::class, 'update']);
+
+        Route::prefix('tournaments')->group(function () {
+            Route::get('/', [ClubTournamentController::class, 'index']);
+            Route::post('/', [ClubTournamentController::class, 'store']);
+            Route::get('/{tournamentId}', [ClubTournamentController::class, 'show']);
+            Route::match(['put', 'patch'], '/{tournamentId}', [ClubTournamentController::class, 'update']);
+            Route::delete('/{tournamentId}', [ClubTournamentController::class, 'destroy']);
+            Route::post('/{tournamentId}/participants/{participantId}/check-in', [ClubTournamentController::class, 'markCheckIn']);
+            Route::post('/{tournamentId}/participants/{participantId}/absent', [ClubTournamentController::class, 'markAbsent']);
+        });
     });
+});
 
 // Admin routes - requires super_admin middleware
 Route::prefix('admin')->middleware(['auth:api', 'super_admin'])->group(function () {
@@ -440,11 +447,11 @@ Route::prefix('admin')->middleware(['auth:api', 'super_admin'])->group(function 
     Route::post('/users/{id}/set-anchor', [UserManagementController::class, 'setAnchor']);
     Route::post('/users/{id}/set-picki', [UserManagementController::class, 'setPicki']);
     Route::post('/users/{id}/revoke-picki', [UserManagementController::class, 'revokePicki']);
-    Route::post('/users/{id}/badges', [\App\Http\Controllers\Admin\AdminBadgeController::class, 'assignToUser']);
-    Route::delete('/users/{id}/badges/{code}', [\App\Http\Controllers\Admin\AdminBadgeController::class, 'revokeFromUser']);
+    Route::post('/users/{id}/badges', [AdminBadgeController::class, 'assignToUser']);
+    Route::delete('/users/{id}/badges/{code}', [AdminBadgeController::class, 'revokeFromUser']);
 
-    Route::apiResource('badges', \App\Http\Controllers\Admin\AdminBadgeController::class);
-    Route::apiResource('badge-types', \App\Http\Controllers\Admin\AdminBadgeTypeController::class);
+    Route::apiResource('badges', AdminBadgeController::class);
+    Route::apiResource('badge-types', AdminBadgeTypeController::class);
 
     Route::get('/clubs', [AdminClubManagementController::class, 'index']);
     Route::get('/clubs/{clubId}', [AdminClubManagementController::class, 'show']);
@@ -537,7 +544,7 @@ Route::prefix('admin')->middleware(['auth:api', 'super_admin'])->group(function 
 
 Route::middleware(['auth:api', 'update.last_login'])->group(function () {
     // Test socket - chỉ cần auth, không cần super_admin
-    Route::post('/admin/test-socket', [App\Http\Controllers\Admin\DashboardController::class, 'testSocket']);
+    Route::post('/admin/test-socket', [DashboardController::class, 'testSocket']);
     Route::post('/device-token/sync', [DeviceTokenController::class, 'sync']);
     Route::post('/notifications/setting', [DeviceTokenController::class, 'update']);
     Route::delete('/device-token/delete', [DeviceTokenController::class, 'destroy']);
@@ -549,17 +556,17 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::post('/send', [PromotionController::class, 'send']);
     });
     Route::prefix('user')->group(function () {
-        Route::put('/badges/featured', [\App\Http\Controllers\Api\BadgeController::class, 'setFeatured']);
-        Route::put('/badges/avatar', [\App\Http\Controllers\Api\BadgeController::class, 'setAvatar']);
-        Route::put('/badges/primary', [\App\Http\Controllers\Api\BadgeController::class, 'setAvatar']);
+        Route::put('/badges/featured', [BadgeController::class, 'setFeatured']);
+        Route::put('/badges/avatar', [BadgeController::class, 'setAvatar']);
+        Route::put('/badges/primary', [BadgeController::class, 'setAvatar']);
         Route::match(['get', 'post'], '/index', [UserController::class, 'index']);
         Route::get('/{id}', [UserController::class, 'show']);
         Route::get('/{id}/clubs', [UserController::class, 'getUserClubs']);
-        Route::get('/{id}/badges', [\App\Http\Controllers\Api\BadgeController::class, 'getUserBadges']);
+        Route::get('/{id}/badges', [BadgeController::class, 'getUserBadges']);
         Route::post('/update', [UserController::class, 'update']);
         Route::delete('/delete/{id}', [UserController::class, 'destroy']);
         Route::get('/matches/dataset', [UserMatchStatsController::class, 'dataset']);
-        Route::get('/matches/list',[UserMatchStatsController::class, 'matchesBySportId']);
+        Route::get('/matches/list', [UserMatchStatsController::class, 'matchesBySportId']);
         Route::post('/change-email', [UserController::class, 'changeEmail']);
         Route::post('/verify-change-email', [UserController::class, 'verifyChangeEmail']);
         Route::post('/resend-change-email-otp', [UserController::class, 'resendChangeEmailOtp']);
@@ -653,14 +660,14 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
 
     // ✅ Manual tiebreaker routes (bốc thăm / kéo-thả thủ công khi đội đồng hạng)
     Route::middleware(['auth:api'])->prefix('tournament-types/{tournamentType}/groups/{group}')->whereNumber('group')->group(function () {
-        Route::get('/pending-ties', [\App\Http\Controllers\Api\TiebreakerController::class, 'pendingTies']);
-        Route::post('/manual-tiebreaker', [\App\Http\Controllers\Api\TiebreakerController::class, 'store']);
-        Route::delete('/manual-tiebreaker', [\App\Http\Controllers\Api\TiebreakerController::class, 'destroy']);
-        Route::post('/manual-tiebreaker/cross', [\App\Http\Controllers\Api\TiebreakerController::class, 'storeCross']);
-        Route::delete('/manual-tiebreaker/cross', [\App\Http\Controllers\Api\TiebreakerController::class, 'destroyCross']);
+        Route::get('/pending-ties', [TiebreakerController::class, 'pendingTies']);
+        Route::post('/manual-tiebreaker', [TiebreakerController::class, 'store']);
+        Route::delete('/manual-tiebreaker', [TiebreakerController::class, 'destroy']);
+        Route::post('/manual-tiebreaker/cross', [TiebreakerController::class, 'storeCross']);
+        Route::delete('/manual-tiebreaker/cross', [TiebreakerController::class, 'destroyCross']);
     });
 
-    Route::prefix('matches')->group(function() {
+    Route::prefix('matches')->group(function () {
         Route::match(['get', 'post'], '/index/{tournamentTypeId}', [MatchesController::class, 'index']);
         Route::get('/detail/{matchId}', [MatchesController::class, 'detail']);
         Route::post('/update/{matchId}', [MatchesController::class, 'update']);
@@ -683,27 +690,27 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
 
     // Sân & trọng tài trong giải đấu + Trận ngoài giải
     Route::middleware(['auth:api'])->group(function () {
-        Route::get('/tournaments/{id}/courts', [\App\Http\Controllers\TournamentCourtController::class, 'index']);
-        Route::post('/tournaments/{id}/courts', [\App\Http\Controllers\TournamentCourtController::class, 'store']);
-        Route::post('/tournaments/{id}/courts/copy', [\App\Http\Controllers\TournamentCourtController::class, 'copy']);
-        Route::get('/tournaments/{id}/matches', [\App\Http\Controllers\TournamentCourtController::class, 'board']);
-        Route::put('/tournaments/{id}/court-board', [\App\Http\Controllers\TournamentCourtController::class, 'saveBoard']);
-        Route::put('/tournaments/{id}/court-board/units', [\App\Http\Controllers\TournamentCourtController::class, 'saveUnit']);
-        Route::post('/tournaments/{id}/court-board/auto', [\App\Http\Controllers\TournamentCourtController::class, 'auto']);
+        Route::get('/tournaments/{id}/courts', [TournamentCourtController::class, 'index']);
+        Route::post('/tournaments/{id}/courts', [TournamentCourtController::class, 'store']);
+        Route::post('/tournaments/{id}/courts/copy', [TournamentCourtController::class, 'copy']);
+        Route::get('/tournaments/{id}/matches', [TournamentCourtController::class, 'board']);
+        Route::put('/tournaments/{id}/court-board', [TournamentCourtController::class, 'saveBoard']);
+        Route::put('/tournaments/{id}/court-board/units', [TournamentCourtController::class, 'saveUnit']);
+        Route::post('/tournaments/{id}/court-board/auto', [TournamentCourtController::class, 'auto']);
 
-        Route::patch('/courts/{id}', [\App\Http\Controllers\TournamentCourtController::class, 'update']);
-        Route::delete('/courts/{id}', [\App\Http\Controllers\TournamentCourtController::class, 'destroy']);
+        Route::patch('/courts/{id}', [TournamentCourtController::class, 'update']);
+        Route::delete('/courts/{id}', [TournamentCourtController::class, 'destroy']);
 
-        Route::get('/referee/tournaments', [\App\Http\Controllers\RefereeController::class, 'tournaments']);
-        Route::get('/referee/matches', [\App\Http\Controllers\RefereeController::class, 'matches']);
+        Route::get('/referee/tournaments', [RefereeController::class, 'tournaments']);
+        Route::get('/referee/matches', [RefereeController::class, 'matches']);
 
-        Route::post('/matches/{id}/claim', [\App\Http\Controllers\RefereeController::class, 'claim']);
-        Route::post('/matches/{id}/move', [\App\Http\Controllers\RefereeController::class, 'move']);
-        Route::post('/matches/{id}/reassign', [\App\Http\Controllers\RefereeController::class, 'reassign']);
+        Route::post('/matches/{id}/claim', [RefereeController::class, 'claim']);
+        Route::post('/matches/{id}/move', [RefereeController::class, 'move']);
+        Route::post('/matches/{id}/reassign', [RefereeController::class, 'reassign']);
 
-        Route::get('/free-matches', [\App\Http\Controllers\FreeMatchController::class, 'index']);
-        Route::post('/free-matches', [\App\Http\Controllers\FreeMatchController::class, 'store']);
-        Route::patch('/free-matches/{id}', [\App\Http\Controllers\FreeMatchController::class, 'update']);
+        Route::get('/free-matches', [FreeMatchController::class, 'index']);
+        Route::post('/free-matches', [FreeMatchController::class, 'store']);
+        Route::patch('/free-matches/{id}', [FreeMatchController::class, 'update']);
     });
 
     Route::prefix('participants')->group(function () {
@@ -735,9 +742,9 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::get('/my-invitations', [ClubJoinRequestController::class, 'myInvitations']);
         Route::get('/search-location', [ClubController::class, 'searchLocation']);
         Route::get('/location-detail', [ClubController::class, 'detailGooglePlace']);
-Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']);
-    Route::get('/{clubId}', [ClubController::class, 'show']);
-    Route::put('/{clubId}', [ClubController::class, 'update']);
+        Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']);
+        Route::get('/{clubId}', [ClubController::class, 'show']);
+        Route::put('/{clubId}', [ClubController::class, 'update']);
         Route::delete('/{clubId}', [ClubController::class, 'destroy']);
         Route::post('/{clubId}/restore', [ClubController::class, 'restore']);
         Route::post('/{clubId}/leave', [ClubController::class, 'leave']);
@@ -895,12 +902,11 @@ Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']
 
             // Sân nhà (club_competition_locations) — public GET, canManage cho CRUD
             Route::prefix('home-courts')->group(function () {
-                Route::get('/', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'index']);
-                Route::post('/', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'store']);
-                Route::match(['put', 'patch'], '/{homeCourtId}', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'update']);
-                Route::delete('/{homeCourtId}', [\App\Http\Controllers\Club\ClubHomeCourtController::class, 'destroy']);
-            }); 
-
+                Route::get('/', [ClubHomeCourtController::class, 'index']);
+                Route::post('/', [ClubHomeCourtController::class, 'store']);
+                Route::match(['put', 'patch'], '/{homeCourtId}', [ClubHomeCourtController::class, 'update']);
+                Route::delete('/{homeCourtId}', [ClubHomeCourtController::class, 'destroy']);
+            });
 
             Route::post('/mini-tournaments', [ClubMiniTournamentController::class, 'store']);
             Route::match(['put', 'patch'], '/mini-tournaments/{miniTournamentId}', [ClubMiniTournamentController::class, 'update']);
@@ -945,7 +951,7 @@ Route::get('/members/candidates', [ClubMemberController::class, 'getCandidates']
 
         Route::get('/{id}', [MiniTournamentController::class, 'show'])->whereNumber('id');
         Route::post('/update/{id}', [MiniTournamentController::class, 'update']);
-        Route::post('/delete/{id}', [MiniTournamentController::class,'destroy']);
+        Route::post('/delete/{id}', [MiniTournamentController::class, 'destroy']);
 
         // Mini Tournament Payment Routes
         Route::get('/{id}/payments', [MiniTournamentPaymentController::class, 'index']);

@@ -10,8 +10,7 @@ class ClubFundCollectionCancelledNotification extends ClubNotificationBase
     public function __construct(
         public Club $club,
         public ClubFundCollection $collection
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

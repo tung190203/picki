@@ -33,8 +33,13 @@ class ClubHomeCourtEnricher
 
     private static function toFloat(mixed $v): ?float
     {
-        if ($v === null || $v === '') return null;
-        if (!is_numeric($v)) return null;
+        if ($v === null || $v === '') {
+            return null;
+        }
+        if (!is_numeric($v)) {
+            return null;
+        }
+
         return (float) $v;
     }
 }

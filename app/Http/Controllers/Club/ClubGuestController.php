@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Club\ClubGuestResource;
 use App\Models\Club\Club;
 use App\Services\Club\ClubGuestService;
-use Illuminate\Http\Request;
-use App\Exceptions\BusinessException;
 use Exception;
+use Illuminate\Http\Request;
+
 class ClubGuestController extends Controller
 {
     public function __construct(protected ClubGuestService $guestService) {}
@@ -58,6 +59,7 @@ class ClubGuestController extends Controller
         }
 
         $this->guestService->deleteGuest($club, (int) $userId);
+
         return ResponseHelper::success([], 'Đã xóa khách khỏi CLB');
     }
 
@@ -81,6 +83,7 @@ class ClubGuestController extends Controller
 
         try {
             $this->guestService->inviteGuestToClub($club, (int) $data['user_id'], $userId);
+
             return ResponseHelper::success(['is_invited' => true], 'Đã gửi lời mời tham gia CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), 400);

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\ClubMemberRole;
 use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\MiniTournamentMemberAdded;
-use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MiniParticipantResource;
 use App\Models\Club\Club;
@@ -27,8 +26,8 @@ class GuestController extends Controller
 {
     public function __construct(
         protected MiniTournamentService $tournamentService,
-    ) {
-    }
+    ) {}
+
     /**
      * Thêm guest vào mini tournament
      * API: POST /api/mini-tournaments/{id}/guests
@@ -210,7 +209,7 @@ class GuestController extends Controller
                 $guestUser = User::create([
                     'full_name' => $data['guest_name'],
                     'phone' => null,
-                        'avatar_url' => $guestAvatarUrl,
+                    'avatar_url' => $guestAvatarUrl,
                     'password' => Str::random(12),
                     'visibility' => User::VISIBILITY_PRIVATE,
                     'is_guest' => true,
@@ -386,8 +385,8 @@ class GuestController extends Controller
     public function guarantorCandidates(Request $request, $miniTournamentId)
     {
         $miniTournament = MiniTournament::with([
-            'staff' => fn($q) => $q->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER),
-            'participants' => fn($q) => $q->where('is_confirmed', true)
+            'staff' => fn ($q) => $q->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER),
+            'participants' => fn ($q) => $q->where('is_confirmed', true)
                 ->where('is_guest', false)
                 ->where('payment_status', PaymentStatusEnum::CONFIRMED),
         ])->findOrFail($miniTournamentId);
@@ -398,7 +397,7 @@ class GuestController extends Controller
         }
 
         // Organizers (đã load relation staff)
-        $organizers = collect($miniTournament->staff)->map(fn($user) => [
+        $organizers = collect($miniTournament->staff)->map(fn ($user) => [
             'user_id' => $user->id,
             'full_name' => $user->full_name,
             'avatar_url' => $user->avatar_url,
@@ -406,7 +405,7 @@ class GuestController extends Controller
         ]);
 
         // Participants đã xác nhận và đã đóng tiền
-        $paidParticipants = collect($miniTournament->participants)->map(fn($participant) => [
+        $paidParticipants = collect($miniTournament->participants)->map(fn ($participant) => [
             'user_id' => $participant->user_id,
             'full_name' => $participant->user?->full_name,
             'avatar_url' => $participant->user?->avatar_url,
@@ -497,6 +496,7 @@ class GuestController extends Controller
             DB::commit();
         } catch (Throwable $e) {
             DB::rollBack();
+
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận guest');
         }
 
@@ -716,6 +716,7 @@ class GuestController extends Controller
                 $updates['full_name'] = $data['guest_name'];
             }
             $user->updateQuietly($updates);
+
             return $user;
         }
 

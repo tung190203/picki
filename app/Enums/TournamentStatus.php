@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Enums;
 
 enum TournamentStatus: string
@@ -9,7 +10,7 @@ enum TournamentStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Upcoming => 'Sắp diễn ra',
             self::Ongoing => 'Đang diễn ra',
             self::Finished => 'Đã kết thúc',

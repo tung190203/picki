@@ -5,20 +5,19 @@ namespace App\Observers;
 use App\Enums\ClubWalletTransactionDirection;
 use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Club\ClubExpense;
 use App\Models\Club\ClubWallet;
+use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Services\Club\ClubGuestEventService;
-use App\Services\Club\ClubGuestService;
 use App\Services\Club\UserAchievementRecorder;
 use App\Services\MiniTournamentService;
+use Exception;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Enums\PaymentMethod;
-use App\Models\MiniParticipant;
-use Exception;
 
 class MiniTournamentObserver
 {
@@ -223,7 +222,7 @@ class MiniTournamentObserver
     /**
      * Khi kèo chuyển sang STATUS_CLOSED, cập nhật club_guests cho tất cả
      * participant là user đã đăng ký.
-     * 
+     *
      * Note: Hiện tại logic này đã được chuyển sang cronjob
      * (clubs:sync-guests-from-started-events) chạy mỗi 2 phút.
      * Method này giữ lại làm backup - khi CLOSED vẫn re-trigger để chắc chắn

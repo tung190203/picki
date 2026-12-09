@@ -3,9 +3,9 @@
 namespace App\Http\Resources\Club;
 
 use App\Enums\ClubActivityParticipantStatus;
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\UserResource;
 
 class ClubActivityResource extends JsonResource
 {
@@ -51,11 +51,11 @@ class ClubActivityResource extends JsonResource
             'creator_always_join' => (bool) ($this->creator_always_join ?? true),
             'has_transaction' => (bool) ($this->has_transaction ?? false),
             'fund_collection_id' => $this->fundCollection?->id !== null ? (int) $this->fundCollection->id : null,
-            'participants_count' => $this->whenLoaded('participants', fn() => $this->participants->count()),
-            'accepted_count' => $this->whenLoaded('participants', fn() => $this->participants->where('status', ClubActivityParticipantStatus::Accepted)->count()),
-            'attended_count' => $this->whenLoaded('participants', fn() => $this->participants->where('status', ClubActivityParticipantStatus::Attended)->count()),
-            'participants' => $this->whenLoaded('participants', fn() => ClubActivityParticipantResource::collection($this->participants)),
-            'fund_collection' => $this->whenLoaded('fundCollection', fn() => new ClubFundCollectionResource($this->fundCollection)),
+            'participants_count' => $this->whenLoaded('participants', fn () => $this->participants->count()),
+            'accepted_count' => $this->whenLoaded('participants', fn () => $this->participants->where('status', ClubActivityParticipantStatus::Accepted)->count()),
+            'attended_count' => $this->whenLoaded('participants', fn () => $this->participants->where('status', ClubActivityParticipantStatus::Attended)->count()),
+            'participants' => $this->whenLoaded('participants', fn () => ClubActivityParticipantResource::collection($this->participants)),
+            'fund_collection' => $this->whenLoaded('fundCollection', fn () => new ClubFundCollectionResource($this->fundCollection)),
             'creator' => new UserResource($this->whenLoaded('creator')),
             'mini_tournament' => $this->whenLoaded('miniTournament'),
             'created_at' => $this->created_at?->toISOString(),

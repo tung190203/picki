@@ -16,7 +16,7 @@ class ClubMonthlyFeeResource extends JsonResource
             'currency' => $this->currency,
             'due_day' => $this->due_day,
             'is_active' => $this->is_active,
-            'payments_count' => $this->whenLoaded('payments', fn() => $this->payments->count()),
+            'payments_count' => $this->whenLoaded('payments', fn () => $this->payments->count()),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

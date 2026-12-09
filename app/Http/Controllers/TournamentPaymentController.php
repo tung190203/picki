@@ -22,7 +22,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class TournamentPaymentController extends Controller
@@ -30,8 +29,7 @@ class TournamentPaymentController extends Controller
     public function __construct(
         protected TournamentFundService $fundService,
         protected ImageOptimizationService $imageService
-    ) {
-    }
+    ) {}
 
     protected function authorizeAdmin(Tournament $tournament): ?JsonResponse
     {
@@ -42,6 +40,7 @@ class TournamentPaymentController extends Controller
         if (!$tournament->hasOrganizerOrStaff($userId)) {
             return ResponseHelper::error('Bạn không có quyền thực hiện thao tác này', 403);
         }
+
         return null;
     }
 
@@ -60,7 +59,7 @@ class TournamentPaymentController extends Controller
         }
 
         $organizerIds = $tournament->staff
-            ->filter(fn($s) => $s->role === TournamentStaff::ROLE_ORGANIZER)
+            ->filter(fn ($s) => $s->role === TournamentStaff::ROLE_ORGANIZER)
             ->pluck('user_id')
             ->toArray();
 
@@ -81,7 +80,7 @@ class TournamentPaymentController extends Controller
         $feePerPerson = $this->calculateFeePerPerson($tournament);
 
         // Auto-confirm payments cho organizers và guests được sponsor bởi organizer
-        $pendingPayments = $allPayments->filter(fn($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
+        $pendingPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
 
         $autoConfirmPayments = $pendingPayments->filter(function ($payment) use ($organizerIds) {
             if (in_array($payment->user_id, $organizerIds)) {
@@ -89,8 +88,10 @@ class TournamentPaymentController extends Controller
             }
             if ($payment->participant && $payment->participant->is_guest) {
                 $guarantorId = $payment->participant->guarantor_user_id;
+
                 return $guarantorId && in_array($guarantorId, $organizerIds);
             }
+
             return false;
         });
 
@@ -104,7 +105,7 @@ class TournamentPaymentController extends Controller
                     'paid_at' => now(),
                 ]);
             // Refresh lại payments đã được update
-            $autoConfirmPayments->each(fn($p) => $p->refresh());
+            $autoConfirmPayments->each(fn ($p) => $p->refresh());
         }
 
         // Tạo payment record cho organizers chưa có
@@ -158,10 +159,10 @@ class TournamentPaymentController extends Controller
         }
 
         // Lọc payments theo status (đã bao gồm các payments vừa được auto-confirm)
-        $pendingPayments = $allPayments->filter(fn($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
-        $paidPayments = $allPayments->filter(fn($p) => $p->status === TournamentParticipantPayment::STATUS_PAID);
-        $confirmedPayments = $allPayments->filter(fn($p) => $p->status === TournamentParticipantPayment::STATUS_CONFIRMED);
-        $rejectedPayments = $allPayments->filter(fn($p) => $p->status === TournamentParticipantPayment::STATUS_REJECTED);
+        $pendingPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
+        $paidPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_PAID);
+        $confirmedPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_CONFIRMED);
+        $rejectedPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_REJECTED);
 
         // Preload badges
         $paymentUserIds = $allPayments->pluck('user_id')
@@ -385,6 +386,7 @@ class TournamentPaymentController extends Controller
                     if ($existingPayment) {
                         if ($existingPayment->status === TournamentParticipantPayment::STATUS_CONFIRMED) {
                             DB::rollBack();
+
                             return ResponseHelper::error('Thanh toán của bạn đã được xác nhận, không thể cập nhật', 400);
                         }
                         $existingPayment->update([
@@ -434,6 +436,7 @@ class TournamentPaymentController extends Controller
                     if ($existingGuestPayment) {
                         if ($existingGuestPayment->status === TournamentParticipantPayment::STATUS_CONFIRMED) {
                             DB::rollBack();
+
                             return ResponseHelper::error("Thanh toán cho guest {$guest->guest_name} đã được xác nhận", 400);
                         }
                         $existingGuestPayment->update([
@@ -509,6 +512,7 @@ class TournamentPaymentController extends Controller
             if ($existingPayment) {
                 if ($existingPayment->status === TournamentParticipantPayment::STATUS_CONFIRMED) {
                     DB::rollBack();
+
                     return ResponseHelper::error('Thanh toán đã được xác nhận, không thể cập nhật', 400);
                 }
 
@@ -588,6 +592,7 @@ class TournamentPaymentController extends Controller
                 'tournament_id' => $tournamentId,
                 'user_id' => $userId,
             ]);
+
             return ResponseHelper::error('Có lỗi xảy ra khi xử lý thanh toán');
         }
     }
@@ -609,6 +614,7 @@ class TournamentPaymentController extends Controller
             if ($participantCount > 0) {
                 return (int) round($tournament->fee_amount / $participantCount);
             }
+
             return 0;
         }
 
@@ -774,6 +780,7 @@ class TournamentPaymentController extends Controller
 
                 if ($existing && $existing->status === TournamentParticipantPayment::STATUS_CONFIRMED) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
                     continue;
                 }
 

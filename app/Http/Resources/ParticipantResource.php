@@ -4,7 +4,6 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\TournamentParticipantPaymentResource;
 
 class ParticipantResource extends JsonResource
 {
@@ -58,7 +57,7 @@ class ParticipantResource extends JsonResource
             'guest_avatar' => $this->when($this->is_guest, $this->guest_avatar),
             'guarantor' => new UserListResource($this->whenLoaded('guarantor')),
             'guarantor_user_id' => $this->when($this->is_guest, $this->guarantor_user_id),
-            'guarantor_name' => $this->when($this->is_guest, fn() => $this->guarantor?->full_name),
+            'guarantor_name' => $this->when($this->is_guest, fn () => $this->guarantor?->full_name),
             'estimated_level' => $this->when($this->is_guest, (float) $this->estimated_level),
             'is_pending_confirmation' => $this->when($this->is_guest, (bool) $this->is_pending_confirmation),
             'checked_in_at' => $this->checked_in_at,

@@ -2,27 +2,22 @@
 
 namespace Tests\Feature\User;
 
+use App\Enums\ClubMemberStatus;
+use App\Enums\ClubStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
-use App\Models\Club\ClubGuestProfile;
+use App\Models\Match;
+use App\Models\MatchHistory;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
+use App\Models\QuickMatch;
 use App\Models\Sport;
+use App\Models\Tournament;
 use App\Models\User;
 use App\Models\UserSport;
 use App\Models\UserSportScore;
-use App\Models\MatchHistory;
-use App\Models\QuickMatch;
-use App\Models\Match;
-use App\Models\Tournament;
-use App\Models\TournamentType;
-use App\Models\TeamMember;
-use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
-use App\Enums\ClubMembershipStatus;
-use App\Enums\ClubStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;

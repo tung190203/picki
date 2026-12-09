@@ -2,10 +2,8 @@
 
 namespace App\Services\Club;
 
-use App\Enums\ClubWalletTransactionDirection;
-use App\Exceptions\BusinessException;
-use App\Enums\ClubWalletTransactionSourceType;
 use App\Enums\ClubWalletTransactionStatus;
+use App\Exceptions\BusinessException;
 use App\Models\Club\Club;
 use App\Models\Club\ClubWallet;
 use App\Models\Club\ClubWalletTransaction;
@@ -19,8 +17,8 @@ class ClubWalletTransactionService
             $q->where('club_id', $club->id);
         })->with(['wallet', 'creator', 'confirmer'])
             ->where(function ($q) {
-            $q->where('included_in_club_fund', true)->orWhereNull('included_in_club_fund');
-        });
+                $q->where('included_in_club_fund', true)->orWhereNull('included_in_club_fund');
+            });
 
         if (!empty($filters['wallet_id'])) {
             $query->where('club_wallet_id', $filters['wallet_id']);
@@ -55,6 +53,7 @@ class ClubWalletTransactionService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -98,6 +97,7 @@ class ClubWalletTransactionService
         }
 
         $perPage = $filters['per_page'] ?? 15;
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
@@ -125,6 +125,7 @@ class ClubWalletTransactionService
         }
 
         $transaction->update($data);
+
         return $transaction;
     }
 
@@ -135,6 +136,7 @@ class ClubWalletTransactionService
         }
 
         $transaction->confirm($confirmerId);
+
         return $transaction;
     }
 
@@ -145,6 +147,7 @@ class ClubWalletTransactionService
         }
 
         $transaction->reject($rejecterId);
+
         return $transaction;
     }
 }

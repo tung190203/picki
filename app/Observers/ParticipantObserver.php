@@ -4,7 +4,6 @@ namespace App\Observers;
 
 use App\Models\Participant;
 use App\Services\Club\ClubGuestEventService;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Real-time tracking: thêm user vào club_guests NGAY khi đăng ký (confirm).

@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -84,7 +84,7 @@ return new class extends Migration
         }
         if (Schema::hasColumn('mini_tournaments', 'fee') && !Schema::hasColumn('mini_tournaments', 'fee_amount')) {
             // Chỉ xóa fee cũ nếu chưa có fee_amount (tránh xóa nhầm)
-        } else if (Schema::hasColumn('mini_tournaments', 'fee')) {
+        } elseif (Schema::hasColumn('mini_tournaments', 'fee')) {
             $columnsToDrop[] = 'fee';
         }
         if (Schema::hasColumn('mini_tournaments', 'prize_pool')) {

@@ -3,10 +3,10 @@
 namespace App\Services\TournamentType;
 
 use App\Models\Matches;
+use App\Models\MatchStage;
 use App\Models\TournamentType;
 use App\Services\TournamentService;
 use Illuminate\Support\Collection;
-use App\Models\MatchStage;
 
 /**
  * Service chuyên xử lý logic bracket và score calculation
@@ -137,7 +137,7 @@ class BracketService
         Collection $matchGroup
     ): ?int {
         // Nếu chưa hoàn thành hết các legs
-        if (!$matchGroup->every(fn($l) => $l->status === 'completed')) {
+        if (!$matchGroup->every(fn ($l) => $l->status === 'completed')) {
             return null;
         }
 
@@ -191,7 +191,7 @@ class BracketService
             ];
         }
 
-        $realUsers = $team->members->map(fn($user) => [
+        $realUsers = $team->members->map(fn ($user) => [
             'id' => $user->id,
             'full_name' => $user->full_name,
             'avatar_url' => $user->avatar_url,
@@ -203,7 +203,10 @@ class BracketService
         $guests = collect($team->guestMembers ?? [])
             ->map(function ($tm) {
                 $p = $tm->participant;
-                if (!$p) return null;
+                if (!$p) {
+                    return null;
+                }
+
                 return [
                     'id' => $p->id,
                     'full_name' => $p->guest_name ?? 'Thành viên ảo',
@@ -251,7 +254,7 @@ class BracketService
      */
     public function getRankText(int $rank): string
     {
-        return match($rank) {
+        return match ($rank) {
             1 => 'Nhất',
             2 => 'Nhì',
             3 => 'Ba',
@@ -274,10 +277,11 @@ class BracketService
             }
             $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
             $last = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
-                ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
+                ?? $stages->filter(fn ($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                 ?? $stages->first();
             $h = (int) ($last->cumulative_score_a ?? 0);
             $a = (int) ($last->cumulative_score_b ?? 0);
+
             return ['home' => $h > $a ? 1 : 0, 'away' => $a > $h ? 1 : 0];
         }
 
@@ -289,9 +293,9 @@ class BracketService
             $h = $set->firstWhere('team_id', $match->home_team_id);
             $a = $set->firstWhere('team_id', '!=', $match->home_team_id);
 
-            if ((int)($h->score ?? 0) > (int)($a->score ?? 0)) {
+            if ((int) ($h->score ?? 0) > (int) ($a->score ?? 0)) {
                 $homeWins++;
-            } elseif ((int)($a->score ?? 0) > (int)($h->score ?? 0)) {
+            } elseif ((int) ($a->score ?? 0) > (int) ($h->score ?? 0)) {
                 $awayWins++;
             }
         }

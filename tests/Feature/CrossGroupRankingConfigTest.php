@@ -32,7 +32,7 @@ class CrossGroupRankingConfigTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new CrossGroupRankingService();
+        $this->service = new CrossGroupRankingService;
     }
 
     /**
@@ -41,6 +41,7 @@ class CrossGroupRankingConfigTest extends TestCase
     protected function authHeaders(User $user): array
     {
         $token = $user->createToken('test')->accessToken;
+
         return ['Authorization' => 'Bearer ' . $token];
     }
 
@@ -215,7 +216,7 @@ class CrossGroupRankingConfigTest extends TestCase
             CrossGroupRankingService::RULE_BLOCK_MARKER,
             $tournament->description
         );
-        $this->assertStringContainsString("Mô tả giải.", $tournament->description);
+        $this->assertStringContainsString('Mô tả giải.', $tournament->description);
     }
 
     public function test_sync_description_strips_rule_when_disabled(): void
@@ -272,8 +273,8 @@ class CrossGroupRankingConfigTest extends TestCase
         $this->service->syncDescription($tournament, $evaluation, $rawConfig);
         $tournament->refresh();
 
-        $this->assertStringContainsString("Đây là mô tả của BTC", $tournament->description);
-        $this->assertStringContainsString("CLB XYZ", $tournament->description);
+        $this->assertStringContainsString('Đây là mô tả của BTC', $tournament->description);
+        $this->assertStringContainsString('CLB XYZ', $tournament->description);
         $this->assertStringContainsString(
             CrossGroupRankingService::RULE_BLOCK_MARKER,
             $tournament->description
@@ -493,6 +494,7 @@ class CrossGroupRankingConfigTest extends TestCase
                 'ranking' => [1, 4, 5, 2, 3],
             ]],
         ]);
+
         return $tournament;
     }
 
@@ -538,7 +540,7 @@ class CrossGroupRankingConfigTest extends TestCase
         $teams = [];
         for ($i = 0; $i < $totalTeams; $i++) {
             $team = Team::create([
-                'name' => "Team " . ($i + 1),
+                'name' => 'Team ' . ($i + 1),
                 'tournament_id' => $type->tournament_id,
             ]);
             $teams[] = $team;
@@ -646,7 +648,7 @@ class CrossGroupRankingConfigTest extends TestCase
         $teams = [];
         for ($i = 0; $i < 19; $i++) {
             $teams[] = Team::create([
-                'name' => "Team " . ($i + 1),
+                'name' => 'Team ' . ($i + 1),
                 'tournament_id' => $tournament->id,
             ]);
         }

@@ -21,6 +21,7 @@ class ChatAntiSpamService
     public function getRemainingStrangerMessages(int $userId): int
     {
         $sent = $this->getTodaySentCount($userId);
+
         return max(0, self::MAX_STRANGER_MESSAGES_PER_DAY - $sent);
     }
 
@@ -36,6 +37,7 @@ class ChatAntiSpamService
 
         if (!Cache::has($key)) {
             Cache::put($key, 1, $secondsUntilMidnight);
+
             return 1;
         }
 

@@ -2,8 +2,8 @@
 
 namespace App\Services\Club;
 
-use App\Models\Club\Club;
 use App\Exceptions\BusinessException;
+use App\Models\Club\Club;
 use App\Models\Club\ClubMonthlyFee;
 use Illuminate\Support\Collection;
 
@@ -34,6 +34,7 @@ class ClubMonthlyFeeService
     public function updateFee(ClubMonthlyFee $fee, array $data): ClubMonthlyFee
     {
         $fee->update($data);
+
         return $fee;
     }
 

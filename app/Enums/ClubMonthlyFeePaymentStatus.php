@@ -10,7 +10,7 @@ enum ClubMonthlyFeePaymentStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'Chờ thanh toán',
             self::Paid => 'Đã thanh toán',
             self::Failed => 'Thanh toán thất bại',
