@@ -467,6 +467,8 @@ import {
 import * as TournamentService from '@/service/tournament.js'
 import * as TeamService from '@/service/team.js'
 import * as TournamentTypeService from '@/service/tournamentType.js'
+import debounce from 'lodash.debounce'
+import { useTournamentRealtime, patchBracketMatchInPlace } from '@/composables/useTournamentRealtime.js'
 import { useFormatDate, formatEventDate } from '@/composables/formatDatetime.js'
 import { LOCAL_STORAGE_KEY } from '@/constants/index.js'
 import PoolStageMatchCard from '@/components/molecules/PoolStageMatchCard.vue'
@@ -700,21 +702,43 @@ async function fetchTeams() {
   }
 }
 
-async function fetchBracket() {
+async function fetchBracket(silent = false) {
   const tournamentTypeId = tournament.value?.tournament_types?.[0]?.id
   if (!tournamentTypeId) return
   
-  isLoadingBracket.value = true
+  if (!silent) {
+    isLoadingBracket.value = true
+  }
   try {
     const response = await TournamentTypeService.getBracketByTournamentTypeId(tournamentTypeId)
     bracketData.value = response
   } catch (err) {
     console.error('Error fetching bracket:', err)
-    bracketData.value = null
+    if (!silent) {
+      bracketData.value = null
+    }
   } finally {
-    isLoadingBracket.value = false
+    if (!silent) {
+      isLoadingBracket.value = false
+    }
   }
 }
+
+const debouncedFetchBracket = debounce(() => {
+  fetchBracket(true)
+}, 300)
+
+useTournamentRealtime(() => tournament.value?.id, {
+  onScheduleUpdated: (payload) => {
+    if (payload?.scope === 'match' && payload?.match) {
+      const patched = patchBracketMatchInPlace(bracketData.value, payload.match, payload.trigger_match_id)
+      if (patched) return
+    }
+    debouncedFetchBracket()
+  },
+  onAdvanced: () => debouncedFetchBracket(),
+  onScoreUpdated: () => debouncedFetchBracket(),
+})
 
 // Schedule tab computed properties
 const tournamentTypeFormat = computed(() => {

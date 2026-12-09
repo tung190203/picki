@@ -963,14 +963,21 @@ class Tournament extends Model
     }
 
     /**
-     * Kiểm tra tournament có trận đấu đã lưu/xác nhận kết quả hay không.
-     * @return bool
+     * Kiểm tra tournament có trận đấu đã bắt đầu hoặc đã lưu/xác nhận kết quả hay không
+     * (áp dụng cho mọi thể thức: Mixed, Elimination, Round Robin, Rally Scoring).
      */
     public function hasMatchesWithResults(): bool
     {
         return $this->tournamentTypes()
-            ->whereHas('groups.matches', function ($q) {
-                $q->whereHas('results');
+            ->whereHas('matches', function ($q) {
+                $q->where('is_bye', false)
+                    ->where(function ($sub) {
+                        $sub->where('status', Matches::STATUS_COMPLETED)
+                            ->orWhereNotNull('winner_id')
+                            ->orWhereNotNull('started_at')
+                            ->orWhereHas('results')
+                            ->orWhereHas('stages');
+                    });
             })
             ->exists();
     }

@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Badge;
+use App\Models\BadgeType;
 use App\Models\UserBadge;
+use App\Services\BadgeService;
 use Illuminate\Http\Request;
 
 class BadgeController extends Controller
 {
     public function getUserBadges(int $userId)
     {
-        $allBadges = \App\Models\Badge::where('is_active', true)
+        $allBadges = Badge::where('is_active', true)
             ->orderBy('priority', 'desc')
             ->get();
 
@@ -18,7 +21,7 @@ class BadgeController extends Controller
             ->get()
             ->keyBy('badge_id');
 
-        $badgeTypes = \App\Models\BadgeType::all()->keyBy('code');
+        $badgeTypes = BadgeType::all()->keyBy('code');
 
         $result = $allBadges->map(function ($badge) use ($userBadges, $badgeTypes) {
             $userBadge = $userBadges->get($badge->id);
@@ -92,7 +95,7 @@ class BadgeController extends Controller
                     return response()->json(['message' => 'Invalid avatar badge selection'], 403);
                 }
             }
-            app(\App\Services\BadgeService::class)->setAvatarBadge($userId, $avatarId);
+            app(BadgeService::class)->setAvatarBadge($userId, $avatarId);
         }
 
         return response()->json(['message' => 'Featured badges updated successfully']);
@@ -117,7 +120,7 @@ class BadgeController extends Controller
             }
         }
 
-        app(\App\Services\BadgeService::class)->setAvatarBadge($userId, $userBadgeId);
+        app(BadgeService::class)->setAvatarBadge($userId, $userBadgeId);
 
         return response()->json([
             'message' => $userBadgeId

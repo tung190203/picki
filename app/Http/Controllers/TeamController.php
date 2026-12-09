@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\ListTeamResource;
 use App\Http\Resources\TeamResource;
+use App\Models\Club\ClubGuestProfile;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\Participant;
@@ -12,9 +13,11 @@ use App\Models\TeamMember;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Services\ImageOptimizationService;
+use App\Services\TournamentRealtimeService;
 use App\Support\TournamentTeamMemberHydrator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class TeamController extends Controller
 {
@@ -213,6 +216,13 @@ class TeamController extends Controller
             return ResponseHelper::error('Bạn không có quyền tạo đội', 400);
         }
 
+        if ($tournament->tournamentTypes()->exists() && $tournament->hasMatchesWithResults()) {
+            return ResponseHelper::error(
+                'Không thể thêm đội mới. Giải đấu đã có trận đấu đang diễn ra/hoàn thành',
+                400
+            );
+        }
+
         $avatarPath = null;
         if ($request->hasFile('avatar')) {
             $avatarPath = $this->imageService->optimize(
@@ -235,6 +245,8 @@ class TeamController extends Controller
 
         $team->load($this->withMembersRelations());
         TournamentTeamMemberHydrator::hydrateTeam($team, $tournament->id);
+
+        TournamentRealtimeService::syncAfterTeamRosterChanged($tournament, 'team_created');
 
         return ResponseHelper::success(new TeamResource($team), 'Tạo đội thành công');
     }
@@ -297,6 +309,8 @@ class TeamController extends Controller
                 $team->load($this->withMembersRelations());
                 TournamentTeamMemberHydrator::hydrateTeam($team, $team->tournament_id);
 
+                TournamentRealtimeService::teamInfoUpdated($tournament, 'team_updated');
+
                 return ResponseHelper::success([
                     'team' => new TeamResource($team),
                     'warnings' => $errors,
@@ -306,6 +320,8 @@ class TeamController extends Controller
 
         $team->load($this->withMembersRelations());
         TournamentTeamMemberHydrator::hydrateTeam($team, $team->tournament_id);
+
+        TournamentRealtimeService::teamInfoUpdated($tournament, 'team_updated');
 
         return ResponseHelper::success(
             new TeamResource($team),
@@ -345,7 +361,7 @@ class TeamController extends Controller
         }
 
         // Reject nếu participant đã ở team khác cùng tournament
-        $existingElsewhere = \App\Models\TeamMember::where('participant_id', $participant->id)
+        $existingElsewhere = TeamMember::where('participant_id', $participant->id)
             ->whereHas('team', fn ($q) => $q->where('tournament_id', $tournament->id)->where('id', '!=', $team->id))
             ->exists();
         if ($existingElsewhere) {
@@ -358,7 +374,7 @@ class TeamController extends Controller
             return ResponseHelper::error("Đội đã đủ số lượng tối đa {$maxPlayers} thành viên", 422);
         }
 
-        $alreadyInTeam = \App\Models\TeamMember::where('team_id', $team->id)
+        $alreadyInTeam = TeamMember::where('team_id', $team->id)
             ->where(function ($q) use ($participant) {
                 if ($participant->user_id) {
                     $q->where('user_id', $participant->user_id);
@@ -370,7 +386,7 @@ class TeamController extends Controller
             return ResponseHelper::error('Người chơi đã nằm trong đội', 422);
         }
 
-        \App\Models\TeamMember::create([
+        TeamMember::create([
             'team_id'        => $team->id,
             'user_id'        => $participant->user_id,
             'participant_id' => $participant->id,
@@ -378,6 +394,8 @@ class TeamController extends Controller
 
         $team->load($this->withMembersRelations());
         TournamentTeamMemberHydrator::hydrateTeam($team, $tournament->id);
+
+        TournamentRealtimeService::teamInfoUpdated($tournament, 'team_member_added');
 
         return ResponseHelper::success(new TeamResource($team), 'Thêm thành viên vào đội thành công');
     }
@@ -408,7 +426,7 @@ class TeamController extends Controller
         }
 
         if ($request->filled('club_guest_profile_id')) {
-            $profile = \App\Models\Club\ClubGuestProfile::with('user')->find($request->club_guest_profile_id);
+            $profile = ClubGuestProfile::with('user')->find($request->club_guest_profile_id);
             if (!$profile || !$profile->user) {
                 return null;
             }
@@ -519,6 +537,8 @@ class TeamController extends Controller
 
         TournamentTeamMemberHydrator::hydrateCollection($teamsWithMembers, (int) $tournamentId);
 
+        TournamentRealtimeService::syncAfterTeamRosterChanged($tournament, 'teams_auto_assigned');
+
         return ResponseHelper::success(
             ListTeamResource::collection($teamsWithMembers),
             'Phân đội tự động thành công'
@@ -551,7 +571,7 @@ class TeamController extends Controller
             ->first();
 
         if (!$participant) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'user_id' => 'Người dùng chưa tham gia giải đấu',
             ]);
         }
@@ -589,6 +609,8 @@ class TeamController extends Controller
 
         $team->load($this->withMembersRelations());
         TournamentTeamMemberHydrator::hydrateTeam($team, $team->tournament_id);
+
+        TournamentRealtimeService::teamInfoUpdated($tournament, 'team_member_removed');
 
         return ResponseHelper::success(new TeamResource($team), 'Xóa thành viên khỏi đội thành công');
     }
@@ -637,8 +659,13 @@ class TeamController extends Controller
 
     private function forceDeleteTeam(Team $team)
     {
+        $tournament = $team->tournament;
         TeamMember::where('team_id', $team->id)->delete();
         $team->delete();
+
+        if ($tournament) {
+            TournamentRealtimeService::syncAfterTeamRosterChanged($tournament, 'team_deleted');
+        }
 
         return ResponseHelper::success(null, 'Xoá đội thành công');
     }

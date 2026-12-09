@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ClubMemberRole;
 use App\Events\SuperAdmin\TournamentMemberAdded;
 use App\Helpers\ResponseHelper;
+use App\Http\Requests\ModifyParticipantScoreRequest;
 use App\Http\Resources\ParticipantResource;
 use App\Http\Resources\TournamentParticipantResource;
-use App\Http\Requests\ModifyParticipantScoreRequest;
-use App\Services\ParticipantScoreService;
-use App\Models\Club\Club;
-use App\Enums\ClubMemberRole;
 use App\Jobs\SendPushJob;
+use App\Models\Club\Club;
+use App\Models\Club\ClubGuestProfile;
 use App\Models\Participant;
 use App\Models\SuperAdminDraft;
 use App\Models\Tournament;
@@ -22,6 +22,8 @@ use App\Notifications\TournamentInvitationNotification;
 use App\Notifications\TournamentJoinConfirmedNotification;
 use App\Notifications\TournamentJoinRequestNotification;
 use App\Notifications\TournamentRemovedNotification;
+use App\Services\ParticipantScoreService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -628,7 +630,7 @@ class ParticipantController extends Controller
         // Lọc ra các user_id thực (không null, không rỗng) và check exists
         $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
         if (!empty($rawUserIds)) {
-            $existing = \App\Models\User::whereIn('id', $rawUserIds)->pluck('id')->all();
+            $existing = User::whereIn('id', $rawUserIds)->pluck('id')->all();
             $invalid = array_diff($rawUserIds, $existing);
             if (!empty($invalid)) {
                 return ResponseHelper::error('user_id không tồn tại: ' . implode(', ', $invalid), 422);
@@ -664,7 +666,7 @@ class ParticipantController extends Controller
         $profileUserMap = []; // [user_id => ClubGuestProfile]
         $profileUserIds = [];
         if (!empty($rawClubGuestProfileIds)) {
-            $profiles = \App\Models\Club\ClubGuestProfile::whereIn('id', $rawClubGuestProfileIds)->get();
+            $profiles = ClubGuestProfile::whereIn('id', $rawClubGuestProfileIds)->get();
             $profileUserIds = $profiles->pluck('user_id')->all();
             foreach ($profiles as $p) {
                 $profileUserMap[$p->user_id] = $p;
@@ -787,13 +789,21 @@ class ParticipantController extends Controller
         $userNeedRemove = $participant->user_id;
 
         // Không cho xóa nếu team đã được xếp vào trận đấu (dù trận đang pending, đang đấu hay đã kết thúc)
+        // Kiểm tra theo cả participant_id (hỗ trợ cả Guest có user_id = null) lẫn user_id.
         $teamIdsInTournament = DB::table('teams')
             ->where('tournament_id', $tournamentId)
             ->pluck('id');
         $userTeamIds = DB::table('team_members')
-            ->where('user_id', $userNeedRemove)
             ->whereIn('team_id', $teamIdsInTournament)
-            ->pluck('team_id');
+            ->where(function ($q) use ($participant, $userNeedRemove) {
+                $q->where('participant_id', $participant->id);
+                if ($userNeedRemove !== null) {
+                    $q->orWhere('user_id', $userNeedRemove);
+                }
+            })
+            ->pluck('team_id')
+            ->unique()
+            ->values();
 
         if ($userTeamIds->isNotEmpty()) {
             $hasScheduledMatch = DB::table('matches')
@@ -812,12 +822,22 @@ class ParticipantController extends Controller
 
         DB::transaction(function () use ($userNeedRemove, $teamIdsInTournament, $participant, $tournamentId) {
             DB::table('team_members')
-                ->where('user_id', $userNeedRemove)
                 ->whereIn('team_id', $teamIdsInTournament)
+                ->where(function ($q) use ($participant, $userNeedRemove) {
+                    $q->where('participant_id', $participant->id);
+                    if ($userNeedRemove !== null) {
+                        $q->orWhere('user_id', $userNeedRemove);
+                    }
+                })
                 ->delete();
 
             TournamentParticipantPayment::where('tournament_id', $tournamentId)
-                ->where('user_id', $userNeedRemove)
+                ->where(function ($q) use ($participant, $userNeedRemove) {
+                    $q->where('participant_id', $participant->id);
+                    if ($userNeedRemove !== null) {
+                        $q->orWhere('user_id', $userNeedRemove);
+                    }
+                })
                 ->delete();
 
             $participant->delete();
@@ -863,7 +883,7 @@ class ParticipantController extends Controller
         $userIdsInGuests = [];
         $userNameToProfileId = [];
         if ($tournament && $tournament->club_id) {
-            $profiles = \App\Models\Club\ClubGuestProfile::with('user')
+            $profiles = ClubGuestProfile::with('user')
                 ->where('club_id', $tournament->club_id)
                 ->get();
 
@@ -915,7 +935,7 @@ class ParticipantController extends Controller
 
         return ResponseHelper::success($data, 'Lấy danh sách người chơi thành công');
     }
-    public function authorizeAdminConfirm(Tournament $tournament, int $userId): ?\Illuminate\Http\JsonResponse
+    public function authorizeAdminConfirm(Tournament $tournament, int $userId): ?JsonResponse
     {
         if ($tournament->club_id) {
             $club = Club::find($tournament->club_id);

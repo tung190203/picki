@@ -2,32 +2,40 @@
 
 namespace App\Http\Controllers;
 
-use App\Events\SuperAdmin\TournamentMatchUpdated;
 use App\Events\MatchScorePublicUpdated;
+use App\Events\SuperAdmin\TournamentMatchUpdated;
 use App\Events\TournamentAdvanced;
 use App\Events\TournamentScoreUpdated;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MatchDetailResource;
 use App\Http\Resources\MatchesResource;
 use App\Jobs\SendPushJob;
+use App\Models\Group;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\MatchStage;
+use App\Models\PoolAdvancementRule;
 use App\Models\Team;
 use App\Models\TeamRanking;
+use App\Models\TournamentCourt;
 use App\Models\TournamentStaff;
 use App\Models\TournamentType;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use App\Models\PoolAdvancementRule;
+use App\Models\User;
 use App\Models\VnduprHistory;
-use App\Models\Group;
+use App\Services\BadgeService;
+use App\Services\LeaderboardQualifierService;
+use App\Services\MatchStageService;
+use App\Services\TournamentRealtimeService;
 use App\Services\TournamentService;
 use App\Services\TournamentType\GroupStandingRanker;
 use App\Services\TournamentType\TournamentRankService;
+use App\Services\VnduprRatingEngine;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class MatchesController extends Controller
 {
@@ -87,7 +95,7 @@ class MatchesController extends Controller
         $canScore = $tournament->hasScoringPermission($userId);
         $isAdminOrBtc = $tournament->hasOrganizerOrStaff($userId)
             || (int) $tournament->created_by === (int) $userId
-            || \App\Models\User::isAppAdmin($userId);
+            || User::isAppAdmin($userId);
 
         if (!$canScore && !$isAdminOrBtc) {
             return ResponseHelper::error('Bạn không có quyền thực hiện hành động này', 400);
@@ -194,6 +202,8 @@ class MatchesController extends Controller
             $this->broadcastTournamentScore($match->fresh());
             Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
         }
+
+        TournamentRealtimeService::matchUpdated($match);
 
         return ResponseHelper::success(new MatchDetailResource($match));
     }
@@ -484,7 +494,7 @@ class MatchesController extends Controller
         // ✅ Fill Nhất/Nhì/Ba từ group vào các slot knockout (round 2) cho REAL rules
         // (Nhì tốt nhất / cross-group được resolve riêng ở bước dưới.)
         // QUAN TRỌNG: Phải áp dụng manual tiebreaker (nếu BTC đã bốc thăm) trước khi fill.
-        $typeController = app(\App\Http\Controllers\TournamentTypeController::class);
+        $typeController = app(TournamentTypeController::class);
         $typeController->applyPoolAdvancement($tournamentType);
 
         $config = $tournamentType->format_specific_config ?? [];
@@ -1136,6 +1146,8 @@ class MatchesController extends Controller
                 });
         });
 
+        TournamentRealtimeService::teamsSwapped($match);
+
         return ResponseHelper::success([
             'message' => 'Hoán đổi đội thành công',
             'match_1' => $match->fresh(),
@@ -1224,6 +1236,8 @@ class MatchesController extends Controller
                 ->each(fn($m) => $m->results()->delete());
         });
 
+        TournamentRealtimeService::teamsSwapped($match);
+
         return ResponseHelper::success(null, 'Đã hoán đổi toàn bộ các trận đấu giữa hai đội ở hai bảng khác nhau.', 200);
     }
     public function generateQr($matchId)
@@ -1245,7 +1259,7 @@ class MatchesController extends Controller
         ])->findOrFail($matchId);
 
         $tournament = $match->tournamentType->tournament->load('staff');
-        $isOrganizer = $tournament->hasOrganizerOrStaff(Auth::id()) || \App\Models\User::isAppAdmin(Auth::id());
+        $isOrganizer = $tournament->hasOrganizerOrStaff(Auth::id()) || User::isAppAdmin(Auth::id());
         $isReferee = $tournament->staff()
             ->wherePivot('user_id', Auth::id())
             ->wherePivot('role', TournamentStaff::ROLE_REFEREE)
@@ -1401,6 +1415,9 @@ class MatchesController extends Controller
         // picker hiện tên đội ngay, không phải chờ refetch.
         $this->broadcastTournamentAdvanced($match->fresh());
 
+        // Realtime lịch thi đấu + BXH các bảng (điểm + hiệu số) + BXH chung cuộc
+        TournamentRealtimeService::matchConfirmed($match, $wasFinalBeforeConfirm || $match->isFinal());
+
         $confirmedByAdmin = $isOrganizer;
         $confirmedByUser  = !$isOrganizer && $userTeam;
 
@@ -1466,7 +1483,7 @@ class MatchesController extends Controller
             return ResponseHelper::error('Trận rally chưa có dữ liệu chặng nào', 400);
         }
 
-        $expected = app(\App\Services\MatchStageService::class)->resolveStagePoints($match);
+        $expected = app(MatchStageService::class)->resolveStagePoints($match);
         if ($stages->count() !== count($expected)) {
             return ResponseHelper::error(
                 "Chưa đủ chặng để xác nhận: cần " . count($expected) . " chặng, hiện có {$stages->count()}",
@@ -1510,7 +1527,7 @@ class MatchesController extends Controller
             $match->save();
 
             // Đồng bộ kết quả trận rally sang MatchResult (1 set duy nhất với điểm lũy kế chặng cuối)
-            app(\App\Services\MatchStageService::class)->syncToMatchResult($match);
+            app(MatchStageService::class)->syncToMatchResult($match);
             $match->load('results');
 
             $this->processMatchCompletionBig($match, $tournament, $setsPerMatch);
@@ -1519,6 +1536,13 @@ class MatchesController extends Controller
         }
 
         Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
+
+        $freshRally = $match->fresh(['results', 'tournamentType']);
+        $this->broadcastTournamentScore($freshRally);
+        if ($freshRally?->home_team_confirm && $freshRally?->away_team_confirm) {
+            $this->broadcastTournamentAdvanced($freshRally);
+        }
+        TournamentRealtimeService::matchConfirmed($freshRally, $wasFinalBeforeConfirm || (bool) $freshRally?->isFinal());
 
         TournamentMatchUpdated::dispatch($match->fresh([
             'results',
@@ -1829,7 +1853,7 @@ class MatchesController extends Controller
             || $match->awayTeam->members->contains(fn($m) => $m->is_guest);
         if ($hasGuest) {
             // Still mark qualified status (badge presence decides it, guests don't)
-            app(\App\Services\LeaderboardQualifierService::class)->markQualified($match);
+            app(LeaderboardQualifierService::class)->markQualified($match);
             $this->checkAndAdvanceFromMultiLeg($match, $setsPerMatch);
             return;
         }
@@ -1837,7 +1861,7 @@ class MatchesController extends Controller
         // ===== QUALIFIED_FOR_RANKING =====
         // Single source of truth for "this match counts toward leaderboard".
         // Set before the legacy ANCHOR MATCH LOGIC so both paths stay in sync.
-        app(\App\Services\LeaderboardQualifierService::class)->markQualified($match);
+        app(LeaderboardQualifierService::class)->markQualified($match);
 
         // ===== ANCHOR MATCH LOGIC =====
         $allUsersInMatch = collect()
@@ -1846,7 +1870,7 @@ class MatchesController extends Controller
             ->unique('id')
             ->values();
 
-        $badgeService = app(\App\Services\BadgeService::class);
+        $badgeService = app(BadgeService::class);
 
         $hasAnchorInMatch = $allUsersInMatch->contains(function ($user) use ($badgeService) {
             return $badgeService->has_any_badge($user->id);
@@ -1894,7 +1918,7 @@ class MatchesController extends Controller
         // Phase 4: ủy thác toàn bộ logic rating cho VnduprRatingEngine (chỉ cho side-out; rally đã tính theo từng stage).
         $isRally = MatchStage::where('match_id', $match->id)->exists();
         if (!$isRally) {
-            app(\App\Services\VnduprRatingEngine::class)->computeAndApply([
+            app(VnduprRatingEngine::class)->computeAndApply([
                 'home_member_user_ids' => $homeUserIds,
                 'away_member_user_ids' => $awayUserIds,
                 'home_team_id' => (int) $match->home_team_id,
@@ -2313,6 +2337,7 @@ class MatchesController extends Controller
 
             // Sau commit: snapshot đọc được đội vừa ghi vào vòng sau.
             $this->broadcastTournamentAdvanced($match->fresh());
+            TournamentRealtimeService::manualAdvanced($match);
 
             return ResponseHelper::success(
                 [
@@ -2628,7 +2653,7 @@ class MatchesController extends Controller
                 $matchUpdate['court_id'] = null;
                 $matchUpdate['court'] = null;
             } else {
-                $tournamentCourt = \App\Models\TournamentCourt::where('id', $validated['court_id'])
+                $tournamentCourt = TournamentCourt::where('id', $validated['court_id'])
                     ->where('tournament_id', $tournament->id)
                     ->first();
                 if (!$tournamentCourt) {
@@ -2643,7 +2668,7 @@ class MatchesController extends Controller
                 $matchUpdate['court_id'] = null;
             } else {
                 $matchUpdate['court'] = (int) $validated['court'];
-                $matchedCourt = \App\Models\TournamentCourt::where('tournament_id', $tournament->id)
+                $matchedCourt = TournamentCourt::where('tournament_id', $tournament->id)
                     ->where('sort_order', (int) $validated['court'])
                     ->first();
                 $matchUpdate['court_id'] = $matchedCourt?->id;
@@ -2682,7 +2707,7 @@ class MatchesController extends Controller
         $isAdminOrBtc = $tournament && (
             $tournament->hasOrganizerOrStaff($user->id)
             || (int) $tournament->created_by === (int) $user->id
-            || \App\Models\User::isAppAdmin($user->id)
+            || User::isAppAdmin($user->id)
         );
 
         if (!$match->hasScoringPermission($user->id) && !$isAdminOrBtc) {
@@ -2718,9 +2743,9 @@ class MatchesController extends Controller
 
         if ($hasStages) {
             try {
-                $savedStages = app(\App\Services\MatchStageService::class)
+                $savedStages = app(MatchStageService::class)
                     ->upsertStages($match, $validated['stages'], $user->id);
-            } catch (\Illuminate\Validation\ValidationException $e) {
+            } catch (ValidationException $e) {
                 return ResponseHelper::error('Validation failed', 422, $e->errors());
             }
         } else {
@@ -2730,6 +2755,7 @@ class MatchesController extends Controller
         $match = $match->fresh(['results', 'homeTeam', 'awayTeam', 'referee', 'legReferee', 'tournamentCourt', 'tournamentType']);
         $ref = ($match->leg ?? 1) == 1 ? $match->referee : ($match->legReferee ?? $match->referee);
         $isFinal = $wasFinalBeforeSave || $match->isFinal();
+        TournamentRealtimeService::matchStagesUpdated($match, $isFinal);
 
         return ResponseHelper::success([
             'match_id' => $match->id,
