@@ -25,6 +25,8 @@ import * as TournamentTypeService from '@/service/tournamentType.js'
 import BracketElimination from '@/components/molecules/BracketElimination.vue';
 import BracketMixed from '@/components/molecules/BracketMixed.vue';
 import BracketRounded from '@/components/molecules/BracketRounded.vue';
+import debounce from 'lodash.debounce';
+import { useTournamentRealtime, patchRankingsFromPayload, patchBracketMatchInPlace } from '@/composables/useTournamentRealtime.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -45,30 +47,80 @@ const detailTournament = async (tournamentId) => {
     }
 }
 
-const getBracket = async (tournamentTypeId) => {
+const getBracket = async (tournamentTypeId, silent = false) => {
     try {
         const response = await TournamentTypeService.getBracketByTournamentTypeId(tournamentTypeId)
         bracket.value = response
     } catch (error) {
-        toast.error(error.response?.data?.message || 'Lấy sơ đồ thi đấu thất bại');
+        if (!silent) {
+            toast.error(error.response?.data?.message || 'Lấy sơ đồ thi đấu thất bại');
+        }
     }
 }
 
-const loadBracketData = async () => {
+const loadBracketData = async (silent = false) => {
     if (tournament.value && tournament.value.tournament_types && tournament.value.tournament_types[0]) {
-        await getBracket(tournament.value.tournament_types[0].id)
-        await getRanks()
+        await getBracket(tournament.value.tournament_types[0].id, silent)
+        await getRanks(silent)
     }
 }
 
-const getRanks = async () => {
+const getRanks = async (silent = false) => {
     try {
         const response = await TournamentTypeService.getRanks(id)
         ranks.value = response
+        if (response?.is_completed && tournament.value) {
+            tournament.value.is_completed = true
+        }
     } catch (error) {
-        toast.error(error.response?.data?.message || 'Lấy bảng xếp hạng thất bại');
+        if (!silent) {
+            toast.error(error.response?.data?.message || 'Lấy bảng xếp hạng thất bại');
+        }
     }
 }
+
+const debouncedRefreshBracket = debounce(() => {
+    const typeId = tournament.value?.tournament_types?.[0]?.id
+    if (typeId) {
+        getBracket(typeId, true)
+    }
+}, 300)
+
+const debouncedRefreshRanks = debounce(() => {
+    getRanks(true)
+}, 300)
+
+useTournamentRealtime(() => tournament.value?.id || id, {
+    onStandingsUpdated: (payload) => {
+        if (payload?.is_completed && tournament.value) {
+            tournament.value.is_completed = true
+        }
+        const { patched, nextRank, needsRefetch } = patchRankingsFromPayload(ranks.value, payload)
+        if (patched) {
+            ranks.value = nextRank
+        }
+        if (needsRefetch) {
+            debouncedRefreshRanks()
+        }
+    },
+    onScheduleUpdated: (payload) => {
+        if ((payload?.is_confirmed && payload?.is_final) || payload?.is_tournament_completed) {
+            if (tournament.value) {
+                tournament.value.is_completed = true
+            }
+            debouncedRefreshRanks()
+        }
+        if (payload?.scope === 'match' && payload?.match) {
+            const patched = patchBracketMatchInPlace(bracket.value, payload.match, payload.trigger_match_id)
+            if (patched) {
+                return
+            }
+        }
+        debouncedRefreshBracket()
+    },
+    onAdvanced: () => debouncedRefreshBracket(),
+    onScoreUpdated: () => debouncedRefreshBracket(),
+})
 onMounted(async () => {
     if (id) {
         await detailTournament(id)

@@ -306,6 +306,8 @@ import {
     removeBracketBackground as apiRemoveBracketBackground,
     getBracketBackground as apiGetBracketBackground,
 } from "@/service/tournament.js";
+import debounce from "lodash.debounce";
+import { useTournamentRealtime, patchBracketMatchInPlace } from "@/composables/useTournamentRealtime.js";
 const emit = defineEmits(["close"]);
 
 const props = defineProps({
@@ -1634,6 +1636,23 @@ const handleRemoveBackground = async () => {
         isUploadingBackground.value = false;
     }
 };
+
+// Realtime cập nhật sơ đồ preview khi có trận đấu thay đổi từ thiết bị khác
+const debouncedRealtimeRefresh = debounce(() => {
+    refreshBracketData();
+}, 300);
+
+useTournamentRealtime(() => props.tournamentId, {
+    onScheduleUpdated: (payload) => {
+        if (payload?.scope === 'match' && payload?.match) {
+            const patched = patchBracketMatchInPlace(bracket.value, payload.match, payload.trigger_match_id);
+            if (patched) return;
+        }
+        debouncedRealtimeRefresh();
+    },
+    onAdvanced: () => debouncedRealtimeRefresh(),
+    onScoreUpdated: () => debouncedRealtimeRefresh(),
+});
 </script>
 
 <style scoped>
