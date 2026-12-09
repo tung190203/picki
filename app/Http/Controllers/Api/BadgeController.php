@@ -29,7 +29,7 @@ class BadgeController extends Controller
             $typeName = $typeModel ? $typeModel->name : $badge->type;
             $typeDescription = $typeModel ? $typeModel->description : null;
             return [
-                'id' => $badge->id, // badge id
+                'id' => $badge->id,
                 'user_badge_id' => $userBadge ? $userBadge->id : null,
                 'code' => $badge->code,
                 'name' => $badge->name,

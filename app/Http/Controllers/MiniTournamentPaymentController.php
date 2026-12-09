@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Exception;
+use Throwable;
 
 class MiniTournamentPaymentController extends Controller
 {
@@ -473,7 +475,7 @@ class MiniTournamentPaymentController extends Controller
                 $message,
                 200
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi xử lý thanh toán');
         }
@@ -594,7 +596,7 @@ class MiniTournamentPaymentController extends Controller
                 new MiniParticipantPaymentResource($payment->load(['user', 'confirmer'])),
                 'Đã đánh dấu thanh toán và xác nhận thành công'
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
         }
@@ -792,7 +794,7 @@ class MiniTournamentPaymentController extends Controller
                 new MiniParticipantPaymentResource($payment->load(['user', 'confirmer'])),
                 $message
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
         }
@@ -1006,7 +1008,7 @@ class MiniTournamentPaymentController extends Controller
                     new MiniParticipantPaymentResource($payment->load(['user', 'confirmer'])),
                     'Đã đánh dấu đã thanh toán, chờ xác nhận từ admin'
                 );
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 DB::rollBack();
                 return ResponseHelper::error('Có lỗi xảy ra khi xác nhận thanh toán');
             }
@@ -1102,7 +1104,7 @@ class MiniTournamentPaymentController extends Controller
                     'status' => ClubFundContributionStatus::Pending,
                 ]);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::warning('MiniTournamentPaymentController: Failed to sync fund contribution', [
                 'tournament_id' => $tournament->id,
                 'user_id' => $userId,

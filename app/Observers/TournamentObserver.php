@@ -8,6 +8,7 @@ use App\Services\Club\ClubGuestEventService;
 use App\Services\Club\UserAchievementRecorder;
 use App\Services\TournamentRealtimeService;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
 class TournamentObserver
 {
@@ -42,7 +43,7 @@ class TournamentObserver
         // bị mất vĩnh viễn.
         try {
             $this->achievementRecorder->recordForTournament($tournament);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('TournamentObserver: Failed to record achievement', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -63,7 +64,7 @@ class TournamentObserver
                 ->pluck('user_id');
             // Dùng ClubGuestEventService với eventTime = start_date
             $this->guestEventService->upsertFromEvent($clubId, $participantUserIds, $tournament->start_date);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('TournamentObserver: Failed to update club_guests', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),

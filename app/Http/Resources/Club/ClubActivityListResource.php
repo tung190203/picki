@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources\Club;
 
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+
 class ClubActivityListResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -25,7 +27,7 @@ class ClubActivityListResource extends JsonResource
             'recurrence_series_id' => $this->recurrence_series_id,
             'created_by' => $this->created_by,
             'creator_always_join' => (bool) ($this->creator_always_join ?? true),
-            'creator' => new \App\Http\Resources\UserResource($this->whenLoaded('creator')),
+            'creator' => new UserResource($this->whenLoaded('creator')),
             'has_transaction' => (bool) ($this->has_transaction ?? false),
             'fund_collection_id' => $this->fundCollection && isset($this->fundCollection->id)
                 ? (int) $this->fundCollection->id

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\Chat\ChatMessageSent;
+use App\Events\Chat\ConversationUpdated;
 use App\Events\MiniTournamentMessageSent;
 use App\Events\TournamentMessageSent;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MessageResource;
+use App\Models\Chat\ChatMessage;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentMessage;
 use App\Models\Tournament;
@@ -13,9 +16,12 @@ use App\Models\TournamentMessage;
 use App\Models\User;
 use App\Notifications\MiniTournamentMessageNotification;
 use App\Notifications\TournamentMessageNotification;
+use App\Services\Chat\GroupChatSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class SendMessageController extends Controller
 {
@@ -68,10 +74,10 @@ class SendMessageController extends Controller
 
         // Đồng bộ tin nhắn sang Unified Conversation để hiển thị trong Hộp thư (Inbox)
         try {
-            $syncService = app(\App\Services\Chat\GroupChatSyncService::class);
+            $syncService = app(GroupChatSyncService::class);
             $conversation = $syncService->syncMiniTournament($tournament);
 
-            $chatMessage = \App\Models\Chat\ChatMessage::create([
+            $chatMessage = ChatMessage::create([
                 'conversation_id' => $conversation->id,
                 'user_id' => Auth::id(),
                 'type' => in_array($request->type, ['text', 'image', 'voice', 'file']) ? $request->type : 'text',
@@ -99,16 +105,16 @@ class SendMessageController extends Controller
 
             $freshConversation = $conversation->fresh(['participants.user', 'lastMessage.sender']);
             foreach ($freshConversation->participants as $participant) {
-                broadcast(new \App\Events\Chat\ConversationUpdated(
+                broadcast(new ConversationUpdated(
                     $freshConversation,
                     $participant->user_id,
                     (int) $participant->unread_count
                 ));
             }
 
-            broadcast(new \App\Events\Chat\ChatMessageSent($chatMessage, $conversation->id))->toOthers();
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Lỗi đồng bộ tin nhắn kèo vào Inbox: ' . $e->getMessage());
+            broadcast(new ChatMessageSent($chatMessage, $conversation->id))->toOthers();
+        } catch (Throwable $e) {
+            Log::warning('Lỗi đồng bộ tin nhắn kèo vào Inbox: ' . $e->getMessage());
         }
 
         broadcast(new MiniTournamentMessageSent(new MessageResource($message)))->toOthers();
@@ -189,10 +195,10 @@ class SendMessageController extends Controller
 
         // Đồng bộ tin nhắn sang Unified Conversation để hiển thị trong Hộp thư (Inbox)
         try {
-            $syncService = app(\App\Services\Chat\GroupChatSyncService::class);
+            $syncService = app(GroupChatSyncService::class);
             $conversation = $syncService->syncTournament($tournament);
 
-            $chatMessage = \App\Models\Chat\ChatMessage::create([
+            $chatMessage = ChatMessage::create([
                 'conversation_id' => $conversation->id,
                 'user_id' => Auth::id(),
                 'type' => in_array($request->type, ['text', 'image', 'voice', 'file']) ? $request->type : 'text',
@@ -220,16 +226,16 @@ class SendMessageController extends Controller
 
             $freshConversation = $conversation->fresh(['participants.user', 'lastMessage.sender']);
             foreach ($freshConversation->participants as $participant) {
-                broadcast(new \App\Events\Chat\ConversationUpdated(
+                broadcast(new ConversationUpdated(
                     $freshConversation,
                     $participant->user_id,
                     (int) $participant->unread_count
                 ));
             }
 
-            broadcast(new \App\Events\Chat\ChatMessageSent($chatMessage, $conversation->id))->toOthers();
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Lỗi đồng bộ tin nhắn giải đấu vào Inbox: ' . $e->getMessage());
+            broadcast(new ChatMessageSent($chatMessage, $conversation->id))->toOthers();
+        } catch (Throwable $e) {
+            Log::warning('Lỗi đồng bộ tin nhắn giải đấu vào Inbox: ' . $e->getMessage());
         }
 
         broadcast(new TournamentMessageSent(new MessageResource($message)))->toOthers();

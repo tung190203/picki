@@ -7,6 +7,7 @@ use App\Services\MiniTournamentPaymentService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
 class FinalizeMiniTournamentPaymentsCommand extends Command
 {
@@ -47,7 +48,7 @@ class FinalizeMiniTournamentPaymentsCommand extends Command
                 $this->info("✓ Finalized payments for tournament: {$id} - {$tournament->name}");
                 // Giải phóng model khỏi memory trước khi xử lý cái tiếp theo.
                 unset($tournament);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("✗ Error finalizing tournament {$id}: {$e->getMessage()}");
                 Log::error('FinalizeMiniTournamentPayments failed', [
                     'tournament_id' => $id,

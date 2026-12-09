@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\MiniTournament;
 use App\Services\MiniTournamentPaymentService;
 use Illuminate\Console\Command;
+use Exception;
 
 class CreateAutoPaymentsCommand extends Command
 {
@@ -30,14 +31,14 @@ class CreateAutoPaymentsCommand extends Command
                         $this->info("✓ Tạo khoản thu cho kèo: {$tournament->name} (ID: {$tournament->id})");
                         $count++;
                     }
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     $this->error("✗ Lỗi khi tạo khoản thu cho kèo {$tournament->name}: {$e->getMessage()}");
                 }
             }
 
             $this->info("Hoàn thành! Tạo khoản thu cho {$count} kèo");
             return 0;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->error("Lỗi: {$e->getMessage()}");
             return 1;
         }

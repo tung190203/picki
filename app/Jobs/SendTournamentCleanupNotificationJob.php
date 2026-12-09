@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Job riêng cho notification cleanup tournament, dispatch từ
@@ -58,7 +59,7 @@ class SendTournamentCleanupNotificationJob implements ShouldQueue
         ));
     }
 
-    public function failed(\Throwable $e): void
+    public function failed(Throwable $e): void
     {
         Log::error('SendTournamentCleanupNotificationJob failed', [
             'creator_id' => $this->creatorId,

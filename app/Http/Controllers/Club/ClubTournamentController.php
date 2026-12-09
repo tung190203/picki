@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubNotificationType;
 use App\Enums\ClubNotificationPriority;
 use App\Enums\ClubNotificationStatus;
+use App\Enums\ClubNotificationType;
 use App\Enums\PaymentStatusEnum;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
@@ -16,13 +16,16 @@ use App\Http\Resources\TournamentResource;
 use App\Models\Club\Club;
 use App\Models\Participant;
 use App\Models\Tournament;
-use App\Models\TournamentStaff;
 use App\Models\TournamentParticipantPayment;
-use App\Services\ImageOptimizationService;
+use App\Models\TournamentStaff;
+use App\Models\User;
+use App\Notifications\TournamentCancelledNotification;
 use App\Services\Club\ClubNotificationService;
 use App\Services\EventEditGuardService;
+use App\Services\ImageOptimizationService;
 use App\Services\TournamentFundService;
 use App\Services\TournamentService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -151,7 +154,7 @@ class ClubTournamentController extends Controller
                 'club_notification_type_id' => ClubNotificationType::Event->value,
                 'title' => "Giải đấu mới: {$tournament->name}",
                 'content' => "CLB {$club->name} tổ chức giải đấu mới \"{$tournament->name}\". "
-                    . "Thời gian: " . ($tournament->start_date ? \Carbon\Carbon::parse($tournament->start_date)->format('d/m/Y') : 'N/A') . ". "
+                    . "Thời gian: " . ($tournament->start_date ? Carbon::parse($tournament->start_date)->format('d/m/Y') : 'N/A') . ". "
                     . ($tournament->address ? "Địa điểm: {$tournament->address}" : ''),
                 'priority' => ClubNotificationPriority::Normal,
                 'status' => ClubNotificationStatus::Sent,
@@ -432,9 +435,9 @@ class ClubTournamentController extends Controller
         Cache::increment('club_content_version:' . $club->id);
 
         foreach ($participantUserIds as $participantUserId) {
-            $participantUser = \App\Models\User::find($participantUserId);
+            $participantUser = User::find($participantUserId);
             if ($participantUser) {
-                $participantUser->notify(new \App\Notifications\TournamentCancelledNotification($deletedTournamentId, $tournamentName, $cancelledReason, $deletedTournamentClubId));
+                $participantUser->notify(new TournamentCancelledNotification($deletedTournamentId, $tournamentName, $cancelledReason, $deletedTournamentClubId));
             }
         }
 

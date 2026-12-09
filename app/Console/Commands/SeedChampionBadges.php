@@ -11,6 +11,9 @@ use App\Services\BadgeService;
 use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use App\Models\Badge;
+use App\Models\User;
+use Throwable;
 
 class SeedChampionBadges extends Command
 {
@@ -206,7 +209,7 @@ class SeedChampionBadges extends Command
                 }
 
                 // Double-check user exists (may be soft-deleted or missing)
-                $userExists = \App\Models\User::withTrashed()->find($member->id);
+                $userExists = User::withTrashed()->find($member->id);
                 if (!$userExists) {
                     $this->line("      ⚠️  User ID={$member->id} ({$member->full_name}) not found in users table - skipping");
                     continue;
@@ -226,11 +229,11 @@ class SeedChampionBadges extends Command
                     } else {
                         try {
                             // created_by user might not exist on this environment → fallback to null
-                            $creatorExists = \App\Models\User::withTrashed()->find($tournament->created_by);
+                            $creatorExists = User::withTrashed()->find($tournament->created_by);
                             $createdBy = $creatorExists ? $tournament->created_by : null;
                             $badgeService->awardBadge($member->id, 'CHAMPION', $createdBy);
                             $this->line("      ✅ {$member->full_name} (ID: {$member->id}) - Awarded CHAMPION badge");
-                        } catch (\Throwable $e) {
+                        } catch (Throwable $e) {
                             $this->line("      ❌ {$member->full_name} (ID: {$member->id}) - ERROR: " . $e->getMessage());
                             continue;
                         }
@@ -287,7 +290,7 @@ class SeedChampionBadges extends Command
         }
 
         // All user_ids currently holding a CHAMPION badge
-        $badge = \App\Models\Badge::where('code', 'CHAMPION')->first();
+        $badge = Badge::where('code', 'CHAMPION')->first();
         if (!$badge) return;
 
         $championUserIds = UserBadge::where('badge_id', $badge->id)
@@ -365,7 +368,7 @@ class SeedChampionBadges extends Command
         }
 
         foreach ($staleUserIds as $uid) {
-            $user = \App\Models\User::find($uid);
+            $user = User::find($uid);
             $name = $user?->full_name ?? "(deleted user #$uid)";
             $this->line("    " . ($isDryRun ? "🟡" : "❌") . " User #{$uid} ({$name}) - " . ($isDryRun ? "WOULD revoke" : "REVOKED"));
         }
@@ -375,7 +378,7 @@ class SeedChampionBadges extends Command
         }
 
         // Silent delete (no BadgeRevokedNotification, per admin cleanup contract).
-        $badge = \App\Models\Badge::where('code', 'CHAMPION')->first();
+        $badge = Badge::where('code', 'CHAMPION')->first();
         if ($badge) {
             $deleted = UserBadge::where('badge_id', $badge->id)
                 ->whereIn('user_id', $staleUserIds)

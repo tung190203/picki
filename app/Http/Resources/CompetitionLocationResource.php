@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\CompetitionLocationYard;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class CompetitionLocationResource extends JsonResource
 {
@@ -21,7 +22,7 @@ class CompetitionLocationResource extends JsonResource
             'name' => $this->name,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
-            'image' => $this->image ? (\Illuminate\Support\Str::startsWith($this->image, ['http://', 'https://']) ? $this->image : asset($this->image)) : null,
+            'image' => $this->image ? (Str::startsWith($this->image, ['http://', 'https://']) ? $this->image : asset($this->image)) : null,
             'address' => $this->address,
             'phone' => $this->phone,
             'opening_time' => $this->opening_time,

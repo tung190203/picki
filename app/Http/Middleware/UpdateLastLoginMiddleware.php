@@ -2,11 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Events\UserOnlineStatusChanged;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class UpdateLastLoginMiddleware
 {
@@ -25,14 +28,14 @@ class UpdateLastLoginMiddleware
                 $user->update(['last_active_at' => now()]);
                 if ($wasOnline === false) {
                     try {
-                        event(new \App\Events\UserOnlineStatusChanged(
+                        event(new UserOnlineStatusChanged(
                             $user->id,
                             $user->full_name,
                             $user->avatar_url,
                             true
                         ));
-                    } catch (\Throwable $e) {
-                        \Illuminate\Support\Facades\Log::warning('UserOnlineStatusChanged broadcast failed', [
+                    } catch (Throwable $e) {
+                        Log::warning('UserOnlineStatusChanged broadcast failed', [
                             'user_id' => $user->id,
                             'error' => $e->getMessage(),
                         ]);

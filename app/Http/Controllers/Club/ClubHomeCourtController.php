@@ -8,6 +8,7 @@ use App\Models\Club\Club;
 use App\Services\Club\ClubHomeCourtService;
 use App\Services\Club\ClubService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ClubHomeCourtController extends Controller
 {
@@ -71,7 +72,7 @@ class ClubHomeCourtController extends Controller
             'position' => 'nullable|integer|min:0',
         ]);
 
-        $row = \Illuminate\Support\Facades\DB::table('club_competition_locations')
+        $row = DB::table('club_competition_locations')
             ->where('club_id', $club->id)
             ->where('id', $homeCourtId)
             ->first();
@@ -80,7 +81,7 @@ class ClubHomeCourtController extends Controller
             return ResponseHelper::error('Sân nhà không tồn tại', 404);
         }
 
-        \Illuminate\Support\Facades\DB::table('club_competition_locations')
+        DB::table('club_competition_locations')
             ->where('id', $homeCourtId)
             ->update(array_merge($data, ['updated_at' => now()]));
 
@@ -99,7 +100,7 @@ class ClubHomeCourtController extends Controller
             return ResponseHelper::error('Chỉ admin/manager/secretary mới có quyền xóa sân nhà', 403);
         }
 
-        $deleted = \Illuminate\Support\Facades\DB::table('club_competition_locations')
+        $deleted = DB::table('club_competition_locations')
             ->where('club_id', $club->id)
             ->where('id', $homeCourtId)
             ->delete();

@@ -7,6 +7,7 @@ use App\Models\Badge;
 use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class AdminBadgeController extends Controller
 {
@@ -87,7 +88,7 @@ class AdminBadgeController extends Controller
 
     public function destroy(Badge $badge)
     {
-        $usersCount = \DB::table('user_badges')->where('badge_id', $badge->id)->count();
+        $usersCount = DB::table('user_badges')->where('badge_id', $badge->id)->count();
 
         if ($usersCount > 0) {
             return response()->json([

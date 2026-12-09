@@ -2,6 +2,10 @@
 
 namespace App\Enums\AdminPushNotification;
 
+use App\Models\Club\Club;
+use App\Models\QuickMatch;
+use App\Models\Tournament;
+
 enum ActionType: string
 {
     case NONE = 'NONE';
@@ -23,9 +27,9 @@ enum ActionType: string
     {
         return match($this) {
             self::NONE => null,
-            self::MATCH => \App\Models\QuickMatch::class,
-            self::TOURNAMENT => \App\Models\Tournament::class,
-            self::CLUB => \App\Models\Club\Club::class,
+            self::MATCH => QuickMatch::class,
+            self::TOURNAMENT => Tournament::class,
+            self::CLUB => Club::class,
         };
     }
 

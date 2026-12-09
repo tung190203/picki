@@ -244,6 +244,8 @@ Phát liên tục khi trọng tài bấm điểm live (`MatchScoreService`) ho�
 | `POST /api/tournament-types/{id}/assign-teams-and-generate` | `TournamentTypeController::assignTeamsAndGenerate` | `updated` / `matches_generated` / `bracket` (khi không phải draft) | Có |
 | `POST /api/tournament-types/{id}/knockout-rebuild-pairing` | `TournamentTypeController::rebuildKnockoutPairing` | `updated` / `knockout_rebuilt` / `bracket` | Có |
 | `POST/DELETE .../manual-tiebreaker` & `/cross` | `TiebreakerController` | `updated` / `tiebreaker_updated` / `bracket` | Có |
+| `POST /api/teams/create/{tournamentId}`, `auto-assign`, `DELETE /delete/{teamId}` | `TeamController` | `updated` / `team_created`, `teams_auto_assigned`, `team_deleted` / `bracket` (tự chia lại sơ đồ nếu chưa có kết quả) | Có |
+| `POST /api/teams/update/{teamId}`, `add-member`, `remove-member` | `TeamController` | `updated` / `team_updated`, `team_member_added`, `team_member_removed` / `bracket` | Có |
 | `PUT /api/tournaments/{id}/court-board*`, `POST .../auto` | `TournamentCourtController` | `updated` / `court_board_updated` / `court` | Không |
 | `POST /api/matches/{id}/claim`, `move`, `reassign` | `RefereeController` | `updated` / `referee_updated` / `match` | Không |
 | Giải chuyển sang `status = CLOSED` | `TournamentObserver::updated` | Không | Có (`reason: tournament_completed`, `is_completed: true`) |

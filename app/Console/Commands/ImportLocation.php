@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Location;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Exception;
 
 class ImportLocation extends Command
 {
@@ -62,7 +63,7 @@ class ImportLocation extends Command
     
             $this->info("Import completed successfully.");
             return 0;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->error("Exception occurred: " . $e->getMessage());
             return 1;
         }

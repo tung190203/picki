@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class ClubChatController extends Controller
 {
@@ -274,7 +275,7 @@ class ClubChatController extends Controller
     {
         if (!$userId) return false;
 
-        return \DB::table('club_members')
+        return DB::table('club_members')
             ->where('club_id', $clubId)
             ->where('user_id', $userId)
             ->where('membership_status', ClubMembershipStatus::Joined->value)

@@ -4,6 +4,7 @@ namespace App\Services\Geocoding;
 
 use App\Services\Geocoding\Contracts\GeocodingProvider;
 use Illuminate\Support\Facades\Http;
+use Exception;
 
 /**
  * OpenStreetMap / Nominatim provider.
@@ -27,7 +28,7 @@ class OsmProvider implements GeocodingProvider
                     'addressdetails' => 1,
                     'countrycodes' => config('geocoder.country_code', 'vn'),
                 ])->json();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             report($e);
             return [];
         }

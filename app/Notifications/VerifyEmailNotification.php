@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class VerifyEmailNotification extends Notification
 {
@@ -59,7 +60,7 @@ class VerifyEmailNotification extends Notification
             ]
         );
 
-        \Illuminate\Support\Facades\Log::info("Generated OTP {$this->otp} for {$this->type}: {$this->identifier}");
+        Log::info("Generated OTP {$this->otp} for {$this->type}: {$this->identifier}");
 
         return $this->otp;
     }

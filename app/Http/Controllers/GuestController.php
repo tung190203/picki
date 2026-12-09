@@ -4,21 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Enums\ClubMemberRole;
 use App\Enums\PaymentStatusEnum;
-use App\Exceptions\BusinessException;
 use App\Events\SuperAdmin\MiniTournamentMemberAdded;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MiniParticipantResource;
 use App\Models\Club\Club;
+use App\Models\Club\ClubGuestProfile;
 use App\Models\MiniParticipant;
-use App\Models\MiniTournament;
 use App\Models\MiniParticipantPayment;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Notifications\GuestAddedNotification;
 use App\Services\MiniTournamentService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class GuestController extends Controller
 {
@@ -155,7 +158,7 @@ class GuestController extends Controller
             // Tạo/cập nhật ClubGuestProfile (UNIQUE club_id+user_id sẽ chặn duplicate).
             // Dùng updateOrCreate để luôn sync estimated_level mỗi lần mời
             // (firstOrCreate sẽ bỏ qua update nếu profile đã tồn tại).
-            $profile = \App\Models\Club\ClubGuestProfile::updateOrCreate(
+            $profile = ClubGuestProfile::updateOrCreate(
                 ['club_id' => $club->id, 'user_id' => $guestUser->id],
                 [
                     'created_by' => auth()->id(),
@@ -479,7 +482,7 @@ class GuestController extends Controller
             if ($miniTournament->hasOrganizer($participant->guarantor_user_id)) {
                 try {
                     $this->tournamentService->syncGuestToClubFund($participant, auth()->id());
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     // Log nhưng không break transaction
                 }
             }
@@ -492,7 +495,7 @@ class GuestController extends Controller
             }
 
             DB::commit();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận guest');
         }

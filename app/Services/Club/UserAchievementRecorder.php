@@ -14,6 +14,7 @@ use App\Services\TournamentType\TournamentRankService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Models\Team;
 
 /**
  * Ghi thành tích top 3 (star + cup) vào bảng user_achievements khi event đã CLOSED.
@@ -123,7 +124,7 @@ class UserAchievementRecorder
                     continue;
                 }
 
-                $team = \App\Models\Team::with('members')->find($teamId);
+                $team = Team::with('members')->find($teamId);
                 if (!$team) {
                     continue;
                 }

@@ -7,6 +7,8 @@ use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ChatCardResolverService
 {
@@ -28,8 +30,8 @@ class ChatCardResolverService
                 ChatMessage::TYPE_CARD_CLUB => $this->resolveClubCard((int) $targetId),
                 default => null,
             };
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("resolveCard failed for type {$type}, targetId {$targetId}: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::warning("resolveCard failed for type {$type}, targetId {$targetId}: " . $e->getMessage());
             return [
                 'id' => (int) $targetId,
                 'is_deleted' => true,

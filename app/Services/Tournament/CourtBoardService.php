@@ -12,6 +12,8 @@ use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 class CourtBoardService
 {
@@ -295,7 +297,7 @@ class CourtBoardService
                 ->exists();
 
             if ($hasLiveMatch) {
-                throw new \RuntimeException('COURT_HAS_LIVE_MATCH', 409);
+                throw new RuntimeException('COURT_HAS_LIVE_MATCH', 409);
             }
         }
 
@@ -570,7 +572,7 @@ class CourtBoardService
      */
     public function applyAssignmentsToNewKnockoutMatches(TournamentType $type): void
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('court_assignments')) {
+        if (!Schema::hasTable('court_assignments')) {
             return;
         }
 

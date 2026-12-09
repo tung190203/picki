@@ -16,6 +16,7 @@ use App\Notifications\ClubNotificationSentNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use DateTimeInterface;
 
 class ClubNotificationService
 {
@@ -278,7 +279,7 @@ class ClubNotificationService
      * Backfill thông báo CLB đã gửi cho thành viên mới (join bằng duyệt request hoặc accept invitation).
      * Gửi cho user tất cả notification "tất cả thành viên" được gửi TRƯỚC KHI họ gia nhập CLB.
      */
-    public function backfillNotificationsForNewMember(Club $club, int $userId, \DateTimeInterface $joinedAt): int
+    public function backfillNotificationsForNewMember(Club $club, int $userId, DateTimeInterface $joinedAt): int
     {
         $count = $club->notifications()
             ->where('status', ClubNotificationStatus::Sent)

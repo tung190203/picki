@@ -11,6 +11,7 @@ use App\Services\TournamentService;
 use App\Services\TournamentType\GroupStandingRanker;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Models\MatchStage;
 
 /**
  * Service tính toán CROSS-GROUP COMPARISON RANKING (read-only).
@@ -288,11 +289,11 @@ class CrossGroupComparisonService
         //   nhưng nếu user tự cấu hình thêm vẫn OK.
         // - GOALS_SCORED (7 = points_for): phân định khi points/win_rate/sets_diff/point_diff
         //   vẫn bằng nhau giữa các Nhì/Ba ở bảng khác nhau.
-        if (!in_array(\App\Models\TournamentType::RANKING_HEAD_TO_HEAD, $rules, true)) {
-            $rules[] = \App\Models\TournamentType::RANKING_HEAD_TO_HEAD;
+        if (!in_array(TournamentType::RANKING_HEAD_TO_HEAD, $rules, true)) {
+            $rules[] = TournamentType::RANKING_HEAD_TO_HEAD;
         }
-        if (!in_array(\App\Models\TournamentType::RANKING_GOALS_SCORED, $rules, true)) {
-            $rules[] = \App\Models\TournamentType::RANKING_GOALS_SCORED;
+        if (!in_array(TournamentType::RANKING_GOALS_SCORED, $rules, true)) {
+            $rules[] = TournamentType::RANKING_GOALS_SCORED;
         }
 
         return $rules;
@@ -467,7 +468,7 @@ class CrossGroupComparisonService
             $isRally = $match->relationLoaded('stages') ? $match->stages->isNotEmpty() : $match->stages()->exists();
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);
@@ -605,7 +606,7 @@ class CrossGroupComparisonService
     protected function rankCandidates(TournamentType $type, Collection $candidates, array $rankingRules): Collection
     {
         // Tính head-to-head trước (nếu cần)
-        $h2hMatrix = in_array(\App\Models\TournamentType::RANKING_HEAD_TO_HEAD, $rankingRules, true)
+        $h2hMatrix = in_array(TournamentType::RANKING_HEAD_TO_HEAD, $rankingRules, true)
             ? $this->buildHeadToHeadMatrix($candidates)
             : [];
 
@@ -617,21 +618,21 @@ class CrossGroupComparisonService
 
             foreach ($rankingRules as $ruleId) {
                 $cmp = match ($ruleId) {
-                    \App\Models\TournamentType::RANKING_WIN_DRAW_LOSE_POINTS =>
+                    TournamentType::RANKING_WIN_DRAW_LOSE_POINTS =>
                         $this->compareScalar($a, $b, 'points'),
-                    \App\Models\TournamentType::RANKING_WIN_RATE =>
+                    TournamentType::RANKING_WIN_RATE =>
                         $this->compareScalar($a, $b, 'win_rate'),
-                    \App\Models\TournamentType::RANKING_SETS_WON =>
+                    TournamentType::RANKING_SETS_WON =>
                         $this->compareScalar($a, $b, 'sets_diff'),
-                    \App\Models\TournamentType::RANKING_POINTS_WON =>
+                    TournamentType::RANKING_POINTS_WON =>
                         $this->compareScalar($a, $b, 'point_diff'),
-                    \App\Models\TournamentType::RANKING_GOALS_SCORED =>
+                    TournamentType::RANKING_GOALS_SCORED =>
                         // Tổng số bàn/điểm ghi được (DESC). Tie-breaker quan trọng
                         // vì Nhì/Ba chéo bảng không thể so H2H.
                         $this->compareScalar($a, $b, 'points_for'),
-                    \App\Models\TournamentType::RANKING_HEAD_TO_HEAD =>
+                    TournamentType::RANKING_HEAD_TO_HEAD =>
                         $this->compareHeadToHead($a, $b, $h2hMatrix),
-                    \App\Models\TournamentType::RANKING_RANDOM_DRAW =>
+                    TournamentType::RANKING_RANDOM_DRAW =>
                         $a['team_id'] <=> $b['team_id'],
                     default => 0,
                 };
@@ -721,11 +722,11 @@ class CrossGroupComparisonService
     {
         foreach ($rankingRules as $ruleId) {
             $key = match ($ruleId) {
-                \App\Models\TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => 'points',
-                \App\Models\TournamentType::RANKING_WIN_RATE => 'win_rate',
-                \App\Models\TournamentType::RANKING_SETS_WON => 'sets_diff',
-                \App\Models\TournamentType::RANKING_POINTS_WON => 'point_diff',
-                \App\Models\TournamentType::RANKING_GOALS_SCORED => 'points_for',
+                TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => 'points',
+                TournamentType::RANKING_WIN_RATE => 'win_rate',
+                TournamentType::RANKING_SETS_WON => 'sets_diff',
+                TournamentType::RANKING_POINTS_WON => 'point_diff',
+                TournamentType::RANKING_GOALS_SCORED => 'points_for',
                 default => null,
             };
             if ($key === null) {
@@ -965,7 +966,7 @@ class CrossGroupComparisonService
             $isRally = $match->relationLoaded('stages') ? $match->stages->isNotEmpty() : $match->stages()->exists();
             if ($isRally) {
                 $stages = $match->relationLoaded('stages') ? $match->stages : $match->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
                 $homeScore = (int) ($activeStage->cumulative_score_a ?? 0);

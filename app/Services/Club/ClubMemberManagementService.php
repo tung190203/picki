@@ -17,6 +17,9 @@ use App\Notifications\ClubMemberKickedNotification;
 use App\Notifications\ClubRoleChangeNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use App\Models\UserSportScore;
+use App\Notifications\ClubJoinRequestApprovedNotification;
+use Illuminate\Pagination\CursorPaginator;
 
 class ClubMemberManagementService
 {
@@ -33,7 +36,7 @@ class ClubMemberManagementService
      * @param  bool  $useCursor  If true, uses cursorPaginate instead of paginate
      * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator|\Illuminate\Pagination\CursorPaginator
      */
-    public function getMembers(Club $club, array $filters, bool $useCursor = false): LengthAwarePaginator|\Illuminate\Pagination\CursorPaginator
+    public function getMembers(Club $club, array $filters, bool $useCursor = false): LengthAwarePaginator|CursorPaginator
     {
         $query = $club->members()
             ->select(['club_members.id', 'club_members.user_id', 'club_members.club_id',
@@ -110,7 +113,7 @@ class ClubMemberManagementService
 
         if (!empty($userSportIds)) {
             // Batch load all scores for all user_sport ids (1 query)
-            $scores = \App\Models\UserSportScore::whereIn('user_sport_id', $userSportIds)
+            $scores = UserSportScore::whereIn('user_sport_id', $userSportIds)
                 ->whereIn('score_type', ['personal_score', 'dupr_score', 'vndupr_score'])
                 ->orderBy('created_at', 'desc')
                 ->get()
@@ -216,7 +219,7 @@ class ClubMemberManagementService
             $inviterName = $inviter->full_name ?: $inviter->email;
             if ($isSuperAdminDraft) {
                 $message = "Bạn đã được thêm vào CLB {$club->name} bởi {$inviterName}";
-                $invitedUser->notify(new \App\Notifications\ClubJoinRequestApprovedNotification($club));
+                $invitedUser->notify(new ClubJoinRequestApprovedNotification($club));
             } else {
                 $message = "Bạn được mời tham gia CLB {$club->name} bởi {$inviterName}";
                 $invitedUser->notify(new ClubInvitationNotification($club, $member, $inviterName));

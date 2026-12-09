@@ -4,16 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\ClubMemberRole;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\SubTabFilter;
 use App\Events\UserProfileCompleted;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\ClubResource;
 use App\Http\Resources\Map\MapUserResource;
-use App\Models\Club\Club;
+use App\Http\Resources\UserMiniTournamentResource;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\UserTournamentResource;
-use App\Http\Resources\UserMiniTournamentResource;
 use App\Mail\VerifyNewEmailMail;
+use App\Models\Club\Club;
 use App\Models\MiniTournament;
 use App\Models\Sport;
 use App\Models\Tournament;
@@ -22,6 +23,7 @@ use App\Models\User;
 use App\Services\Club\ClubService;
 use App\Services\GeocodingService;
 use App\Services\ImageOptimizationService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -230,7 +232,7 @@ class UserController extends Controller
             $q->orWhereHas('members', function ($q2) use ($user, $roleFilter) {
                 $q2->where('user_id', $user->id)
                    ->where('membership_status', ClubMembershipStatus::Joined)
-                   ->where('status', \App\Enums\ClubMemberStatus::Active);
+                   ->where('status', ClubMemberStatus::Active);
                 if ($roleFilter) {
                     $q2->whereIn('role', $roleFilter);
                 }
@@ -493,7 +495,7 @@ class UserController extends Controller
 
         try {
             Mail::to($request->new_email)->send(new VerifyNewEmailMail($otp));
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể gửi email xác minh', 500, [
                 'status_code' => 'EMAIL_SEND_FAILED'
             ]);
@@ -594,7 +596,7 @@ class UserController extends Controller
 
         try {
             Mail::to($request->new_email)->send(new VerifyNewEmailMail($otp));
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể gửi email xác minh', 500, [
                 'status_code' => 'EMAIL_SEND_FAILED'
             ]);

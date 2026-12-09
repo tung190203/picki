@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\BadgeType;
+use App\Models\Badge;
 
 class AdminBadgeTypeController extends Controller
 {
     public function index()
     {
-        $types = \App\Models\BadgeType::orderBy('id', 'desc')->get();
+        $types = BadgeType::orderBy('id', 'desc')->get();
         return response()->json(['data' => $types]);
     }
 
@@ -21,13 +23,13 @@ class AdminBadgeTypeController extends Controller
             'description' => 'nullable|string',
         ]);
 
-        $badgeType = \App\Models\BadgeType::create($validated);
+        $badgeType = BadgeType::create($validated);
         return response()->json(['data' => $badgeType], 201);
     }
 
     public function update(Request $request, $id)
     {
-        $badgeType = \App\Models\BadgeType::findOrFail($id);
+        $badgeType = BadgeType::findOrFail($id);
         
         $validated = $request->validate([
             'code' => 'string|max:50|unique:badge_types,code,' . $badgeType->id,
@@ -41,10 +43,9 @@ class AdminBadgeTypeController extends Controller
 
     public function destroy($id)
     {
-        $badgeType = \App\Models\BadgeType::findOrFail($id);
+        $badgeType = BadgeType::findOrFail($id);
         
-        // Optionally check if used in badges before delete
-        if (\App\Models\Badge::where('type', $badgeType->code)->exists()) {
+        if (Badge::where('type', $badgeType->code)->exists()) {
             return response()->json(['message' => 'Không thể xóa vì loại này đang được sử dụng.'], 400);
         }
 

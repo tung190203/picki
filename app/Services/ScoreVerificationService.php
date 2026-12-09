@@ -12,6 +12,8 @@ use App\Notifications\ScoreVerificationRejectedNotification;
 use App\Repositories\ScoreVerificationRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Enums\ScoreType;
+use Exception;
 
 class ScoreVerificationService
 {
@@ -71,10 +73,10 @@ class ScoreVerificationService
 
             // Verify old request belongs to user and is rejected
             if ($oldRequest->user_id !== $userId) {
-                throw new \Exception('Request not found');
+                throw new Exception('Request not found');
             }
             if ($oldRequest->status !== ScoreVerificationStatus::REJECTED) {
-                throw new \Exception('Can only resubmit rejected requests');
+                throw new Exception('Can only resubmit rejected requests');
             }
 
             $imagePath = $oldRequest->image_path;
@@ -141,14 +143,14 @@ class ScoreVerificationService
         ?float $pickiScore = null
     ): array {
         if (!$this->repository->canBeApprovedOrUpdated($request->id)) {
-            throw new \Exception('Request cannot be processed in its current status');
+            throw new Exception('Request cannot be processed in its current status');
         }
 
         return DB::transaction(function () use ($request, $reviewerId, $awardAnchor, $pickiScore) {
             $lockedRequest = $this->repository->getWithLockForApprove($request->id);
 
             if (!$lockedRequest) {
-                throw new \Exception('Request cannot be processed in its current status');
+                throw new Exception('Request cannot be processed in its current status');
             }
 
             $isAlreadyApproved = $lockedRequest->status === ScoreVerificationStatus::APPROVED;
@@ -198,14 +200,14 @@ class ScoreVerificationService
         string $reason
     ): array {
         if (!$this->repository->isPending($request->id)) {
-            throw new \Exception('Request has already been processed');
+            throw new Exception('Request has already been processed');
         }
 
         return DB::transaction(function () use ($request, $reviewerId, $reason) {
             $lockedRequest = $this->repository->getWithLockForUpdate($request->id);
 
             if (!$lockedRequest) {
-                throw new \Exception('Request has already been processed');
+                throw new Exception('Request has already been processed');
             }
 
             $updated = $this->repository->updateStatus(
@@ -237,14 +239,14 @@ class ScoreVerificationService
         ?bool $awardAnchor = null
     ): array {
         if ($request->status !== ScoreVerificationStatus::APPROVED) {
-            throw new \Exception('Chỉ có thể sửa điểm trình Picki cho yêu cầu đã được phê duyệt');
+            throw new Exception('Chỉ có thể sửa điểm trình Picki cho yêu cầu đã được phê duyệt');
         }
 
         return DB::transaction(function () use ($request, $reviewerId, $pickiScore, $awardAnchor) {
             $lockedRequest = $this->repository->getApprovedWithLockForUpdate($request->id);
 
             if (!$lockedRequest) {
-                throw new \Exception('Yêu cầu không hợp lệ hoặc chưa được phê duyệt');
+                throw new Exception('Yêu cầu không hợp lệ hoặc chưa được phê duyệt');
             }
 
             $finalPickiScore = max(1.0, round($pickiScore, 3));
@@ -361,7 +363,7 @@ class ScoreVerificationService
             ['tier' => null]
         );
 
-        $scoreType = \App\Enums\ScoreType::from($request->score_type)->toDbScoreType();
+        $scoreType = ScoreType::from($request->score_type)->toDbScoreType();
 
         // 1. Cập nhật điểm SPCN hoặc DUPR (spcn_score hoặc dupr_score)
         DB::table('user_sport_scores')->updateOrInsert(

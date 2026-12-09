@@ -80,7 +80,7 @@ class ClubSuggestService
                 // Eager-load creator nếu chưa có (cheap, đã chạy bên controller cho resource path).
                 $creatorName = $club->relationLoaded('creator') && $club->creator
                     ? $club->creator->full_name
-                    : \App\Models\User::where('id', $club->created_by)->value('full_name');
+                    : User::where('id', $club->created_by)->value('full_name');
                 return $creatorName !== null && stripos($creatorName, $keyword) !== false;
             });
             $result = new EloquentCollection($matched->values()->all());

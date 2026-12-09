@@ -3,6 +3,7 @@
 namespace App\DTO;
 
 use App\Enums\PlayerTier;
+use ValueError;
 
 /**
  * Player context for match suggestion algorithm.
@@ -60,7 +61,7 @@ class PlayerContextDTO
         if (is_string($tierRaw)) {
             try {
                 $tier = PlayerTier::from($tierRaw);
-            } catch (\ValueError) {
+            } catch (ValueError) {
                 $tier = PlayerTier::GREEN;
             }
         } else {

@@ -9,6 +9,7 @@ use App\Http\Resources\MatchSuggestionResource;
 use App\Models\MiniTournament;
 use App\Services\MatchSuggestionService;
 use Illuminate\Http\JsonResponse;
+use InvalidArgumentException;
 
 /**
  * @group Match Suggestions
@@ -69,12 +70,12 @@ class MatchSuggestionController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
-                    'data' => (new \App\Http\Resources\MatchSuggestionResource($suggestion))->resolve(),
+                    'data' => (new MatchSuggestionResource($suggestion))->resolve(),
                 ], 422);
             }
 
-            return new \App\Http\Resources\MatchSuggestionResource($suggestion);
-        } catch (\InvalidArgumentException $e) {
+            return new MatchSuggestionResource($suggestion);
+        } catch (InvalidArgumentException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
@@ -126,12 +127,12 @@ class MatchSuggestionController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $suggestion->error_message ?? 'Không tạo được trận gợi ý.',
-                    'data' => (new \App\Http\Resources\MatchSuggestionResource($suggestion))->resolve(),
+                    'data' => (new MatchSuggestionResource($suggestion))->resolve(),
                 ], 422);
             }
 
-            return new \App\Http\Resources\MatchSuggestionResource($suggestion);
-        } catch (\InvalidArgumentException $e) {
+            return new MatchSuggestionResource($suggestion);
+        } catch (InvalidArgumentException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),

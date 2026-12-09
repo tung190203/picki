@@ -22,6 +22,7 @@ use App\Notifications\ClubActivityPaymentRequestNotification;
 use App\Services\Club\ClubWalletTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Exception;
 
 class ClubWalletTransactionController extends Controller
 {
@@ -184,7 +185,7 @@ class ClubWalletTransactionController extends Controller
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Cập nhật giao dịch thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật giao dịch', 422);
         }
     }
@@ -208,7 +209,7 @@ class ClubWalletTransactionController extends Controller
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Giao dịch đã được xác nhận');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xác nhận giao dịch', 422);
         }
     }
@@ -231,7 +232,7 @@ class ClubWalletTransactionController extends Controller
             return ResponseHelper::success(new ClubWalletTransactionResource($transaction), 'Giao dịch đã bị từ chối');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi từ chối giao dịch', 422);
         }
     }

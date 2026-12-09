@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -349,7 +350,7 @@ class CompetitionLocation extends Model
     /**
      * Constraint kèo đấu đang mở diễn ra trong khoảng [dayStart, dayEnd].
      */
-    public static function dateOverlapMiniConstraint($query, \Carbon\CarbonInterface $dayStart, \Carbon\CarbonInterface $dayEnd)
+    public static function dateOverlapMiniConstraint($query, CarbonInterface $dayStart, CarbonInterface $dayEnd)
     {
         return $query->where('status', MiniTournament::STATUS_OPEN)
             ->where('session_status', '!=', MiniTournament::SESSION_STATUS_FINISHED)
@@ -369,7 +370,7 @@ class CompetitionLocation extends Model
     /**
      * Constraint giải đấu đang mở diễn ra trong khoảng [dayStart, dayEnd].
      */
-    public static function dateOverlapTournamentConstraint($query, \Carbon\CarbonInterface $dayStart, \Carbon\CarbonInterface $dayEnd)
+    public static function dateOverlapTournamentConstraint($query, CarbonInterface $dayStart, CarbonInterface $dayEnd)
     {
         return $query->where('status', Tournament::OPEN)
             ->where(function ($sub) use ($dayStart, $dayEnd) {

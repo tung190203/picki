@@ -5,6 +5,7 @@ namespace App\Services\TournamentType;
 use App\Models\Matches;
 use App\Services\TournamentService;
 use Illuminate\Support\Collection;
+use App\Models\MatchStage;
 
 /**
  * Service chuyên xử lý logic tính standings/rankings
@@ -78,7 +79,7 @@ class StandingsService
             $isRally = $leg->relationLoaded('stages') ? $leg->stages->isNotEmpty() : $leg->stages()->exists();
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 

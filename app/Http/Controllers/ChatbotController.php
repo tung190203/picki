@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ChatbotController extends Controller
 {
@@ -50,7 +51,7 @@ class ChatbotController extends Controller
                 'success' => true,
                 'data' => $result,
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('ChatbotController error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);

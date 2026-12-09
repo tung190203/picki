@@ -4,6 +4,7 @@ namespace App\Services\Tournament\Scheduler;
 
 use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
 use App\Services\Tournament\Scheduler\RoundBuilder;
+use InvalidArgumentException;
 
 /**
  * Partner Rotation Scheduler.
@@ -29,7 +30,7 @@ class PartnerRotationScheduler
         $n = count($playerIds);
 
         if ($n < 4) {
-            throw new \InvalidArgumentException('partner_rotation requires at least 4 players, got ' . $n);
+            throw new InvalidArgumentException('partner_rotation requires at least 4 players, got ' . $n);
         }
 
         $playerIds = array_values($playerIds);

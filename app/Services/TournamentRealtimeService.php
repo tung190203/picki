@@ -13,6 +13,7 @@ use App\Services\TournamentType\TournamentRankService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Service trung tâm phát sự kiện realtime cho giải đấu (kênh public `tournament.{id}`):
@@ -182,7 +183,7 @@ class TournamentRealtimeService
                 overallRankings: $compactOverall,
                 truncated: $truncated,
             ));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::warning('[TournamentRealtimeService] broadcastStandingsUpdated failed', [
                 'tournament_id' => $tournamentId,
                 'tournament_type_id' => $tournamentTypeId,
@@ -235,7 +236,7 @@ class TournamentRealtimeService
                 isTournamentCompleted: $isTournamentCompleted,
                 triggerMatchId: $match ? (int) $match->id : null,
             ));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::warning('[TournamentRealtimeService] broadcastScheduleUpdated failed', [
                 'tournament_id' => $tournamentId,
                 'tournament_type_id' => $tournamentTypeId,
@@ -300,7 +301,7 @@ class TournamentRealtimeService
                     reason: 'tournament_completed',
                 );
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::warning('[TournamentRealtimeService] broadcastTournamentCompleted failed', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),

@@ -2,29 +2,32 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ClubMemberRole;
 use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\MiniTournamentMemberAdded;
 use App\Helpers\ResponseHelper;
-use App\Http\Requests\ModifyParticipantScoreRequest;
 use App\Http\Requests\ModifyParticipantGenderRequest;
-use App\Services\ParticipantScoreService;
-use App\Enums\ClubMemberRole;
-use App\Models\MiniParticipant;
-use App\Models\MiniTournament;
-use App\Models\MiniParticipantPayment;
-use App\Models\Club\Club;
+use App\Http\Requests\ModifyParticipantScoreRequest;
 use App\Http\Resources\MiniParticipantResource;
+use App\Models\Club\Club;
+use App\Models\Club\ClubGuestProfile;
+use App\Models\MiniParticipant;
+use App\Models\MiniParticipantPayment;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Notifications\MiniTournamentCreatorInvitationNotification;
-use App\Notifications\MiniTournamentJoinConfirmedNotification;
-use App\Notifications\MiniTournamentJoinRequestNotification;
-use App\Notifications\MiniTournamentRemovedNotification;
 use App\Notifications\MiniTournamentInvitationNotification;
 use App\Notifications\MiniTournamentInviteDeclinedNotification;
+use App\Notifications\MiniTournamentJoinConfirmedNotification;
+use App\Notifications\MiniTournamentJoinRequestNotification;
 use App\Notifications\MiniTournamentMemberJoinedNotification;
+use App\Notifications\MiniTournamentRemovedNotification;
 use App\Services\MiniTournamentService;
+use App\Services\ParticipantScoreService;
 use App\Services\Permission\MiniTournamentPermission;
+use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -212,7 +215,7 @@ class MiniParticipantController extends Controller
         // Lọc ra các user_id thực (không null, không rỗng) và check exists
         $rawUserIds = array_values(array_filter($validated['user_ids'] ?? [], fn($id) => $id !== null && $id !== ''));
         if (!empty($rawUserIds)) {
-            $existing = \App\Models\User::whereIn('id', $rawUserIds)->pluck('id')->all();
+            $existing = User::whereIn('id', $rawUserIds)->pluck('id')->all();
             $invalid = array_diff($rawUserIds, $existing);
             if (!empty($invalid)) {
                 return ResponseHelper::error('user_id không tồn tại: ' . implode(', ', $invalid), 422);
@@ -238,7 +241,7 @@ class MiniParticipantController extends Controller
         // Resolve club_guest_profile_ids → user_ids + snapshot estimated_level
         $profileUserMap = []; // [user_id => ClubGuestProfile]
         if (!empty($clubGuestProfileIds)) {
-            $profiles = \App\Models\Club\ClubGuestProfile::whereIn('id', $clubGuestProfileIds)->get();
+            $profiles = ClubGuestProfile::whereIn('id', $clubGuestProfileIds)->get();
             $profileUserIds = $profiles->pluck('user_id')->all();
             foreach ($profiles as $p) {
                 $profileUserMap[$p->user_id] = $p;
@@ -326,7 +329,7 @@ class MiniParticipantController extends Controller
                 }
 
                 $invited[] = new MiniParticipantResource($participant->loadFullRelations());
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $failed[] = ['user_id' => $userId, 'reason' => 'Lỗi khi tạo lời mời.'];
             }
         }
@@ -1080,7 +1083,7 @@ class MiniParticipantController extends Controller
                 }
 
                 $invitedCount++;
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $errors[] = "Lỗi khi mời user ID {$userId}";
             }
         }
@@ -1326,7 +1329,7 @@ class MiniParticipantController extends Controller
         ], 'Avatar đã được cập nhật', 200);
     }
 
-    private function authorizeMiniTournamentAdmin(MiniTournament $miniTournament, int $userId): ?\Illuminate\Http\JsonResponse
+    private function authorizeMiniTournamentAdmin(MiniTournament $miniTournament, int $userId): ?JsonResponse
     {
         if ($miniTournament->club_id) {
             $club = Club::find($miniTournament->club_id);

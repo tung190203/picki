@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SendSystemPushNotification implements ShouldQueue
 {
@@ -62,7 +63,7 @@ class SendSystemPushNotification implements ShouldQueue
                 } else {
                     $failCount++;
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $failCount++;
                 Log::error('Failed to send system notification to device', [
                     'device_id' => $device->id,

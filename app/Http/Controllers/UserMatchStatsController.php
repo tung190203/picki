@@ -23,6 +23,7 @@ use App\Models\QuickMatch;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\User;
+use Throwable;
 
 class UserMatchStatsController extends Controller
 {
@@ -946,14 +947,14 @@ class UserMatchStatsController extends Controller
         $allMatches = $allMatches->sortByDesc('created_at')->values();
 
         // ========== QUICK MATCHES ==========
-        $quickMatchHistories = \App\Models\MatchHistory::where('user_id', $userId)
+        $quickMatchHistories = MatchHistory::where('user_id', $userId)
             ->whereNotNull('quick_match_id')
             ->get()
             ->keyBy('quick_match_id');
         $quickMatchIds = $quickMatchHistories->pluck('quick_match_id')->unique();
 
-        $quickMatches = \App\Models\QuickMatch::with('competitionLocation')
-            ->where('status', \App\Models\QuickMatch::STATUS_COMPLETED)
+        $quickMatches = QuickMatch::with('competitionLocation')
+            ->where('status', QuickMatch::STATUS_COMPLETED)
             ->whereIn('id', $quickMatchIds)
             ->get()
             ->filter(fn($qm) => $qm->competitionLocation
@@ -966,7 +967,7 @@ class UserMatchStatsController extends Controller
                 ->unique()
                 ->values();
 
-            $qmUsers = \App\Models\User::whereIn('id', $qmUserIds)->get()->keyBy('id');
+            $qmUsers = User::whereIn('id', $qmUserIds)->get()->keyBy('id');
 
             foreach ($quickMatches as $qm) {
                 $history = $quickMatchHistories[$qm->id] ?? null;
@@ -1128,8 +1129,8 @@ class UserMatchStatsController extends Controller
             }
 
             try {
-                return \Carbon\Carbon::parse($candidate)->toIso8601String();
-            } catch (\Throwable) {
+                return Carbon::parse($candidate)->toIso8601String();
+            } catch (Throwable) {
                 continue;
             }
         }

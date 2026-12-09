@@ -468,7 +468,7 @@ class UserSuggestService
      */
     public function attachPlayedTogetherRelations(int $userId, $users): void
     {
-        if ($users instanceof \Illuminate\Support\Collection) {
+        if ($users instanceof Collection) {
             $users = $users->all();
         }
         if (empty($users)) {

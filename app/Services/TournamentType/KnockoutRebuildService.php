@@ -7,6 +7,9 @@ use App\Models\PoolAdvancementRule;
 use App\Models\TournamentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Service xử lý luồng ghép cặp vòng sau khi vòng bảng đã kết thúc (rebuild pairing flow).
@@ -196,7 +199,7 @@ class KnockoutRebuildService
     {
         // ===== VALIDATION =====
         if ($type->format !== TournamentType::FORMAT_MIXED) {
-            throw new \InvalidArgumentException('Chỉ áp dụng cho giải đấu hỗn hợp (Mixed).');
+            throw new InvalidArgumentException('Chỉ áp dụng cho giải đấu hỗn hợp (Mixed).');
         }
 
         // Check pool đã hoàn thành
@@ -205,7 +208,7 @@ class KnockoutRebuildService
             ->where('status', '!=', Matches::STATUS_COMPLETED)
             ->exists();
         if ($hasPendingPool) {
-            throw new \RuntimeException('Vòng bảng chưa hoàn thành. Không thể rebuild pairing.');
+            throw new RuntimeException('Vòng bảng chưa hoàn thành. Không thể rebuild pairing.');
         }
 
         // Check locked matches ở round≥2
@@ -217,11 +220,11 @@ class KnockoutRebuildService
             })
             ->exists();
         if ($hasLockedKnockout) {
-            throw new \RuntimeException('Đã có trận knockout hoàn thành và có kết quả được xác nhận. Không thể rebuild.');
+            throw new RuntimeException('Đã có trận knockout hoàn thành và có kết quả được xác nhận. Không thể rebuild.');
         }
 
         if (empty($manualPairings)) {
-            throw new \InvalidArgumentException('manual_pairings không được rỗng.');
+            throw new InvalidArgumentException('manual_pairings không được rỗng.');
         }
 
         $config = $type->format_specific_config ?? [];
@@ -248,7 +251,7 @@ class KnockoutRebuildService
             ->get();
 
         if ($round2Matches->isEmpty()) {
-            throw new \RuntimeException('Không tìm thấy trận vòng 2 (main bracket). Hãy đảm bảo vòng bảng đã tạo round=2.');
+            throw new RuntimeException('Không tìm thấy trận vòng 2 (main bracket). Hãy đảm bảo vòng bảng đã tạo round=2.');
         }
 
         $matchPairs = $round2Matches->chunk($numLegs)->values();
@@ -262,7 +265,7 @@ class KnockoutRebuildService
             $tid = $entry['team_id'];
             if ($tid === null) continue;
             if (isset($assignedTeamIds[$tid])) {
-                throw new \InvalidArgumentException(sprintf(
+                throw new InvalidArgumentException(sprintf(
                     'Team ID %d (%s) được gán vào nhiều hơn 1 slot trong vòng 2. Mỗi đội chỉ có thể xuất hiện 1 lần. Hãy kiểm tra lại ghép cặp.',
                     $tid,
                     $entry['team_name'] ?? 'N/A'
@@ -596,7 +599,7 @@ class KnockoutRebuildService
 
         try {
             $ranked = $this->crossGroupComparisonService->buildRankedCandidates($type, $effectiveMin);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $result;
         }
 

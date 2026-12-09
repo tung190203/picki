@@ -16,7 +16,6 @@ use App\Models\SystemSetting;
 use App\Services\Club\ClubService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -29,6 +28,11 @@ use Google_Client;
 use Illuminate\Support\Facades\Http;
 use Firebase\JWT\JWT;
 use Firebase\JWT\JWK;
+use App\Models\UserBiometric;
+use App\Services\BadgeService;
+use Exception;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -136,8 +140,8 @@ class AuthController extends Controller
         // Notify super admins about new user registration (must not block OTP)
         try {
             UserRegistered::dispatch($user);
-        } catch (\Throwable $e) {
-            \Log::warning("UserRegistered broadcast failed for user {$user->id}: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::warning("UserRegistered broadcast failed for user {$user->id}: " . $e->getMessage());
         }
 
         $this->sendOtpNotification($user, $loginField, $identifier);
@@ -226,8 +230,8 @@ class AuthController extends Controller
             } elseif ($vnduprScore->score_value < 1.0) {
                 $vnduprScore->update(['score_value' => 1.0]);
             }
-        } catch (\Throwable $e) {
-            \Log::error("fillPassword - Failed to ensure default score for user {$user->id}: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error("fillPassword - Failed to ensure default score for user {$user->id}: " . $e->getMessage());
         }
 
         return ResponseHelper::success(['status_code' => 'COMPLETED'], 'Hoàn tất đăng ký');
@@ -243,8 +247,8 @@ class AuthController extends Controller
 
         try {
             Mail::to($user->email)->send(new ResetPasswordMail($email));
-        } catch (\Throwable $e) {
-            \Log::error("forgotPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error("forgotPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
             return ResponseHelper::error('Không thể gửi email đặt lại mật khẩu.', 500, ['status_code' => 'EMAIL_SEND_FAILED']);
         }
         return ResponseHelper::success(['status_code' => 'OTP_PENDING'], 'Đã gửi email đặt lại mật khẩu.');
@@ -273,8 +277,8 @@ class AuthController extends Controller
 
         try {
             Mail::to($user->email)->send(new ResetPasswordMail($email));
-        } catch (\Throwable $e) {
-            \Log::error("resendOtpPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error("resendOtpPassword - Failed to send reset OTP to {$email}: " . $e->getMessage());
             return ResponseHelper::error('Không thể gửi email đặt lại mật khẩu.', 500, ['status_code' => 'EMAIL_SEND_FAILED']);
         }
         return ResponseHelper::success(['status_code' => 'OTP_PENDING'], 'Mã OTP mới đã được gửi đến email của bạn.');
@@ -293,8 +297,8 @@ class AuthController extends Controller
     {
         try {
             $user->notify(new VerifyEmailNotification($type, $identifier));
-        } catch (\Throwable $e) {
-            \Log::error("sendOtpNotification failed for {$type}:{$identifier} (user {$user->id}): " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error("sendOtpNotification failed for {$type}:{$identifier} (user {$user->id}): " . $e->getMessage());
         }
     }
 
@@ -343,7 +347,7 @@ class AuthController extends Controller
                 'expires_in' => 3600,
                 'status_code' => 'REFRESHED'
             ], 'Làm mới access token thành công');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Refresh token không hợp lệ hoặc đã hết hạn', 401, ['status_code' => 'INVALID_TOKEN']);
         }
     }
@@ -432,7 +436,7 @@ class AuthController extends Controller
                 }
                 return redirect(config('app.redirect_success_url') . '/login-success?' . http_build_query($queryParams));
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể đăng nhập bằng Google', 500, ['status_code' => 'OAUTH_FAILED']);
         }
     }
@@ -617,7 +621,7 @@ class AuthController extends Controller
             $response['status_code'] = 'VERIFIED';
 
             return ResponseHelper::success($response, 'Đăng nhập bằng Facebook thành công');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể đăng nhập bằng Facebook', 500, ['status_code' => 'OAUTH_FAILED']);
         }
     }
@@ -684,7 +688,7 @@ class AuthController extends Controller
                     'expires_in' => 3600,
                 ]));
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể đăng nhập bằng Facebook', 500, ['status_code' => 'OAUTH_FAILED']);
         }
     }
@@ -747,7 +751,7 @@ class AuthController extends Controller
                     'expires_in' => 3600,
                 ]));
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể đăng nhập bằng Apple', 500, ['status_code' => 'OAUTH_FAILED']);
         }
     }
@@ -763,13 +767,13 @@ class AuthController extends Controller
 
         try {
             $jwks = Http::get('https://appleid.apple.com/auth/keys')->json();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể kết nối Apple để xác thực', 500, ['status_code' => 'APPLE_JWKS_FAILED']);
         }
 
         try {
             $keys = JWK::parseKeySet($jwks);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể xử lý Apple key', 500, ['status_code' => 'APPLE_KEY_PARSE_FAILED']);
         }
 
@@ -778,7 +782,7 @@ class AuthController extends Controller
             try {
                 $payload = JWT::decode($idToken, $key);
                 break;
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
             }
         }
         if (!$payload) {
@@ -843,7 +847,7 @@ class AuthController extends Controller
             $response['status_code'] = 'VERIFIED';
 
             return ResponseHelper::success($response, 'Đăng nhập bằng Apple thành công');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Không thể đăng nhập bằng Apple', 500, ['status_code' => 'OAUTH_FAILED']);
         }
     }
@@ -879,7 +883,7 @@ class AuthController extends Controller
         User::loadSportStatsOnUsers(collect([$user]), 1, true, $ranks);
 
         // Preload badges: set vào request attributes để UserResource đọc không cần fallback query
-        $badgeService = app(\App\Services\BadgeService::class);
+        $badgeService = app(BadgeService::class);
         $request->attributes->set('batch_badges', [
             $user->id => $badgeService->getUserBadges($user->id),
         ]);
@@ -924,7 +928,7 @@ class AuthController extends Controller
         User::loadSportStatsOnUsers(collect([$user]), 1, true, $ranks);
 
         // Preload badges vào request attributes cho UserResource
-        $badgeService = app(\App\Services\BadgeService::class);
+        $badgeService = app(BadgeService::class);
         app('request')->attributes->set('batch_badges', [
             $user->id => $badgeService->getUserBadges($user->id),
         ]);
@@ -1005,7 +1009,7 @@ class AuthController extends Controller
         $deviceName = $request->device_name ?: ($platform === 'ios' ? 'Apple Device (Face ID / Touch ID)' : ($platform === 'android' ? 'Android Device (Vân tay)' : 'Web Browser Device'));
 
         // Ensure 1 unique registered biometric entry per user per platform (web, ios, android)
-        $biometric = \App\Models\UserBiometric::updateOrCreate(
+        $biometric = UserBiometric::updateOrCreate(
             [
                 'user_id' => $user->id,
                 'platform' => $platform,
@@ -1031,7 +1035,7 @@ class AuthController extends Controller
             'platform' => 'nullable|in:ios,android,web'
         ]);
 
-        $biometric = \App\Models\UserBiometric::where('credential_id', $request->credential_id)->first();
+        $biometric = UserBiometric::where('credential_id', $request->credential_id)->first();
         if (!$biometric) {
             return ResponseHelper::error('Thiết bị này chưa được kích hoạt Face ID / Vân tay. Vui lòng sử dụng mật khẩu để đăng nhập và kích hoạt Face ID / Vân tay.', 404, [
                 'status_code' => 'BIOMETRIC_NOT_REGISTERED'

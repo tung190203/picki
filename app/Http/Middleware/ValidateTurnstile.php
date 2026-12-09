@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use Exception;
 
 class ValidateTurnstile
 {
@@ -59,7 +60,7 @@ class ValidateTurnstile
                     'errors' => $response->json('error-codes')
                 ], 422);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('Turnstile verification exception: ' . $e->getMessage());
             // Trong trường hợp Cloudflare gặp sự cố kết nối, log lại và có thể bỏ qua để không đứt đoạn trải nghiệm người dùng
         }

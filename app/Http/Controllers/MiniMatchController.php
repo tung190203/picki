@@ -7,6 +7,7 @@ use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Resources\MiniMatchResource;
 use App\Jobs\SendPushJob;
+use App\Models\CompetitionLocation;
 use App\Models\MiniMatch;
 use App\Models\MiniMatchResult;
 use App\Models\MiniParticipant;
@@ -15,16 +16,22 @@ use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
 use App\Models\User;
 use App\Models\VnduprHistory;
-use App\Support\MiniTeamNameBuilder;
 use App\Notifications\MiniMatchCreatedNotification;
 use App\Notifications\MiniMatchResultConfirmedNotification;
 use App\Notifications\MiniMatchUpdatedNotification;
+use App\Services\BadgeService;
+use App\Services\LeaderboardQualifierService;
+use App\Services\MiniTournamentService;
 use App\Services\RoundRobinSchedulerService;
 use App\Services\Tournament\ByeResolver;
+use App\Support\MiniTeamNameBuilder;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class MiniMatchController extends Controller
 {
@@ -67,7 +74,7 @@ class MiniMatchController extends Controller
             ->where('is_confirmed', true)
             ->get();
 
-        app(\App\Services\MiniTournamentService::class)
+        app(MiniTournamentService::class)
             ->loadPlayedMatchesForParticipants($participants, $miniTournament->id);
 
         // Pre-compute statistics from the already-loaded $participants collection
@@ -91,7 +98,7 @@ class MiniMatchController extends Controller
             && $miniTournament->session_status !== MiniTournament::SESSION_STATUS_FINISHED
             && !$miniTournament->matches()->exists()
         ) {
-            app(\App\Services\MiniTournamentService::class)->generatePartnerRotationMatches($miniTournament);
+            app(MiniTournamentService::class)->generatePartnerRotationMatches($miniTournament);
             $miniTournament->refresh();
         }
 
@@ -316,7 +323,7 @@ class MiniMatchController extends Controller
         }
 
         if ($miniTournament->competition_location_id) {
-            $location = \App\Models\CompetitionLocation::find($miniTournament->competition_location_id);
+            $location = CompetitionLocation::find($miniTournament->competition_location_id);
             if ($location && $location->is_banned) {
                 return ResponseHelper::error('Địa điểm của kèo đấu tạm thời bị cấm truy cập', 422);
             }
@@ -413,7 +420,7 @@ class MiniMatchController extends Controller
             }
 
             return ResponseHelper::success(new MiniMatchResource($match->loadFullRelations()), 'Tạo trận đấu thành công', 201);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi tạo trận đấu', 500);
         }
@@ -429,7 +436,7 @@ class MiniMatchController extends Controller
         $miniTournament = $match->miniTournament;
 
         if ($miniTournament->competition_location_id) {
-            $location = \App\Models\CompetitionLocation::find($miniTournament->competition_location_id);
+            $location = CompetitionLocation::find($miniTournament->competition_location_id);
             if ($location && $location->is_banned) {
                 return ResponseHelper::error('Địa điểm của kèo đấu tạm thời bị cấm truy cập', 422);
             }
@@ -531,7 +538,7 @@ class MiniMatchController extends Controller
         } catch (BusinessException $e) {
             DB::rollBack();
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật trận đấu', 500);
         }
@@ -639,7 +646,7 @@ class MiniMatchController extends Controller
         $tournament = $match->miniTournament->load('staff');
 
         if ($tournament->competition_location_id) {
-            $location = \App\Models\CompetitionLocation::find($tournament->competition_location_id);
+            $location = CompetitionLocation::find($tournament->competition_location_id);
             if ($location && $location->is_banned) {
                 return ResponseHelper::error('Địa điểm của kèo đấu tạm thời bị cấm truy cập', 422);
             }
@@ -671,14 +678,14 @@ class MiniMatchController extends Controller
 
                 // Validate đủ 2 team
                 if ($inputResults->count() !== 2) {
-                    throw new \Exception('Cần cung cấp điểm số cho cả hai đội');
+                    throw new Exception('Cần cung cấp điểm số cho cả hai đội');
                 }
 
                 $teamA = $inputResults->firstWhere('team_id', $teamIds[0]);
                 $teamB = $inputResults->firstWhere('team_id', $teamIds[1]);
 
                 if (!$teamA || !$teamB) {
-                    throw new \Exception(
+                    throw new Exception(
                         'Team không hợp lệ hoặc không thuộc trận đấu này'
                     );
                 }
@@ -812,7 +819,7 @@ class MiniMatchController extends Controller
         $miniTournament = $match->miniTournament;
 
         if ($miniTournament->competition_location_id) {
-            $location = \App\Models\CompetitionLocation::find($miniTournament->competition_location_id);
+            $location = CompetitionLocation::find($miniTournament->competition_location_id);
             if ($location && $location->is_banned) {
                 return ResponseHelper::error('Địa điểm của kèo đấu tạm thời bị cấm truy cập', 422);
             }
@@ -1199,14 +1206,14 @@ class MiniMatchController extends Controller
                 || $match->team2->members->contains(fn($m) => $m->is_guest);
             if ($hasGuest) {
                 // Still mark qualified status (badge presence decides it, guests don't)
-                app(\App\Services\LeaderboardQualifierService::class)->markQualified($match);
+                app(LeaderboardQualifierService::class)->markQualified($match);
                 return;
             }
         }
 
         // ===== QUALIFIED_FOR_RANKING =====
         // Single source of truth for "this match counts toward leaderboard".
-        app(\App\Services\LeaderboardQualifierService::class)->markQualified($match);
+        app(LeaderboardQualifierService::class)->markQualified($match);
 
         // B. Tính toán S (Actual Score)
         $scores = $match->results->groupBy('team_id')->map->sum('score');
@@ -1314,7 +1321,7 @@ class MiniMatchController extends Controller
         // ===== ANCHOR MATCH LOGIC =====
         // Anchor count is only incremented for matches that affect rating
         if (!$disableScoring) {
-            $badgeService = app(\App\Services\BadgeService::class);
+            $badgeService = app(BadgeService::class);
 
             $allUserIds = $allMemberUserIds->toArray();
             $hasAnchorInMatch = false;
@@ -1619,7 +1626,7 @@ class MiniMatchController extends Controller
         }
 
         if ($miniTournament->competition_location_id) {
-            $location = \App\Models\CompetitionLocation::find($miniTournament->competition_location_id);
+            $location = CompetitionLocation::find($miniTournament->competition_location_id);
             if ($location && $location->is_banned) {
                 return ResponseHelper::error('Địa điểm của kèo đấu tạm thời bị cấm truy cập', 422);
             }
@@ -1757,7 +1764,7 @@ class MiniMatchController extends Controller
         } catch (BusinessException $e) {
             DB::rollBack();
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi tạo trận đấu', 500);
         }
@@ -1780,8 +1787,8 @@ class MiniMatchController extends Controller
      * Returns array: matchId => [participantUserId, ...]
      */
     private function computeExtraPlayerFlags(
-        \Illuminate\Support\Collection $allMatches,
-        \Illuminate\Support\Collection $participants,
+        Collection $allMatches,
+        Collection $participants,
         string $matchFormat
     ): array {
         // Map participant.id => user_id
@@ -1812,8 +1819,8 @@ class MiniMatchController extends Controller
 
         // For formats with imbalanced groups, use the minimum per group instead
         if (in_array($matchFormat, [
-            \App\Models\MiniTournament::MATCH_FORMAT_MIXED_GENDER,
-            \App\Models\MiniTournament::MATCH_FORMAT_RANK_PAIRING,
+            MiniTournament::MATCH_FORMAT_MIXED_GENDER,
+            MiniTournament::MATCH_FORMAT_RANK_PAIRING,
         ])) {
             $groupCounts = [];
             foreach ($participants as $p) {
@@ -1860,7 +1867,7 @@ class MiniMatchController extends Controller
         return $result;
     }
 
-    private function getMatchParticipantIds(\App\Models\MiniMatch $match): array
+    private function getMatchParticipantIds(MiniMatch $match): array
     {
         $ids = [];
 

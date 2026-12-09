@@ -3,17 +3,23 @@
 namespace App\Http\Controllers\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Exceptions\BusinessException;
 use App\Enums\ClubNotificationPriority;
 use App\Enums\ClubNotificationStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Club\ClubNotificationResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubNotification;
 use App\Models\Club\ClubNotificationType;
+use App\Models\DeviceToken;
+use App\Models\MiniTournament;
+use App\Models\MiniTournamentStaff;
+use App\Services\BadgeService;
 use App\Services\Club\ClubNotificationService;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -55,7 +61,7 @@ class ClubNotificationController extends Controller
         $creators = $notifications->getCollection()->map(fn ($n) => $n->creator)->filter()->unique('id')->values();
         if ($creators->isNotEmpty()) {
             $creatorIds = $creators->pluck('id')->all();
-            $tokensByUser = \App\Models\DeviceToken::whereIn('user_id', $creatorIds)
+            $tokensByUser = DeviceToken::whereIn('user_id', $creatorIds)
                 ->orderByDesc('last_seen_at')
                 ->get()
                 ->groupBy('user_id');
@@ -64,17 +70,17 @@ class ClubNotificationController extends Controller
             }
             request()->attributes->set(
                 'batch_badges',
-                app(\App\Services\BadgeService::class)->getBatchUserBadges($creatorIds)
+                app(BadgeService::class)->getBatchUserBadges($creatorIds)
             );
-            $counts = \Illuminate\Support\Facades\DB::table('mini_tournament_staff as mts')
+            $counts = DB::table('mini_tournament_staff as mts')
                 ->join('mini_tournaments as mnt', 'mnt.id', '=', 'mts.mini_tournament_id')
                 ->join('mini_participants as mp', 'mp.mini_tournament_id', '=', 'mnt.id')
                 ->whereIn('mts.user_id', $creatorIds)
-                ->where('mts.role', \App\Models\MiniTournamentStaff::ROLE_ADMIN)
-                ->where('mnt.status', '!=', \App\Models\MiniTournament::STATUS_DRAFT)
-                ->where('mnt.status', '!=', \App\Models\MiniTournament::STATUS_CANCELLED)
+                ->where('mts.role', MiniTournamentStaff::ROLE_ADMIN)
+                ->where('mnt.status', '!=', MiniTournament::STATUS_DRAFT)
+                ->where('mnt.status', '!=', MiniTournament::STATUS_CANCELLED)
                 ->where('mp.is_confirmed', 1)
-                ->select('mts.user_id', \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT mnt.id) as cnt'))
+                ->select('mts.user_id', DB::raw('COUNT(DISTINCT mnt.id) as cnt'))
                 ->groupBy('mts.user_id')
                 ->pluck('cnt', 'user_id');
             foreach ($creators as $u) {
@@ -268,7 +274,7 @@ class ClubNotificationController extends Controller
             return ResponseHelper::success([], 'Đã đánh dấu đọc');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi đánh dấu đọc thông báo', 403);
         }
     }
@@ -314,7 +320,7 @@ class ClubNotificationController extends Controller
             return ResponseHelper::success(new ClubNotificationResource($notification), 'Gửi thông báo thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi gửi thông báo', 422);
         }
     }

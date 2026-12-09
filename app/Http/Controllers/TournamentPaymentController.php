@@ -5,23 +5,25 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentStatusEnum;
 use App\Events\SuperAdmin\PaymentConfirmed;
 use App\Helpers\ResponseHelper;
+use App\Http\Resources\TournamentParticipantPaymentResource;
+use App\Http\Resources\UserListResource;
+use App\Models\Participant;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
 use App\Models\TournamentFundContribution;
-use App\Models\Participant;
 use App\Models\TournamentParticipantPayment;
 use App\Models\TournamentStaff;
 use App\Notifications\TournamentPaymentConfirmedNotification;
+use App\Services\BadgeService;
 use App\Services\ImageOptimizationService;
 use App\Services\TournamentFundService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use App\Http\Resources\TournamentParticipantPaymentResource;
-use App\Http\Resources\UserListResource;
-use App\Services\BadgeService;
+use Throwable;
 
 class TournamentPaymentController extends Controller
 {
@@ -31,7 +33,7 @@ class TournamentPaymentController extends Controller
     ) {
     }
 
-    protected function authorizeAdmin(Tournament $tournament): ?\Illuminate\Http\JsonResponse
+    protected function authorizeAdmin(Tournament $tournament): ?JsonResponse
     {
         $userId = Auth::id();
         if (!$userId) {
@@ -580,7 +582,7 @@ class TournamentPaymentController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
             Log::error('TournamentPaymentController::store error', [
                 'tournament_id' => $tournamentId,

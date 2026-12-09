@@ -30,6 +30,7 @@ use App\Badges\Rules\TouringPlayerBadgeRule;
 use App\Badges\Rules\HostBadgeRule;
 use App\Badges\Rules\OrganizerBadgeRule;
 use App\Badges\Rules\ProfileCompletedBadgeRule;
+use Exception;
 
 class BadgeAchievementSubscriber
 {
@@ -91,7 +92,7 @@ class BadgeAchievementSubscriber
                 if ($rule->condition($event)) {
                     $rule->handle($event);
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 Log::error("Huy hiệu " . $ruleClass . " của event " . $eventClass . " thất bại: " . $e->getMessage());
             } finally {
                 BadgeService::clearTriggerContext();

@@ -44,7 +44,7 @@ class Team extends Model
      */
     public function guestMembers()
     {
-        return $this->hasMany(\App\Models\TeamMember::class, 'team_id')
+        return $this->hasMany(TeamMember::class, 'team_id')
             ->whereNotNull('participant_id')
             ->whereNull('user_id')
             ->with('participant.user', 'participant.guarantor');

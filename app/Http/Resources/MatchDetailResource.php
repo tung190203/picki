@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use App\Models\Matches;
 use App\Models\TournamentType;
+use App\Services\TournamentScoringTypeInferrer;
 
 class MatchDetailResource extends JsonResource
 {
@@ -149,7 +150,7 @@ class MatchDetailResource extends JsonResource
             'legs' => $legs->values(),
 
             // ✅ Phase 3 — Rally Scoring stages
-            'rally_stages' => $scoringType === \App\Services\TournamentScoringTypeInferrer::RALLY
+            'rally_stages' => $scoringType === TournamentScoringTypeInferrer::RALLY
                 ? $this->whenLoaded('stages', fn () => $this->stages->map(fn ($stage) => [
                     'stage_no' => $stage->stage_no,
                     'cumulative_score_a' => $stage->cumulative_score_a,

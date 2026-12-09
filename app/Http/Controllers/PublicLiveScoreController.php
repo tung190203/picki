@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Matches;
 use App\Models\MiniMatch;
+use App\Models\MiniTournament;
 use App\Services\MatchScoreService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 
 class PublicLiveScoreController extends Controller
@@ -43,7 +45,7 @@ class PublicLiveScoreController extends Controller
                 'data' => $data,
                 'type' => 'tournament',
             ]);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy trận đấu',
@@ -58,7 +60,7 @@ class PublicLiveScoreController extends Controller
             $miniTournament = $match->miniTournament;
 
             // Kèo chưa công bố (draft): chỉ public khi đã published
-            if ($miniTournament->status === \App\Models\MiniTournament::STATUS_DRAFT) {
+            if ($miniTournament->status === MiniTournament::STATUS_DRAFT) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Kèo đấu chưa được công bố',
@@ -169,7 +171,7 @@ class PublicLiveScoreController extends Controller
                 ],
                 'type' => 'mini',
             ]);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy trận đấu',

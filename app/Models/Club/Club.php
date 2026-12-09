@@ -3,14 +3,15 @@
 namespace App\Models\Club;
 
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Models\CompetitionLocation;
 use App\Models\Follow;
-use App\Models\User;
-use App\Models\Tournament;
+use App\Models\Location;
 use App\Models\MiniTournament;
+use App\Models\Tournament;
+use App\Models\User;
 use Database\Factories\ClubFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -72,7 +73,7 @@ class Club extends Model
 
     public function location()
     {
-        return $this->belongsTo(\App\Models\Location::class);
+        return $this->belongsTo(Location::class);
     }
 
     public function members()
@@ -90,7 +91,7 @@ class Club extends Model
 
     public function guestProfiles()
     {
-        return $this->hasMany(\App\Models\Club\ClubGuestProfile::class, 'club_id');
+        return $this->hasMany(ClubGuestProfile::class, 'club_id');
     }
 
     /**
@@ -625,7 +626,7 @@ class Club extends Model
                 isset($filters['joined_only']) && $filters['joined_only'] === true,
                 fn($q) => $q->whereHas('members', fn($m) => $m
                     ->where('user_id', auth()->id())
-                    ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined->value)
+                    ->where('membership_status', ClubMembershipStatus::Joined->value)
                 )
             );
     }
@@ -688,13 +689,13 @@ class Club extends Model
         return match ($timeFilter) {
             'mine' => $query->whereHas('members', fn($m) => $m
                 ->where('user_id', $userId)
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined->value)
+                ->where('membership_status', ClubMembershipStatus::Joined->value)
             ),
             'joined' => $query->whereHas('members', fn($m) => $m
                 ->where('user_id', $userId)
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined->value)
+                ->where('membership_status', ClubMembershipStatus::Joined->value)
             ),
-            'friends' => $query->whereIn('created_by', \App\Models\User::find($userId)?->friends()?->pluck('id') ?? []),
+            'friends' => $query->whereIn('created_by', User::find($userId)?->friends()?->pluck('id') ?? []),
             default => $query,
         };
     }

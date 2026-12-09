@@ -16,6 +16,13 @@ use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Events\Chat\MessagesRead;
+use App\Events\MiniTournamentMessageSent;
+use App\Events\TournamentMessageSent;
+use App\Http\Resources\MessageResource;
+use App\Models\MiniTournamentMessage;
+use App\Models\TournamentMessage;
+use Throwable;
 
 class ConversationService
 {
@@ -187,7 +194,7 @@ class ConversationService
             // Đồng bộ ngược lại sang tab Thảo luận giải đấu/kèo đấu nếu có
             if ($conversation->type === Conversation::TYPE_TOURNAMENT && $conversation->target_id) {
                 try {
-                    $tMessage = \App\Models\TournamentMessage::create([
+                    $tMessage = TournamentMessage::create([
                         'tournament_id' => $conversation->target_id,
                         'user_id' => $senderId,
                         'type' => in_array($message->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $message->type : 'text',
@@ -195,13 +202,13 @@ class ConversationService
                         'meta' => $message->metadata,
                     ])->load(['user', 'tournament']);
 
-                    broadcast(new \App\Events\TournamentMessageSent(new \App\Http\Resources\MessageResource($tMessage)))->toOthers();
-                } catch (\Throwable $te) {
+                    broadcast(new TournamentMessageSent(new MessageResource($tMessage)))->toOthers();
+                } catch (Throwable $te) {
                     Log::warning('Error broadcasting TournamentMessageSent from Inbox: ' . $te->getMessage());
                 }
             } elseif ($conversation->type === Conversation::TYPE_MINI_TOURNAMENT && $conversation->target_id) {
                 try {
-                    $mMessage = \App\Models\MiniTournamentMessage::create([
+                    $mMessage = MiniTournamentMessage::create([
                         'mini_tournament_id' => $conversation->target_id,
                         'user_id' => $senderId,
                         'type' => in_array($message->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $message->type : 'text',
@@ -209,8 +216,8 @@ class ConversationService
                         'meta' => $message->metadata,
                     ])->load(['user', 'tournament']);
 
-                    broadcast(new \App\Events\MiniTournamentMessageSent(new \App\Http\Resources\MessageResource($mMessage)))->toOthers();
-                } catch (\Throwable $me) {
+                    broadcast(new MiniTournamentMessageSent(new MessageResource($mMessage)))->toOthers();
+                } catch (Throwable $me) {
                     Log::warning('Error broadcasting MiniTournamentMessageSent from Inbox: ' . $me->getMessage());
                 }
             }
@@ -259,7 +266,7 @@ class ConversationService
 
             // Cập nhật realtime cho người gửi
             broadcast(new ConversationUpdated($freshConversation, $senderId, 0));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::warning('Error dispatching chat realtime/push: ' . $e->getMessage());
         }
     }
@@ -279,7 +286,7 @@ class ConversationService
             ]);
 
             if ($lastMessageId > 0) {
-                broadcast(new \App\Events\Chat\MessagesRead($conversation->id, $userId, $lastMessageId))->toOthers();
+                broadcast(new MessagesRead($conversation->id, $userId, $lastMessageId))->toOthers();
             }
 
             // Realtime cập nhật trạng thái hội thoại (unread_count = 0) cho chính người đọc

@@ -5,6 +5,9 @@ namespace App\Http\Resources;
 use App\Http\Resources\Club\ClubFundCollectionResource;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
+use App\Services\EventEditGuardService;
+use App\Services\MiniTournamentService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,14 +21,14 @@ class MiniTournamentResource extends JsonResource
     public function toArray(Request $request): array
     {
         $model = $this->resource;
-        $participants = ($model instanceof \Illuminate\Database\Eloquent\Model && $model->relationLoaded('participants'))
+        $participants = ($model instanceof Model && $model->relationLoaded('participants'))
             ? $model->participants
             : collect();
 
-        $guard = app(\App\Services\EventEditGuardService::class);
+        $guard = app(EventEditGuardService::class);
 
         if ($participants->isNotEmpty()) {
-            app(\App\Services\MiniTournamentService::class)
+            app(MiniTournamentService::class)
                 ->loadPlayedMatchesForParticipants($participants, $this->id);
         }
 

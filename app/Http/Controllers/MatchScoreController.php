@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHelper;
 use App\Models\Matches;
 use App\Services\MatchScoreService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -101,7 +102,7 @@ class MatchScoreController extends Controller
         try {
             $data = $this->matchScoreService->getCurrentState($matchId);
             return ResponseHelper::single($data, 'Current score retrieved successfully');
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return ResponseHelper::error(self::ERR_NOT_FOUND, 404);
         }
     }

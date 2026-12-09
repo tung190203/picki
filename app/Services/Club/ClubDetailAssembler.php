@@ -11,6 +11,9 @@ use App\Models\User;
 use App\Models\UserSportScore;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Enums\ClubActivityStatus;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 
 /**
  * ClubDetailAssembler — assembles club data for detail view.
@@ -280,20 +283,20 @@ class ClubDetailAssembler
         $club->activities_count =
             $club->activities()
                 ->whereIn('status', [
-                    \App\Enums\ClubActivityStatus::Scheduled,
-                    \App\Enums\ClubActivityStatus::Ongoing,
+                    ClubActivityStatus::Scheduled,
+                    ClubActivityStatus::Ongoing,
                 ])
                 ->count()
             + $club->miniTournaments()
                 ->whereIn('status', [
-                    \App\Models\MiniTournament::STATUS_DRAFT,
-                    \App\Models\MiniTournament::STATUS_OPEN,
+                    MiniTournament::STATUS_DRAFT,
+                    MiniTournament::STATUS_OPEN,
                 ])
                 ->count()
             + $club->tournaments()
                 ->whereIn('status', [
-                    \App\Models\Tournament::DRAFT,
-                    \App\Models\Tournament::OPEN,
+                    Tournament::DRAFT,
+                    Tournament::OPEN,
                 ])
                 ->count();
     }

@@ -8,6 +8,7 @@ use App\Enums\ClubMembershipStatus;
 use App\Http\Resources\Club\ClubMemberResource;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
 use App\Models\Club\ClubMember;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -180,7 +181,7 @@ class ClubResource extends JsonResource
         ];
     }
 
-    public static function formatProfile(?\Illuminate\Database\Eloquent\Model $profile): array
+    public static function formatProfile(?Model $profile): array
     {
         if (!$profile) {
             return static::getDefaultProfile();

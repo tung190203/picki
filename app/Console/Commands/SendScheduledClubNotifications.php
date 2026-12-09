@@ -7,6 +7,7 @@ use App\Models\Club\ClubNotification;
 use App\Services\Club\ClubNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
 class SendScheduledClubNotifications extends Command
 {
@@ -47,7 +48,7 @@ class SendScheduledClubNotifications extends Command
                     'title' => $notification->title,
                     'scheduled_at' => $notification->scheduled_at,
                 ]);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $failCount++;
 
                 $this->error("✗ Failed to send notification #{$notification->id}: {$e->getMessage()}");
@@ -80,7 +81,7 @@ class SendScheduledClubNotifications extends Command
             $club = $notification->club;
 
             if (!$club) {
-                throw new \Exception("Club not found for notification #{$notification->id}");
+                throw new Exception("Club not found for notification #{$notification->id}");
             }
 
             $allMembers = $club->activeMembers()->pluck('user_id');

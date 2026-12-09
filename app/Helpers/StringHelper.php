@@ -3,6 +3,7 @@
 namespace App\Helpers;
 
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class StringHelper
 {
@@ -143,7 +144,7 @@ class StringHelper
             $driver = 'mysql';
             try {
                 $driver = DB::connection()->getDriverName();
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 $driver = 'mysql';
             }
 

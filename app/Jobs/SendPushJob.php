@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SendPushJob implements ShouldQueue
 {
@@ -49,7 +50,7 @@ class SendPushJob implements ShouldQueue
                 'campaign_id' => $this->campaignId,
                 'result' => $result,
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Update tracking result if this is an admin push campaign
             if ($this->campaignId !== null) {
                 $this->updateResult('failed', $e->getMessage());

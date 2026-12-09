@@ -7,6 +7,8 @@ use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
+use App\Listeners\BadgeAchievementSubscriber;
+use App\Listeners\SendPushNotificationListener;
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -20,7 +22,7 @@ class EventServiceProvider extends ServiceProvider
             SendEmailVerificationNotification::class,
         ],
         NotificationSent::class => [
-            \App\Listeners\SendPushNotificationListener::class,
+            SendPushNotificationListener::class,
         ],
     ];
 
@@ -30,7 +32,7 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $subscribe = [
-        \App\Listeners\BadgeAchievementSubscriber::class,
+        BadgeAchievementSubscriber::class,
     ];
 
     /**

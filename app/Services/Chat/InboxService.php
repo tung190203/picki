@@ -9,6 +9,9 @@ use App\Http\Resources\NotificationResource;
 use App\Models\Chat\ChatMessage;
 use App\Models\Chat\Conversation;
 use App\Models\Chat\ConversationParticipant;
+use App\Models\Club\Club;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -334,7 +337,7 @@ class InboxService
                 $mt->where('type', Conversation::TYPE_MINI_TOURNAMENT)
                     ->whereIn(
                         'target_id',
-                        \App\Models\MiniTournament::query()
+                        MiniTournament::query()
                             ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
                             ->select('id')
                     );
@@ -343,7 +346,7 @@ class InboxService
                 $t->where('type', Conversation::TYPE_TOURNAMENT)
                     ->whereIn(
                         'target_id',
-                        \App\Models\Tournament::query()
+                        Tournament::query()
                             ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
                             ->select('id')
                     );
@@ -352,7 +355,7 @@ class InboxService
                 $c->where('type', Conversation::TYPE_CLUB)
                     ->whereIn(
                         'target_id',
-                        \App\Models\Club\Club::query()
+                        Club::query()
                             ->tap(fn ($q) => StringHelper::applyWhereLikeIgnoreAccents($q, 'name', $keyword))
                             ->select('id')
                     );

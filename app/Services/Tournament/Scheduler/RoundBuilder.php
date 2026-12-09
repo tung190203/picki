@@ -3,6 +3,7 @@
 namespace App\Services\Tournament\Scheduler;
 
 use App\Services\Tournament\Scheduler\OpponentHistoryTracker;
+use InvalidArgumentException;
 
 /**
  * Shared round-building logic for all scheduler types.
@@ -24,7 +25,7 @@ class RoundBuilder
         $ids = array_values($playerIds);
 
         if ($n < 4) {
-            throw new \InvalidArgumentException('At least 4 players required');
+            throw new InvalidArgumentException('At least 4 players required');
         }
 
         if ($n % 2 !== 0) {

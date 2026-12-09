@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Enums\ClubFundContributionStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Requests\Club\StoreFundCollectionRequest;
 use App\Http\Requests\Club\UpdateFundCollectionRequest;
 use App\Http\Resources\Club\ClubFundCollectionResource;
 use App\Http\Resources\Club\ClubFundContributionResource;
 use App\Http\Resources\Club\ClubMyFundCollectionResource;
 use App\Http\Resources\UserResource;
-use App\Enums\ClubFundContributionStatus;
 use App\Models\Club\Club;
 use App\Models\Club\ClubFundCollection;
 use App\Services\Club\ClubFundCollectionService;
 use App\Services\ImageOptimizationService;
+use Exception;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 
 class ClubFundCollectionController extends Controller
@@ -111,7 +113,7 @@ class ClubFundCollectionController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo đợt thu', 403);
         }
     }
@@ -166,7 +168,7 @@ class ClubFundCollectionController extends Controller
             return ResponseHelper::success(new ClubFundCollectionResource($collection), 'Cập nhật đợt thu thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật đợt thu', 403);
         }
     }
@@ -185,7 +187,7 @@ class ClubFundCollectionController extends Controller
             return ResponseHelper::success('Đợt thu đã được hủy');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy đợt thu', 403);
         }
     }
@@ -207,7 +209,7 @@ class ClubFundCollectionController extends Controller
             return ResponseHelper::success(null, 'Đã gửi nhắc nhở thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi gửi nhắc nhở', 422);
         }
     }
@@ -269,11 +271,11 @@ class ClubFundCollectionController extends Controller
         try {
             $this->collectionService->deleteQrCode($club, (int) $qrCodeId, $userId);
             return ResponseHelper::success(null, 'Xóa mã QR thành công');
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return ResponseHelper::error('Mã QR không tồn tại', 404);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa mã QR', 422);
         }
     }
@@ -327,7 +329,7 @@ class ClubFundCollectionController extends Controller
             ], 'Cập nhật mã QR thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo mã QR', 422);
         }
     }
@@ -346,7 +348,7 @@ class ClubFundCollectionController extends Controller
             return ResponseHelper::success(null, 'Xóa mã QR thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa mã QR', 422);
         }
     }

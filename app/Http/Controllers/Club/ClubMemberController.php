@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Requests\Club\GetMembersRequest;
 use App\Http\Requests\Club\InviteMemberRequest;
 use App\Http\Requests\Club\UpdateMemberRequest;
@@ -14,6 +16,7 @@ use App\Models\Club\ClubMember;
 use App\Models\User;
 use App\Services\Club\ClubAchievementLeaderboardService;
 use App\Services\Club\ClubMemberManagementService;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -81,14 +84,14 @@ class ClubMemberController extends Controller
 
             return ResponseHelper::success(
                 new ClubMemberResource($member),
-                $member->status->value === \App\Enums\ClubMemberStatus::Active->value
+                $member->status->value === ClubMemberStatus::Active->value
                     ? 'Đã thêm thành viên vào CLB thành công'
                     : 'Đã gửi lời mời tham gia CLB, chờ user đồng ý',
                 201
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi gửi lời mời', 409);
         }
     }
@@ -134,7 +137,7 @@ class ClubMemberController extends Controller
             return ResponseHelper::success(new ClubMemberResource($member), 'Cập nhật thành viên thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật thành viên', 403);
         }
     }
@@ -154,12 +157,12 @@ class ClubMemberController extends Controller
         }
 
         try {
-            if ($member->membership_status === \App\Enums\ClubMembershipStatus::Pending && $member->invited_by === $userId) {
+            if ($member->membership_status === ClubMembershipStatus::Pending && $member->invited_by === $userId) {
                 $this->memberManagementService->cancelInvitation($member, $userId);
                 return ResponseHelper::success([], 'Đã hủy lời mời tham gia CLB');
             }
 
-            if ($member->membership_status !== \App\Enums\ClubMembershipStatus::Joined || $member->status !== \App\Enums\ClubMemberStatus::Active) {
+            if ($member->membership_status !== ClubMembershipStatus::Joined || $member->status !== ClubMemberStatus::Active) {
                 return ResponseHelper::error('Chỉ có thể đuổi thành viên đang tham gia hoặc hủy lời mời do chính bạn gửi', 400);
             }
 
@@ -167,7 +170,7 @@ class ClubMemberController extends Controller
             return ResponseHelper::success([], 'Đã đuổi thành viên khỏi CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi đuổi thành viên', 403);
         }
     }

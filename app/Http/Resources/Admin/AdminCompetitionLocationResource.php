@@ -2,6 +2,11 @@
 
 namespace App\Http\Resources\Admin;
 
+use App\Http\Resources\FacilityResource;
+use App\Http\Resources\LocationResource;
+use App\Http\Resources\SportResource;
+use App\Http\Resources\UserResource;
+use App\Models\CompetitionLocationYard;
 use App\Models\MiniTournament;
 use App\Models\Tournament;
 use Carbon\Carbon;
@@ -63,7 +68,7 @@ class AdminCompetitionLocationResource extends JsonResource
         return [
             'id' => $this->id,
             'location_id' => $this->location_id,
-            'location' => new \App\Http\Resources\LocationResource($this->whenLoaded('location')),
+            'location' => new LocationResource($this->whenLoaded('location')),
             'name' => $this->name,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
@@ -75,17 +80,17 @@ class AdminCompetitionLocationResource extends JsonResource
             'closing_time' => $this->closing_time,
             'note_booking' => $this->note_booking,
             'website' => $this->website,
-            'sports' => \App\Http\Resources\SportResource::collection($this->whenLoaded('sports')),
+            'sports' => SportResource::collection($this->whenLoaded('sports')),
             'yard_types' => $this->whenLoaded('competitionLocationYards', function () {
                 return $this->competitionLocationYards->pluck('yard_type')->unique()->map(function ($type) {
                     return [
                         'type' => $type,
                         'name' => match ($type) {
-                            \App\Models\CompetitionLocationYard::TYPE_INDOOR => 'Trong nhà',
-                            \App\Models\CompetitionLocationYard::TYPE_OUTDOOR => 'Ngoài trời',
-                            \App\Models\CompetitionLocationYard::TYPE_PRIVATE_RENTAL => 'Thuê riêng',
-                            \App\Models\CompetitionLocationYard::TYPE_PAY_FEE => 'Đóng phí',
-                            \App\Models\CompetitionLocationYard::TYPE_ROOF => 'Mái che',
+                            CompetitionLocationYard::TYPE_INDOOR => 'Trong nhà',
+                            CompetitionLocationYard::TYPE_OUTDOOR => 'Ngoài trời',
+                            CompetitionLocationYard::TYPE_PRIVATE_RENTAL => 'Thuê riêng',
+                            CompetitionLocationYard::TYPE_PAY_FEE => 'Đóng phí',
+                            CompetitionLocationYard::TYPE_ROOF => 'Mái che',
                             default => 'Unknown',
                         },
                     ];
@@ -101,7 +106,7 @@ class AdminCompetitionLocationResource extends JsonResource
                     ];
                 })->values();
             }),
-            'facilities' => \App\Http\Resources\FacilityResource::collection($this->whenLoaded('facilities')),
+            'facilities' => FacilityResource::collection($this->whenLoaded('facilities')),
 
             'status' => $this->status,
             'is_banned' => (bool) ($this->is_banned ?? false),
@@ -117,7 +122,7 @@ class AdminCompetitionLocationResource extends JsonResource
                 'start_date' => $t->start_date
                     ? Carbon::parse($t->start_date)->format('Y-m-d')
                     : null,
-                'created_by' => new \App\Http\Resources\UserResource($t->creator),
+                'created_by' => new UserResource($t->creator),
             ])->values(),
 
             'active_mini_tournaments' => $activeMiniTournaments->map(fn($t) => [
@@ -125,7 +130,7 @@ class AdminCompetitionLocationResource extends JsonResource
                 'name' => $t->name,
                 'status' => $t->status,
                 'start_date' => $t->start_time?->format('Y-m-d'),
-                'created_by' => new \App\Http\Resources\UserResource($t->creator),
+                'created_by' => new UserResource($t->creator),
             ])->values(),
 
             'summary' => $summary,
