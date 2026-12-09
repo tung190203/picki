@@ -13,6 +13,7 @@ use App\Models\Club\ClubMonthlyFeePayment;
 use App\Services\Club\ClubMonthlyFeePaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Exception;
 
 class ClubMonthlyFeePaymentController extends Controller
 {
@@ -67,7 +68,7 @@ class ClubMonthlyFeePaymentController extends Controller
             return ResponseHelper::success(new ClubMonthlyFeePaymentResource($payment), 'Thanh toán phí thành công', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi thanh toán phí', 409);
         }
     }

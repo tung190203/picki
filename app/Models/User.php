@@ -4,20 +4,21 @@ namespace App\Models;
 
 use App\Enums\ClubMembershipStatus;
 use App\Enums\ClubMemberStatus;
-use App\Models\SuperAdminDraft;
+use App\Helpers\StringHelper;
 use App\Models\Club\Club;
-use App\Models\QuickMatch;
-use App\Models\SystemSetting;
-use App\Models\WeeklyRank;
 use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Services\User\UserSuggestService;
+use Exception;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
@@ -169,7 +170,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
         try {
             return Carbon::parse($this->date_of_birth)->age;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return null;
         }
     }
@@ -340,7 +341,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             $pre = $batch[$this->id]['primary_badge'] ?? null;
             return is_array($pre) ? $pre : null;
         }
-        return app(\App\Services\BadgeService::class)->getPrimaryBadge($this->id);
+        return app(BadgeService::class)->getPrimaryBadge($this->id);
     }
 
     public function referee()
@@ -378,7 +379,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         return $this->hasMany(UserBadge::class)->where('is_featured', true);
     }
 
-    public function avatarBadge(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function avatarBadge(): HasOne
     {
         return $this->hasOne(UserBadge::class)->where('is_avatar', true);
     }
@@ -734,7 +735,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
                 !empty($filters['keyword']),
                 fn($query) => $query->where(function ($q) use ($filters) {
                     $keyword = $filters['keyword'];
-                    $keywordNoTone = \App\Helpers\StringHelper::removeVietnameseTones($keyword);
+                    $keywordNoTone = StringHelper::removeVietnameseTones($keyword);
                     
                     // Search với keyword gốc
                     $q->where('full_name', 'like', '%' . $keyword . '%')
@@ -1328,7 +1329,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
             // ponytail: chỉ user đã từng chơi cùng (matches_together + mini + tournament > 0).
             // Reuse UserSuggestService::queryPlayedTogether() để khỏi duplicate SQL.
             'played_together' => $userId
-                ? $query->whereIn('id', app(\App\Services\User\UserSuggestService::class)->getPlayedTogetherUserIds($userId))
+                ? $query->whereIn('id', app(UserSuggestService::class)->getPlayedTogetherUserIds($userId))
                 : $query->whereRaw('1 = 0'),
             default => $query,
         };
@@ -2155,7 +2156,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      *   - stats to each User model (for SearchPlayerResource / MapUserResource top-level fields)
      *   - flat stats array to each UserSport model (for UserSportResource)
      *
-     * @param \Illuminate\Support\Collection|array $users
+     * @param Collection|array $users
      * @param int $pickleballSportId The sport_id of pickleball (default 1)
      * @param bool $isOwnProfile
      * @param array|null $currentRanks Pre-computed ranks from getBatchVNRanks to avoid duplicate query
@@ -2238,8 +2239,8 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
         // Only accept snapshots from the last Sunday (not the current week)
         // This ensures we're comparing against the correct previous week's data
-        $lastWeekSunday = \Carbon\Carbon::now()->subWeek()->startOfWeek(\Carbon\Carbon::SUNDAY);
-        $currentWeekSunday = \Carbon\Carbon::now()->startOfWeek(\Carbon\Carbon::SUNDAY);
+        $lastWeekSunday = Carbon::now()->subWeek()->startOfWeek(Carbon::SUNDAY);
+        $currentWeekSunday = Carbon::now()->startOfWeek(Carbon::SUNDAY);
 
         $lastSundayRanks = WeeklyRank::whereIn('user_id', $userIds)
             ->where('sport_id', $sportId)
@@ -2268,6 +2269,6 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
 
     public function biometrics()
     {
-        return $table = $this->hasMany(\App\Models\UserBiometric::class);
+        return $table = $this->hasMany(UserBiometric::class);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -34,11 +35,11 @@ class ListMiniTournamentResource extends JsonResource
             'description' => $this->description,
             'competition_location' => new CompetitionLocationResource($this->whenLoaded('competitionLocation')),
             'club' => ($this->whenLoaded('club') && $this->club && $this->club->is_public !== false)
-                ? new \App\Http\Resources\ClubResource($this->club)
+                ? new ClubResource($this->club)
                 : null,
             'status' => $this->status,
             'status_text' => $this->status_text,
-            'is_completed' => in_array((int) $this->status, [\App\Models\MiniTournament::STATUS_CLOSED, \App\Models\MiniTournament::STATUS_CANCELLED], true),
+            'is_completed' => in_array((int) $this->status, [MiniTournament::STATUS_CLOSED, MiniTournament::STATUS_CANCELLED], true),
             'has_fee' => $this->has_fee,
             'fee_amount' => $this->fee_amount,
             'gender' => $this->gender,

@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -49,7 +50,7 @@ class MiniTournamentStaffResource extends JsonResource
             'role' => $record->role,
             'role_text' => MiniTournamentStaff::getRoleText($record->role),
             'checked_in_at' => isset($record->checked_in_at) && $record->checked_in_at
-                ? \Carbon\Carbon::parse($record->checked_in_at)->format('d-m-Y H:i')
+                ? Carbon::parse($record->checked_in_at)->format('d-m-Y H:i')
                 : null,
             'is_absent' => (bool) ($record->is_absent ?? false),
         ];

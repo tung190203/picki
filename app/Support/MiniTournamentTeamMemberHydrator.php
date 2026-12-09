@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,9 +28,9 @@ class MiniTournamentTeamMemberHydrator
      */
     public static function hydrateCollection(Collection $teams, int $miniTournamentId): void
     {
-        $teams = $teams instanceof \Illuminate\Database\Eloquent\Collection
+        $teams = $teams instanceof EloquentCollection
             ? $teams
-            : \Illuminate\Database\Eloquent\Collection::make($teams->all());
+            : EloquentCollection::make($teams->all());
 
         if ($teams->isEmpty()) {
             return;

@@ -4,6 +4,7 @@ namespace App\Services\Geocoding;
 
 use App\Services\Geocoding\Contracts\GeocodingProvider;
 use Illuminate\Support\Facades\Http;
+use Exception;
 
 /**
  * Goong.io provider.
@@ -39,7 +40,7 @@ class GoongProvider implements GeocodingProvider
             $response = Http::timeout($this->timeout)
                 ->get("{$this->baseUrl}/v2/place/autocomplete", $params)
                 ->json();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             report($e);
             return [];
         }
@@ -72,7 +73,7 @@ class GoongProvider implements GeocodingProvider
                     'place_id' => $placeId,
                     'api_key'  => $apiKey,
                 ])->json();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             report($e);
             return null;
         }

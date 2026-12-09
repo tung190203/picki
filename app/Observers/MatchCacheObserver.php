@@ -10,6 +10,9 @@ use App\Events\MatchResultConfirmed;
 use App\Services\UserSportMatchCounter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use App\Models\Tournament;
+use App\Services\Club\UserAchievementRecorder;
+use Exception;
 
 /**
  * Clears the /me endpoint cache when any match result is confirmed.
@@ -163,7 +166,7 @@ class MatchCacheObserver
             return;
         }
 
-        if ($tournament->status === \App\Models\Tournament::CLOSED) {
+        if ($tournament->status === Tournament::CLOSED) {
             // Giải đã đóng trước (theo end_date) nhưng trận cuối vừa xong
             // → giờ đã đủ điều kiện ghi cup. Trước đây nhánh này return
             // luôn nên cup bị mất vĩnh viễn.
@@ -209,7 +212,7 @@ class MatchCacheObserver
             'tournament_id' => $tournament->id,
             'match_id' => $match->id,
         ]);
-        $tournament->update(['status' => \App\Models\Tournament::CLOSED]);
+        $tournament->update(['status' => Tournament::CLOSED]);
     }
 
     /**
@@ -220,7 +223,7 @@ class MatchCacheObserver
      * bỏ qua, giải không bao giờ tự đóng. Phải đi qua `tournament_type_id`
      * (luôn có, FK NOT NULL) rồi tới tournament.
      */
-    protected function resolveTournament(Matches $match): ?\App\Models\Tournament
+    protected function resolveTournament(Matches $match): ?Tournament
     {
         return $match->tournamentType?->tournament;
     }
@@ -228,14 +231,14 @@ class MatchCacheObserver
     /**
      * Ghi cup khi giải đã CLOSED và mọi trận đã đá xong.
      */
-    protected function recordAchievementIfComplete(\App\Models\Tournament $tournament, int $matchId): void
+    protected function recordAchievementIfComplete(Tournament $tournament, int $matchId): void
     {
         if (! $tournament->hasAllMatchesCompleted()) {
             return;
         }
 
         try {
-            $written = app(\App\Services\Club\UserAchievementRecorder::class)
+            $written = app(UserAchievementRecorder::class)
                 ->recordForTournament($tournament);
 
             if ($written > 0) {
@@ -245,7 +248,7 @@ class MatchCacheObserver
                     'rows' => $written,
                 ]);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MatchCacheObserver: Failed to record achievement', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -299,7 +302,7 @@ class MatchCacheObserver
         }
 
         try {
-            $written = app(\App\Services\Club\UserAchievementRecorder::class)
+            $written = app(UserAchievementRecorder::class)
                 ->recordForMiniTournament($miniTournament);
 
             if ($written > 0) {
@@ -309,7 +312,7 @@ class MatchCacheObserver
                     'rows' => $written,
                 ]);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MatchCacheObserver: Failed to record mini achievement', [
                 'mini_tournament_id' => $miniTournament->id,
                 'error' => $e->getMessage(),
@@ -333,7 +336,7 @@ class MatchCacheObserver
             return;
         }
 
-        if ($tournament->status !== \App\Models\Tournament::CLOSED) {
+        if ($tournament->status !== Tournament::CLOSED) {
             return;
         }
 
@@ -366,16 +369,16 @@ class MatchCacheObserver
             // Gỡ cup đã ghi: giải không còn đá xong hết trận → thành tích
             // phải bị rút lại (nếu không cup vẫn còn trong BXH CLB).
             try {
-                app(\App\Services\Club\UserAchievementRecorder::class)
+                app(UserAchievementRecorder::class)
                     ->purgeForTournament($tournament);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 Log::error('MatchCacheObserver: Failed to purge achievement', [
                     'tournament_id' => $tournament->id,
                     'error' => $e->getMessage(),
                 ]);
             }
 
-            $tournament->update(['status' => \App\Models\Tournament::OPEN]);
+            $tournament->update(['status' => Tournament::OPEN]);
         }
     }
 
@@ -407,9 +410,9 @@ class MatchCacheObserver
 
             // Gỡ star đã ghi — kèo không còn đá xong hết trận.
             try {
-                app(\App\Services\Club\UserAchievementRecorder::class)
+                app(UserAchievementRecorder::class)
                     ->purgeForMiniTournament($miniTournament);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 Log::error('MatchCacheObserver: Failed to purge achievement', [
                     'mini_tournament_id' => $miniTournament->id,
                     'error' => $e->getMessage(),

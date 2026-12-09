@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\AdminPushNotification\CampaignStatus;
+use App\Enums\AdminPushNotification\RecipientType;
 use App\Models\AdminPushNotificationCampaign;
 use App\Models\AdminPushNotificationResult;
 use App\Models\User;
@@ -14,6 +15,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
+use Throwable;
 
 class SendAdminPushNotificationCampaignJob implements ShouldQueue
 {
@@ -131,12 +134,12 @@ class SendAdminPushNotificationCampaignJob implements ShouldQueue
         ]);
     }
 
-    protected function validateRecipientConfig(\App\Enums\AdminPushNotification\RecipientType $recipientType, array $config): void
+    protected function validateRecipientConfig(RecipientType $recipientType, array $config): void
     {
         $requiredFields = match ($recipientType) {
-            \App\Enums\AdminPushNotification\RecipientType::CLUB => ['club_id'],
-            \App\Enums\AdminPushNotification\RecipientType::USERS => ['user_ids'],
-            \App\Enums\AdminPushNotification\RecipientType::ACTIVITY => ['level'],
+            RecipientType::CLUB => ['club_id'],
+            RecipientType::USERS => ['user_ids'],
+            RecipientType::ACTIVITY => ['level'],
             default => [],
         };
 
@@ -148,13 +151,13 @@ class SendAdminPushNotificationCampaignJob implements ShouldQueue
         }
 
         if (!empty($missingFields)) {
-            throw new \InvalidArgumentException(
+            throw new InvalidArgumentException(
                 "Campaign config missing required fields for recipient_type {$recipientType->value}: " . implode(', ', $missingFields)
             );
         }
     }
 
-    public function failed(\Throwable $exception): void
+    public function failed(Throwable $exception): void
     {
         Log::error('SendAdminPushNotificationCampaignJob failed', [
             'campaign_id' => $this->campaignId,

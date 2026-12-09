@@ -16,6 +16,9 @@ use App\Services\MiniTournamentService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Enums\PaymentMethod;
+use App\Models\MiniParticipant;
+use Exception;
 
 class MiniTournamentObserver
 {
@@ -60,7 +63,7 @@ class MiniTournamentObserver
 
         try {
             app(UserAchievementRecorder::class)->recordForMiniTournament($tournament);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MiniTournamentObserver: Failed to record achievement', [
                 'mini_tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -123,7 +126,7 @@ class MiniTournamentObserver
                     $tournament->recurrence_series_id
                 );
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MiniTournamentObserver: Failed to create next occurrence', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -198,7 +201,7 @@ class MiniTournamentObserver
                     'amount' => $totalExpense,
                     'source_type' => ClubWalletTransactionSourceType::TournamentFee,
                     'source_id' => $clubExpense->id,
-                    'payment_method' => \App\Enums\PaymentMethod::Other,
+                    'payment_method' => PaymentMethod::Other,
                     'status' => ClubWalletTransactionStatus::Confirmed,
                     'description' => "Quỹ chi kèo: {$tournament->name}",
                     'created_by' => $tournament->created_by,
@@ -209,7 +212,7 @@ class MiniTournamentObserver
 
                 $clubExpense->updateQuietly(['wallet_transaction_id' => $transaction->id]);
             });
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MiniTournamentObserver: Failed to create tournament expense', [
                 'tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -240,13 +243,13 @@ class MiniTournamentObserver
         }
 
         try {
-            $participantUserIds = \App\Models\MiniParticipant::where('mini_tournament_id', $tournament->id)
+            $participantUserIds = MiniParticipant::where('mini_tournament_id', $tournament->id)
                 ->whereNotNull('user_id')
                 ->pluck('user_id');
             // Dùng ClubGuestEventService với eventTime = start_time
-            app(\App\Services\Club\ClubGuestEventService::class)
+            app(ClubGuestEventService::class)
                 ->upsertFromEvent($clubId, $participantUserIds, $tournament->start_time);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('MiniTournamentObserver: Failed to update club_guests', [
                 'mini_tournament_id' => $tournament->id,
                 'error' => $e->getMessage(),

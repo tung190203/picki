@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Models\MiniMatch;
 use App\Models\MiniTeamMember;
 use Illuminate\Support\Collection;
+use App\Models\MiniParticipant;
 
 class MatchHistoryRepository
 {
@@ -292,7 +293,7 @@ class MatchHistoryRepository
             return [];
         }
 
-        $query = \App\Models\MiniParticipant::whereIn('user_id', $userIds);
+        $query = MiniParticipant::whereIn('user_id', $userIds);
         if ($miniTournamentId !== null) {
             $query->where('mini_tournament_id', $miniTournamentId);
         }

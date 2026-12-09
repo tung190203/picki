@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Map;
 
 use App\Http\Resources\UserSportResource;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -28,7 +29,7 @@ class MapTournamentResource extends JsonResource
             'description'  => $this->description,
             'start_date'   => $this->start_date,
             'starts_at'    => $this->start_date,
-            'start_time'   => $this->start_date ? \Carbon\Carbon::parse($this->start_date)->format('H:i') : null,
+            'start_time'   => $this->start_date ? Carbon::parse($this->start_date)->format('H:i') : null,
             'end_date'     => $this->end_date,
             'status'       => $this->status,
             'has_fee'      => $this->has_fee,

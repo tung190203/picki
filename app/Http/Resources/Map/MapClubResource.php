@@ -2,9 +2,13 @@
 
 namespace App\Http\Resources\Map;
 
+use App\Enums\ClubMemberRole;
+use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class MapClubResource extends JsonResource
 {
@@ -37,14 +41,14 @@ class MapClubResource extends JsonResource
                 $status = $membership->membership_status;
                 $role = $membership->role;
 
-                $isMember = $isMember || ($status === \App\Enums\ClubMembershipStatus::Joined
-                    && $membership->status !== \App\Enums\ClubMemberStatus::Suspended);
+                $isMember = $isMember || ($status === ClubMembershipStatus::Joined
+                    && $membership->status !== ClubMemberStatus::Suspended);
                 // In DB, created_by is NOT NULL unsigned int (defaults to 0 when not set).
                 // Treat both null and 0 as "no creator set" → fall through to role check.
                 $isAdmin = $isAdmin
                     || (($this->created_by ?? 0) !== 0 && $this->created_by === $userId)
-                    || in_array($role, [\App\Enums\ClubMemberRole::Admin->value, \App\Enums\ClubMemberRole::Manager->value, \App\Enums\ClubMemberRole::Secretary->value]);
-                $hasPendingRequest = $status === \App\Enums\ClubMembershipStatus::Pending;
+                    || in_array($role, [ClubMemberRole::Admin->value, ClubMemberRole::Manager->value, ClubMemberRole::Secretary->value]);
+                $hasPendingRequest = $status === ClubMembershipStatus::Pending;
             }
         }
 
@@ -88,7 +92,7 @@ class MapClubResource extends JsonResource
                 default => null,
             },
             'recurring_schedule_text' => $this->recurring_schedule_text
-                ? \Illuminate\Support\Str::limit($this->recurring_schedule_text, 100)
+                ? Str::limit($this->recurring_schedule_text, 100)
                 : null,
             'primary_home_court' => $this->primary_home_court,
             'admin' => $this->when(

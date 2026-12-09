@@ -7,11 +7,13 @@ namespace App\Http\Resources\Club;
  * Provides common helper methods but does NOT fire queries.
  */
 use App\Enums\ClubMemberRole;
-use App\Enums\ClubMemberStatus;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Http\Resources\Concerns\ResolvesClubMemberCount;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 
 abstract class ClubBaseResource extends JsonResource
 {
@@ -54,7 +56,7 @@ abstract class ClubBaseResource extends JsonResource
      * Get the member collection from various possible relation names.
      * Checks both 'members' and 'activeMembers' in priority order.
      */
-    protected function getMemberCollection(): ?\Illuminate\Support\Collection
+    protected function getMemberCollection(): ?Collection
     {
         foreach (['activeMembers', 'members'] as $rel) {
             if ($this->relationLoaded($rel)) {
@@ -118,7 +120,7 @@ abstract class ClubBaseResource extends JsonResource
     /**
      * Format profile settings (no query).
      */
-    protected function formatProfile(?\Illuminate\Database\Eloquent\Model $profile): array
+    protected function formatProfile(?Model $profile): array
     {
         if (!$profile) {
             return $this->getDefaultProfile();

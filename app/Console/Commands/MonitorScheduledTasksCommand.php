@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Heart-beat monitor cho scheduler - phát hiện cron bị stuck/dead.
@@ -32,7 +33,7 @@ class MonitorScheduledTasksCommand extends Command
 
         try {
             $pendingJobs = (int) DB::table('jobs')->count();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Bảng jobs có thể chưa tồn tại nếu chưa chạy migration queue.
             Log::warning('MonitorScheduledTasks: jobs table missing', [
                 'error' => $e->getMessage(),
@@ -41,7 +42,7 @@ class MonitorScheduledTasksCommand extends Command
 
         try {
             $failedJobs = (int) DB::table('failed_jobs')->count();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Bảng failed_jobs có thể chưa tồn tại.
         }
 

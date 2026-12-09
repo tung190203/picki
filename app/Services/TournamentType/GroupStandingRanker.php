@@ -5,6 +5,8 @@ namespace App\Services\TournamentType;
 use App\Models\Group;
 use App\Models\Matches;
 use Illuminate\Support\Collection;
+use App\Models\MatchStage;
+use App\Models\TournamentType;
 
 /**
     10| * Helper tính BXH cho 1 group có áp dụng ranking rules đã cấu hình.
@@ -92,7 +94,7 @@ class GroupStandingRanker
         // ✅ A.6 — Đánh dấu team thuộc cụm đồng hạng (cho FE hiển thị badge + modal)
         // Chỉ xét đồng hạng khi VÒNG BẢNG ĐÃ KẾT THÚC và KHÔNG phải thể thức Vòng tròn thuần.
         // Nếu còn trận chưa đá xong → pending_tie luôn = false (chưa xác định được).
-        $isRoundRobin = (int) ($group->tournamentType?->format ?? 0) === \App\Models\TournamentType::FORMAT_ROUND_ROBIN;
+        $isRoundRobin = (int) ($group->tournamentType?->format ?? 0) === TournamentType::FORMAT_ROUND_ROBIN;
         $isGroupFinished = ! $isRoundRobin && app(ManualTiebreakerService::class)->isGroupFinished($group);
 
         if ($isGroupFinished) {
@@ -220,7 +222,7 @@ class GroupStandingRanker
             $isRally = $leg->relationLoaded('stages') ? $leg->stages->isNotEmpty() : $leg->stages()->exists();
             if ($isRally) {
                 $stages = $leg->relationLoaded('stages') ? $leg->stages : $leg->stages()->orderBy('stage_no')->get();
-                $activeStage = $stages->where('status', \App\Models\MatchStage::STATUS_COMPLETED)->last()
+                $activeStage = $stages->where('status', MatchStage::STATUS_COMPLETED)->last()
                     ?? $stages->filter(fn($s) => $s->cumulative_score_a > 0 || $s->cumulative_score_b > 0)->last()
                     ?? $stages->first();
 
@@ -330,19 +332,19 @@ class GroupStandingRanker
 
         foreach ($rankingRules as $ruleId) {
             $cmp = match ((int) $ruleId) {
-                \App\Models\TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => self::cmpScalar($a, $b, 'points'),
-                \App\Models\TournamentType::RANKING_WIN_RATE => self::cmpScalar($a, $b, 'win_rate'),
+                TournamentType::RANKING_WIN_DRAW_LOSE_POINTS => self::cmpScalar($a, $b, 'points'),
+                TournamentType::RANKING_WIN_RATE => self::cmpScalar($a, $b, 'win_rate'),
                 // ✅ FIX: Bật lại SETS_WON (rule 3) — sort theo hiệu số hiệp (sets_diff DESC)
-                \App\Models\TournamentType::RANKING_SETS_WON => self::cmpScalar($a, $b, 'sets_diff'),
-                \App\Models\TournamentType::RANKING_POINTS_WON => self::cmpScalar($a, $b, 'point_diff'),
-                \App\Models\TournamentType::RANKING_HEAD_TO_HEAD => self::cmpHeadToHead(
+                TournamentType::RANKING_SETS_WON => self::cmpScalar($a, $b, 'sets_diff'),
+                TournamentType::RANKING_POINTS_WON => self::cmpScalar($a, $b, 'point_diff'),
+                TournamentType::RANKING_HEAD_TO_HEAD => self::cmpHeadToHead(
                     (int) $a['team_id'],
                     (int) $b['team_id'],
                     $matches
                 ),
                 // ✅ FIX: Bật GOALS_SCORED (rule 7) — sort theo tổng điểm ghi được (points_for DESC)
-                \App\Models\TournamentType::RANKING_GOALS_SCORED => self::cmpScalar($a, $b, 'points_for'),
-                \App\Models\TournamentType::RANKING_RANDOM_DRAW => ((int) $a['team_id']) <=> ((int) $b['team_id']),
+                TournamentType::RANKING_GOALS_SCORED => self::cmpScalar($a, $b, 'points_for'),
+                TournamentType::RANKING_RANDOM_DRAW => ((int) $a['team_id']) <=> ((int) $b['team_id']),
                 default => 0,
             };
 

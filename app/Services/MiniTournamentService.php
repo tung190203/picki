@@ -23,6 +23,12 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Enums\ClubNotificationPriority;
+use App\Enums\ClubNotificationStatus;
+use App\Services\Club\ClubNotificationService;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 class MiniTournamentService
 {
@@ -127,9 +133,9 @@ class MiniTournamentService
         }
 
         if ($miniTournament->club_id) {
-            $club = \App\Models\Club\Club::find($miniTournament->club_id);
+            $club = Club::find($miniTournament->club_id);
             if ($club) {
-                app(\App\Services\Club\ClubNotificationService::class)->createNotification(
+                app(ClubNotificationService::class)->createNotification(
                     $club,
                     [
                         'club_notification_type_id' => ClubNotificationType::Event->value,
@@ -137,8 +143,8 @@ class MiniTournamentService
                         'content' => "CLB {$club->name} tổ chức kèo mới \"{$miniTournament->name}\". "
                             . "Thời gian: " . ($miniTournament->start_time ? $miniTournament->start_time->format('H:i d/m/Y') : 'N/A') . ". "
                             . ($miniTournament->address ? "Địa điểm: {$miniTournament->address}" : ''),
-                        'priority' => \App\Enums\ClubNotificationPriority::Normal,
-                        'status' => \App\Enums\ClubNotificationStatus::Sent,
+                        'priority' => ClubNotificationPriority::Normal,
+                        'status' => ClubNotificationStatus::Sent,
                         'metadata' => [
                             'entity_type' => 'mini_tournament',
                             'entity_id' => $miniTournament->id,
@@ -383,7 +389,7 @@ class MiniTournamentService
                     'user_id' => $userId,
                     'role' => MiniTournamentStaff::ROLE_ORGANIZER,
                 ]);
-            } catch (\Illuminate\Database\QueryException $e) {
+            } catch (QueryException $e) {
                 if (!str_contains($e->getMessage(), 'Duplicate entry')) {
                     throw $e;
                 }
@@ -835,10 +841,10 @@ class MiniTournamentService
      * Hủy toàn bộ chuỗi lặp lại của kèo thuộc CLB.
      * Chỉ admin/manager/secretary mới có quyền.
      */
-    public function cancelRecurrenceSeriesForClub(\App\Models\Club\Club $club, string $tournamentId, int $userId): int
+    public function cancelRecurrenceSeriesForClub(Club $club, string $tournamentId, int $userId): int
     {
         $member = $club->activeMembers()->where('user_id', $userId)->first();
-        if (!$member || !in_array($member->role, [\App\Enums\ClubMemberRole::Admin, \App\Enums\ClubMemberRole::Manager, \App\Enums\ClubMemberRole::Secretary], true)) {
+        if (!$member || !in_array($member->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true)) {
             throw new BusinessException('Chỉ admin/manager/secretary mới có quyền hủy chuỗi kèo đấu');
         }
 
@@ -849,10 +855,10 @@ class MiniTournamentService
 
         $isTransfer = $tournament->club_id && (int) $tournament->club_id !== $club->id;
         if ($isTransfer) {
-            $currentClub = \App\Models\Club\Club::find($tournament->club_id);
+            $currentClub = Club::find($tournament->club_id);
             if ($currentClub) {
                 $currentMember = $currentClub->activeMembers()->where('user_id', $userId)->first();
-                if (!$currentMember || !in_array($currentMember->role, [\App\Enums\ClubMemberRole::Admin, \App\Enums\ClubMemberRole::Manager, \App\Enums\ClubMemberRole::Secretary], true)) {
+                if (!$currentMember || !in_array($currentMember->role, [ClubMemberRole::Admin, ClubMemberRole::Manager, ClubMemberRole::Secretary], true)) {
                     throw new BusinessException('Bạn cần có quyền admin ở cả CLB hiện tại và CLB mới để hủy chuỗi kèo đấu');
                 }
             }
@@ -906,7 +912,7 @@ class MiniTournamentService
      * Counts completed matches based on team membership.
      */
     public function loadPlayedMatchesForParticipants(
-        \Illuminate\Support\Collection $participants,
+        Collection $participants,
         int $miniTournamentId
     ): void {
         if ($participants->isEmpty()) {
@@ -1012,7 +1018,7 @@ class MiniTournamentService
         $scheduler = new RoundRobinSchedulerService();
         try {
             $schedule = $scheduler->generatePartnerRotationSchedule($participantIds, $matchType);
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             $miniTournament->update([
                 'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
                 'is_session_started' => true,

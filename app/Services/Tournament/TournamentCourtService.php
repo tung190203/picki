@@ -9,6 +9,7 @@ use App\Models\TournamentCourt;
 use App\Models\TournamentStaff;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class TournamentCourtService
 {
@@ -137,7 +138,7 @@ class TournamentCourtService
             ->exists();
 
         if ($hasLiveMatch) {
-            throw new \RuntimeException('COURT_HAS_LIVE_MATCH', 409);
+            throw new RuntimeException('COURT_HAS_LIVE_MATCH', 409);
         }
 
         $oldRefereeId = $court->referee_user_id;
@@ -179,7 +180,7 @@ class TournamentCourtService
                 ->exists();
 
             if ($hasLiveMatch) {
-                throw new \RuntimeException('COURT_HAS_LIVE_MATCH', 409);
+                throw new RuntimeException('COURT_HAS_LIVE_MATCH', 409);
             }
         }
 

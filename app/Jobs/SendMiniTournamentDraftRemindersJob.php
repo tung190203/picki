@@ -14,6 +14,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SendMiniTournamentDraftRemindersJob implements ShouldQueue
 {
@@ -101,7 +102,7 @@ class SendMiniTournamentDraftRemindersJob implements ShouldQueue
                         'sent_at' => now(),
                     ]);
                 });
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // Unique constraint or other DB error: another worker
                 // already recorded the reminder. Safe to skip.
                 Log::warning('MiniTournamentDraftReminder record failed', [

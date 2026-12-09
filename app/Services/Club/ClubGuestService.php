@@ -15,6 +15,8 @@ use App\Models\MiniParticipant;
 use App\Models\Participant;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use DateTimeInterface;
+use Illuminate\Support\Carbon;
 
 class ClubGuestService
 {
@@ -25,7 +27,7 @@ class ClubGuestService
      *
      * Mỗi guest có user model kèm play_count + days_since_last_play.
      */
-    public function getGuestsWithSegments(Club $club, \DateTimeInterface $oneMonthAgo): array
+    public function getGuestsWithSegments(Club $club, DateTimeInterface $oneMonthAgo): array
     {
         // Khách = user KHÔNG thuộc CLB. Cả member thật lẫn thành viên ảo (CLB guest)
         // đều thuộc CLB → không được xuất hiện trong danh sách khách.
@@ -200,8 +202,8 @@ class ClubGuestService
 
     protected function maxDate($a, $b)
     {
-        $aC = $a ? \Illuminate\Support\Carbon::parse($a) : null;
-        $bC = $b ? \Illuminate\Support\Carbon::parse($b) : null;
+        $aC = $a ? Carbon::parse($a) : null;
+        $bC = $b ? Carbon::parse($b) : null;
         if (!$aC) return $bC;
         if (!$bC) return $aC;
         return $aC->gt($bC) ? $aC : $bC;

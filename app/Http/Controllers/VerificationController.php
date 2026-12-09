@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Exception;
 
 class VerificationController extends Controller
 {
@@ -24,7 +25,7 @@ class VerificationController extends Controller
             $user->save();
 
             return ResponseHelper::success([], 'Xác minh email thành công.');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Token xác minh không hợp lệ hoặc đã hết hạn.', 400);
         }
     }

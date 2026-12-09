@@ -6,6 +6,7 @@ use App\Jobs\SendMiniTournamentDraftRemindersJob;
 use App\Jobs\SendMiniTournamentRemindersJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\Log;
 
 class Kernel extends ConsoleKernel
 {
@@ -93,7 +94,7 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(3600)
             ->runInBackground()
             ->onFailure(function () {
-                \Illuminate\Support\Facades\Log::error('tournaments:cleanup-empty FAILED at ' . now());
+                Log::error('tournaments:cleanup-empty FAILED at ' . now());
             });
 
         // === Heart-beat monitor (mỗi 10 phút, rất nhẹ) ===
@@ -121,10 +122,10 @@ class Kernel extends ConsoleKernel
             ->weeklyOn(0, '23:59')
             ->withoutOverlapping(60)
             ->onFailure(function () {
-                \Illuminate\Support\Facades\Log::error('ranks:snapshot-weekly FAILED at ' . now());
+                Log::error('ranks:snapshot-weekly FAILED at ' . now());
             })
             ->onSuccess(function () {
-                \Illuminate\Support\Facades\Log::info('ranks:snapshot-weekly OK at ' . now());
+                Log::info('ranks:snapshot-weekly OK at ' . now());
             });
 
         $schedule->command('notifications:prune-old --days=30')

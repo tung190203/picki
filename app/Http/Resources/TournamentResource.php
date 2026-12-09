@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Services\EventEditGuardService;
 
 class TournamentResource extends JsonResource
 {
@@ -14,7 +15,7 @@ class TournamentResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $guard = app(\App\Services\EventEditGuardService::class);
+        $guard = app(EventEditGuardService::class);
 
         return  [
             'id' => $this->id,

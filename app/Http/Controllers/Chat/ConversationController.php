@@ -12,6 +12,10 @@ use App\Services\Chat\ConversationService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Services\Chat\GroupChatSyncService;
+use App\Models\Club\Club;
+use App\Models\MiniTournament;
+use App\Models\Tournament;
 
 class ConversationController extends Controller
 {
@@ -45,7 +49,7 @@ class ConversationController extends Controller
     /**
      * Bắt đầu hoặc lấy cuộc trò chuyện nhóm (Club, Mini-tournament, Tournament).
      */
-    public function getGroupConversation(Request $request, \App\Services\Chat\GroupChatSyncService $groupSyncService)
+    public function getGroupConversation(Request $request, GroupChatSyncService $groupSyncService)
     {
         $validated = $request->validate([
             'type' => 'required|in:club,mini_tournament,tournament',
@@ -56,9 +60,9 @@ class ConversationController extends Controller
         $targetId = (int) $validated['target_id'];
 
         $conversation = match ($type) {
-            'club' => ($club = \App\Models\Club\Club::find($targetId)) ? $groupSyncService->syncClub($club) : null,
-            'mini_tournament' => ($mt = \App\Models\MiniTournament::find($targetId)) ? $groupSyncService->syncMiniTournament($mt) : null,
-            'tournament' => ($t = \App\Models\Tournament::find($targetId)) ? $groupSyncService->syncTournament($t) : null,
+            'club' => ($club = Club::find($targetId)) ? $groupSyncService->syncClub($club) : null,
+            'mini_tournament' => ($mt = MiniTournament::find($targetId)) ? $groupSyncService->syncMiniTournament($mt) : null,
+            'tournament' => ($t = Tournament::find($targetId)) ? $groupSyncService->syncTournament($t) : null,
         };
 
         if (!$conversation) {

@@ -7,6 +7,8 @@ use App\Events\TournamentScoreUpdated;
 use App\Models\MatchResult;
 use App\Models\Matches;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class MatchScoreService
 {
@@ -27,11 +29,11 @@ class MatchScoreService
         $response = DB::transaction(function () use ($matchId, $servingTeamId, $userId, $startedAt) {
             $match = Matches::lockForUpdate()->find($matchId);
             if (!$match) {
-                throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                throw new ModelNotFoundException();
             }
 
             $resolvedStartedAt = $startedAt
-                ? \Carbon\Carbon::createFromFormat('Y/m/d H:i:s', $startedAt, config('app.timezone'))
+                ? Carbon::createFromFormat('Y/m/d H:i:s', $startedAt, config('app.timezone'))
                 : now();
 
             $match->update([
@@ -77,7 +79,7 @@ class MatchScoreService
         $response = DB::transaction(function () use ($matchId, $data, $userId) {
             $match = Matches::lockForUpdate()->find($matchId);
             if (!$match) {
-                throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                throw new ModelNotFoundException();
             }
 
             $setNumber = $data['set_number'];

@@ -10,6 +10,9 @@ use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Models\Chat\ChatMessage;
+use App\Models\MiniTournamentMessage;
+use App\Models\TournamentMessage;
 
 class GroupChatSyncService
 {
@@ -111,18 +114,18 @@ class GroupChatSyncService
      */
     public function syncTournamentMessagesTwoWay(Conversation $conversation, int $tournamentId): void
     {
-        $tMessages = \App\Models\TournamentMessage::where('tournament_id', $tournamentId)
+        $tMessages = TournamentMessage::where('tournament_id', $tournamentId)
             ->orderBy('id', 'asc')
             ->get();
 
         foreach ($tMessages as $tMsg) {
-            $exists = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)
+            $exists = ChatMessage::where('conversation_id', $conversation->id)
                 ->where('user_id', $tMsg->user_id)
                 ->where('content', $tMsg->content)
                 ->exists();
 
             if (!$exists) {
-                \App\Models\Chat\ChatMessage::create([
+                ChatMessage::create([
                     'conversation_id' => $conversation->id,
                     'user_id' => $tMsg->user_id,
                     'type' => in_array($tMsg->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $tMsg->type : 'text',
@@ -134,18 +137,18 @@ class GroupChatSyncService
             }
         }
 
-        $cMessages = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)
+        $cMessages = ChatMessage::where('conversation_id', $conversation->id)
             ->orderBy('id', 'asc')
             ->get();
 
         foreach ($cMessages as $cMsg) {
-            $exists = \App\Models\TournamentMessage::where('tournament_id', $tournamentId)
+            $exists = TournamentMessage::where('tournament_id', $tournamentId)
                 ->where('user_id', $cMsg->user_id)
                 ->where('content', $cMsg->content)
                 ->exists();
 
             if (!$exists) {
-                \App\Models\TournamentMessage::create([
+                TournamentMessage::create([
                     'tournament_id' => $tournamentId,
                     'user_id' => $cMsg->user_id,
                     'type' => in_array($cMsg->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $cMsg->type : 'text',
@@ -157,7 +160,7 @@ class GroupChatSyncService
             }
         }
 
-        $latestChatMsg = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)->latest('id')->first();
+        $latestChatMsg = ChatMessage::where('conversation_id', $conversation->id)->latest('id')->first();
         if ($latestChatMsg) {
             $conversation->update([
                 'last_message_id' => $latestChatMsg->id,
@@ -171,18 +174,18 @@ class GroupChatSyncService
      */
     public function syncMiniTournamentMessagesTwoWay(Conversation $conversation, int $miniTournamentId): void
     {
-        $miniMessages = \App\Models\MiniTournamentMessage::where('mini_tournament_id', $miniTournamentId)
+        $miniMessages = MiniTournamentMessage::where('mini_tournament_id', $miniTournamentId)
             ->orderBy('id', 'asc')
             ->get();
 
         foreach ($miniMessages as $mMsg) {
-            $exists = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)
+            $exists = ChatMessage::where('conversation_id', $conversation->id)
                 ->where('user_id', $mMsg->user_id)
                 ->where('content', $mMsg->content)
                 ->exists();
 
             if (!$exists) {
-                \App\Models\Chat\ChatMessage::create([
+                ChatMessage::create([
                     'conversation_id' => $conversation->id,
                     'user_id' => $mMsg->user_id,
                     'type' => in_array($mMsg->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $mMsg->type : 'text',
@@ -194,18 +197,18 @@ class GroupChatSyncService
             }
         }
 
-        $cMessages = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)
+        $cMessages = ChatMessage::where('conversation_id', $conversation->id)
             ->orderBy('id', 'asc')
             ->get();
 
         foreach ($cMessages as $cMsg) {
-            $exists = \App\Models\MiniTournamentMessage::where('mini_tournament_id', $miniTournamentId)
+            $exists = MiniTournamentMessage::where('mini_tournament_id', $miniTournamentId)
                 ->where('user_id', $cMsg->user_id)
                 ->where('content', $cMsg->content)
                 ->exists();
 
             if (!$exists) {
-                \App\Models\MiniTournamentMessage::create([
+                MiniTournamentMessage::create([
                     'mini_tournament_id' => $miniTournamentId,
                     'user_id' => $cMsg->user_id,
                     'type' => in_array($cMsg->type, ['text', 'image', 'voice', 'file', 'emoji']) ? $cMsg->type : 'text',
@@ -217,7 +220,7 @@ class GroupChatSyncService
             }
         }
 
-        $latestChatMsg = \App\Models\Chat\ChatMessage::where('conversation_id', $conversation->id)->latest('id')->first();
+        $latestChatMsg = ChatMessage::where('conversation_id', $conversation->id)->latest('id')->first();
         if ($latestChatMsg) {
             $conversation->update([
                 'last_message_id' => $latestChatMsg->id,

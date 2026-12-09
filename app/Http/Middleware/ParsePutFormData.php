@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Http\UploadedFile;
 
 class ParsePutFormData
 {
@@ -111,7 +112,7 @@ class ParsePutFormData
 
         // Merge files vào request
         foreach ($files as $key => $file) {
-            $uploadedFile = new \Illuminate\Http\UploadedFile(
+            $uploadedFile = new UploadedFile(
                 $file['tmp_name'],
                 $file['name'],
                 $file['type'],

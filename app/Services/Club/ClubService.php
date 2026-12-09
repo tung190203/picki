@@ -100,12 +100,12 @@ class ClubService
     public function setHomeCourts(Club $club, array $locations): Club
     {
         return DB::transaction(function () use ($club, $locations) {
-            \Illuminate\Support\Facades\DB::table('club_competition_locations')
+            DB::table('club_competition_locations')
                 ->where('club_id', $club->id)
                 ->delete();
 
             foreach (array_values($locations) as $idx => $row) {
-                \Illuminate\Support\Facades\DB::table('club_competition_locations')->insert([
+                DB::table('club_competition_locations')->insert([
                     'club_id' => $club->id,
                     'competition_location_id' => (int) $row['competition_location_id'],
                     'position' => (int) ($row['position'] ?? $idx),
@@ -390,9 +390,9 @@ class ClubService
     public function getClubDetail(Club $club, ?int $userId): Club
     {
         // Check banned + private club access using cached is_super_admin
-        $isSuperAdmin = $userId && \App\Models\User::isSuperAdmin($userId);
+        $isSuperAdmin = $userId && User::isSuperAdmin($userId);
 
-        if ($club->status === \App\Enums\ClubStatus::Suspended) {
+        if ($club->status === ClubStatus::Suspended) {
             if (!$isSuperAdmin) {
                 throw new BusinessException('CLB này đang bị đình chỉ và không thể truy cập');
             }
@@ -431,7 +431,7 @@ class ClubService
             ->orderBy('created_at', 'desc');
 
         if ($userId) {
-            $isSuperAdmin = \App\Models\User::isSuperAdmin($userId);
+            $isSuperAdmin = User::isSuperAdmin($userId);
             $query->where(function ($q) use ($userId, $isSuperAdmin) {
                 $q->where('is_public', true);
                 if ($isSuperAdmin) {
@@ -501,7 +501,7 @@ class ClubService
 
     public function searchClubsForMap(array $filters, ?int $userId): Collection
     {
-        $isSuperAdmin = $userId && \App\Models\User::isSuperAdmin($userId);
+        $isSuperAdmin = $userId && User::isSuperAdmin($userId);
         $query = Club::select([
             'id', 'name', 'address', 'latitude', 'longitude', 'logo_url',
             'status', 'is_public', 'is_verified', 'is_banned', 'created_by', 'created_at'

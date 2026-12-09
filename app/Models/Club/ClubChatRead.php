@@ -2,6 +2,7 @@
 
 namespace App\Models\Club;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 class ClubChatRead extends Model
@@ -26,6 +27,6 @@ class ClubChatRead extends Model
 
     public function user()
     {
-        return $this->belongsTo(\App\Models\User::class);
+        return $this->belongsTo(User::class);
     }
 }

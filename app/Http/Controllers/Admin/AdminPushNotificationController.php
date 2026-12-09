@@ -15,6 +15,7 @@ use App\Models\AdminPushNotificationCampaign;
 use App\Services\Admin\AdminPushNotification\AdminPushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Exceptions\BusinessException;
 
 class AdminPushNotificationController extends Controller
 {
@@ -72,7 +73,7 @@ class AdminPushNotificationController extends Controller
                 $validated['action_type'] ?? null,
                 $validated['action_id'] ?? null
             );
-        } catch (\App\Exceptions\BusinessException $e) {
+        } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         }
 

@@ -3,6 +3,7 @@
 namespace App\DTO;
 
 use App\Enums\PlayerTier;
+use InvalidArgumentException;
 
 class ParticipantTierDTO
 {
@@ -154,7 +155,7 @@ class MatchSuggestionRequestDTO
         }
 
         if (!isset($data['mini_tournament_id'])) {
-            throw new \InvalidArgumentException('mini_tournament_id là bắt buộc.');
+            throw new InvalidArgumentException('mini_tournament_id là bắt buộc.');
         }
 
         return new self(

@@ -14,6 +14,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class CleanupEmptyTournaments extends Command
 {
@@ -125,7 +126,7 @@ class CleanupEmptyTournaments extends Command
 
                 return true;
             });
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('Failed to cleanup tournament', [
                 'id' => $tournament->id,
                 'error' => $e->getMessage(),
@@ -324,7 +325,7 @@ class CleanupEmptyTournaments extends Command
 
                 return true;
             });
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('Failed to cleanup mini-tournament', [
                 'id' => $miniTournament->id,
                 'error' => $e->getMessage(),

@@ -9,6 +9,8 @@ use App\Notifications\BadgeGrantedNotification;
 use App\Notifications\BadgeRevokedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Collection;
+use Throwable;
 
 class BadgeService
 {
@@ -43,7 +45,7 @@ class BadgeService
     /**
      * Sắp xếp danh sách huy hiệu đã ghim (is_featured = true) theo đúng thứ tự vị trí người dùng đã chọn.
      */
-    public function sortFeaturedUserBadges(iterable $userBadges): \Illuminate\Support\Collection
+    public function sortFeaturedUserBadges(iterable $userBadges): Collection
     {
         return collect($userBadges)
             ->filter(fn ($ub) => $ub?->badge && (bool) $ub->is_featured)
@@ -359,7 +361,7 @@ class BadgeService
             );
 
             Log::channel('badges')->info($summary, $logPayload);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Không làm gián đoạn luồng chính nếu ghi file log gặp lỗi quyền ghi
         }
     }

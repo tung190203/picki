@@ -10,6 +10,7 @@ use App\Models\Club\Club;
 use App\Models\Club\ClubMonthlyFee;
 use App\Services\Club\ClubMonthlyFeeService;
 use Illuminate\Http\Request;
+use Exception;
 
 class ClubMonthlyFeeController extends Controller
 {
@@ -94,7 +95,7 @@ class ClubMonthlyFeeController extends Controller
             return ResponseHelper::success('Xóa cấu hình phí thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa cấu hình phí', 422);
         }
     }

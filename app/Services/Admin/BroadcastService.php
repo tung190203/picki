@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\SystemNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class BroadcastService
 {
@@ -13,7 +14,7 @@ class BroadcastService
         protected AuditLogService $auditLogService
     ) {}
 
-    public function index(int $page, int $limit): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function index(int $page, int $limit): LengthAwarePaginator
     {
         return AuditLog::with('user')
             ->byAction('send_broadcast')

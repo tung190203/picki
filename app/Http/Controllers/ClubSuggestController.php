@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ResponseHelper;
 use App\Http\Resources\Search\SuggestClubResource;
 use App\Services\Club\ClubSuggestService;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +25,7 @@ class ClubSuggestController extends Controller
     {
         $userId = Auth::id();
         if (!$userId) {
-            return response()->json(['message' => 'Unauthorized'], 401);
+            return ResponseHelper::error('Unauthorized', 401);
         }
 
         // Resolve location: ưu tiên X-User-* headers (convention hiện tại),
@@ -36,9 +37,11 @@ class ClubSuggestController extends Controller
 
         $clubs = $this->service->suggest($userId, $lat, $lng);
 
-        return response()->json([
-            'data' => SuggestClubResource::collection($clubs),
-            'meta' => ['total' => $clubs->count()],
-        ]);
+        return ResponseHelper::success(
+            SuggestClubResource::collection($clubs),
+            'Success',
+            200,
+            ['total' => $clubs->count()]
+        );
     }
 }

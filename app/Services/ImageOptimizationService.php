@@ -5,6 +5,7 @@ namespace App\Services;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Gd\Driver;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 
 class ImageOptimizationService
 {
@@ -63,7 +64,7 @@ class ImageOptimizationService
     public function optimize($file, $path, $maxWidth = 1920, $quality = 80)
     {
         if ($file === null || ! $file->isValid()) {
-            throw new \InvalidArgumentException('File ảnh không hợp lệ hoặc không tồn tại.');
+            throw new InvalidArgumentException('File ảnh không hợp lệ hoặc không tồn tại.');
         }
 
         $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
@@ -235,7 +236,7 @@ class ImageOptimizationService
     public function optimizeFromPath(string $filePath, string $path, int $maxWidth = 1920, int $quality = 80): string
     {
         if (!file_exists($filePath)) {
-            throw new \InvalidArgumentException('File ảnh không tồn tại: ' . $filePath);
+            throw new InvalidArgumentException('File ảnh không tồn tại: ' . $filePath);
         }
 
         $extension = pathinfo($filePath, PATHINFO_EXTENSION);

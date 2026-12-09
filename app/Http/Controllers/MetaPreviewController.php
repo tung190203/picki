@@ -9,6 +9,7 @@ use App\Models\MiniTournament;
 use App\Models\Tournament;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Str;
 
 class MetaPreviewController extends Controller
 {
@@ -40,7 +41,7 @@ class MetaPreviewController extends Controller
 
         $title = config('app.name');
         $description = $club->profile?->description
-            ? \Str::limit(strip_tags($club->profile->description), 160)
+            ? Str::limit(strip_tags($club->profile->description), 160)
             : "CLB {$club->name} trên PICKI";
         $image = $this->absoluteUrl($club->profile?->cover_image_url ?? $club->logo_url ?? asset('favicon.png'));
         $url = $this->canonicalUrl($request, "/clubs/{$id}");
@@ -62,7 +63,7 @@ class MetaPreviewController extends Controller
 
         $title = config('app.name');
         $description = $tournament->description
-            ? \Str::limit(strip_tags($tournament->description), 160)
+            ? Str::limit(strip_tags($tournament->description), 160)
             : "Giải đấu {$tournament->name} trên PICKI";
         $image = $this->absoluteUrl($tournament->poster_url ?? asset('favicon.png'));
         $url = $this->canonicalUrl($request, "/tournament-detail/{$id}");
@@ -84,7 +85,7 @@ class MetaPreviewController extends Controller
 
         $title = config('app.name');
         $description = $miniTournament->description
-            ? \Str::limit(strip_tags($miniTournament->description), 160)
+            ? Str::limit(strip_tags($miniTournament->description), 160)
             : "Kèo đấu {$miniTournament->name} trên PICKI";
         $posterUrl = $miniTournament->poster;
         if ($posterUrl) {
@@ -114,7 +115,7 @@ class MetaPreviewController extends Controller
         $club = $activity->club;
         $title = config('app.name');
         $description = $activity->description
-            ? \Str::limit(strip_tags($activity->description), 160)
+            ? Str::limit(strip_tags($activity->description), 160)
             : "Hoạt động {$activity->title} tại {$club?->name} trên PICKI";
         $imageUrl = $activity->qr_code_url
             ? (str_starts_with($activity->qr_code_url, 'http') ? $activity->qr_code_url : asset('storage/' . $activity->qr_code_url))
@@ -144,7 +145,7 @@ class MetaPreviewController extends Controller
         $title = config('app.name');
         $description = "Kèo Pickleball: {$team1->name} vs {$team2->name}";
         $description .= $tournament ? " - {$tournament->name}" : '';
-        $description = \Str::limit($description, 160);
+        $description = Str::limit($description, 160);
 
         $posterUrl = $tournament?->poster;
         if ($posterUrl) {

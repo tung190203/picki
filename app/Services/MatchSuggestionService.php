@@ -12,6 +12,11 @@ use App\Models\MiniTournamentSession;
 use App\Models\User;
 use App\Models\UserSportScore;
 use App\Repositories\MatchHistoryRepository;
+use App\Enums\PaymentStatusEnum;
+use App\Models\MiniTournament;
+use App\Models\MiniTournamentStaff;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MatchSuggestionService
 {
@@ -36,7 +41,7 @@ class MatchSuggestionService
         $miniTournamentId = $request->mini_tournament_id;
 
         // Get mini tournament to check if payment is required
-        $miniTournament = \App\Models\MiniTournament::find($miniTournamentId);
+        $miniTournament = MiniTournament::find($miniTournamentId);
         $needsPaymentCheck = $miniTournament
             && $miniTournament->has_fee
             && !$miniTournament->auto_split_fee
@@ -89,13 +94,13 @@ class MatchSuggestionService
     ): MatchSuggestionResponseDTO {
         $miniTournamentId = $request->mini_tournament_id;
 
-        \Log::info('[MatchSuggestion/regenerate] Request fixed_pairs count: ' . count($request->fixed_pairs));
+        Log::info('[MatchSuggestion/regenerate] Request fixed_pairs count: ' . count($request->fixed_pairs));
         foreach ($request->fixed_pairs as $idx => $pair) {
-            \Log::info("[MatchSuggestion/regenerate] Fixed pair $idx: p1={$pair->player1_id}, p2={$pair->player2_id}");
+            Log::info("[MatchSuggestion/regenerate] Fixed pair $idx: p1={$pair->player1_id}, p2={$pair->player2_id}");
         }
 
         // Get mini tournament to check if payment is required
-        $miniTournament = \App\Models\MiniTournament::find($miniTournamentId);
+        $miniTournament = MiniTournament::find($miniTournamentId);
         $needsPaymentCheck = $miniTournament
             && $miniTournament->has_fee
             && !$miniTournament->auto_split_fee
@@ -143,8 +148,8 @@ class MatchSuggestionService
         $candidates = $evaluation['candidates'];
         $totalCandidates = (int) $evaluation['total_candidates'];
 
-        \Log::info("[MatchSuggestion/regenerate] Total candidates after enumerate: " . count($candidates));
-        \Log::info("[MatchSuggestion/regenerate] Pool size for rotation: " . count($pool));
+        Log::info("[MatchSuggestion/regenerate] Total candidates after enumerate: " . count($candidates));
+        Log::info("[MatchSuggestion/regenerate] Pool size for rotation: " . count($pool));
 
         if (empty($candidates)) {
             return $this->schedulerService->generate(
@@ -173,7 +178,7 @@ class MatchSuggestionService
         $firstSat = $candidates[0]['satisfied_fixed_pairs'] ?? 0;
         $pickedSig = $picked['signature'] ?? null;
         $pickedSat = $picked['satisfied_fixed_pairs'] ?? 0;
-        \Log::info('[MatchSuggestion/regenerate] Picked candidate', [
+        Log::info('[MatchSuggestion/regenerate] Picked candidate', [
             'picked_idx' => $pickedIndex,
             'picked_satisfied_pairs' => $pickedSat,
             'picked_signature' => $pickedSig,
@@ -236,7 +241,7 @@ class MatchSuggestionService
         $pool = [];
         foreach ($players as $player) {
             if ($player->is_absent) continue;
-            if ($needsPaymentCheck && $player->payment_status !== null && $player->payment_status !== \App\Enums\PaymentStatusEnum::CONFIRMED->value) {
+            if ($needsPaymentCheck && $player->payment_status !== null && $player->payment_status !== PaymentStatusEnum::CONFIRMED->value) {
                 continue;
             }
             if ($player->is_playing) continue;
@@ -415,11 +420,11 @@ class MatchSuggestionService
 
         // Get organizer/staff user IDs for backup flag
         // RBAC v2: include Admin (organizer) + BTC (staff) + Trọng tài (referee)
-        $staffUserIds = \App\Models\MiniTournamentStaff::where('mini_tournament_id', $miniTournamentId)
+        $staffUserIds = MiniTournamentStaff::where('mini_tournament_id', $miniTournamentId)
             ->whereIn('role', [
-                \App\Models\MiniTournamentStaff::ROLE_ADMIN,
-                \App\Models\MiniTournamentStaff::ROLE_STAFF,
-                \App\Models\MiniTournamentStaff::ROLE_REFEREE,
+                MiniTournamentStaff::ROLE_ADMIN,
+                MiniTournamentStaff::ROLE_STAFF,
+                MiniTournamentStaff::ROLE_REFEREE,
             ])
             ->whereNotNull('user_id')
             ->pluck('user_id')
@@ -484,7 +489,7 @@ class MatchSuggestionService
             );
 
             // Debug log
-            \Log::info("[MatchSuggestion] Player: {$fullName} (ID: {$miniParticipantId})", [
+            Log::info("[MatchSuggestion] Player: {$fullName} (ID: {$miniParticipantId})", [
                 'is_playing' => $isPlaying,
                 'skip_next_round' => $skipNextRound,
                 'is_absent' => $isAbsent,
@@ -493,8 +498,8 @@ class MatchSuggestionService
             ]);
         }
 
-        \Log::info("[MatchSuggestion] Total players built: " . count($players));
-        \Log::info("[MatchSuggestion] Playing participants: " . json_encode($playingParticipants));
+        Log::info("[MatchSuggestion] Total players built: " . count($players));
+        Log::info("[MatchSuggestion] Playing participants: " . json_encode($playingParticipants));
 
         return $players;
     }
@@ -519,7 +524,7 @@ class MatchSuggestionService
         }
 
         // Get user_sport IDs for these users (sport_id = 1 for Pickleball)
-        $userSportIds = \Illuminate\Support\Facades\DB::table('user_sport')
+        $userSportIds = DB::table('user_sport')
             ->whereIn('user_id', $participantUserIds)
             ->where('sport_id', 1)
             ->pluck('id')

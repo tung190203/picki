@@ -11,6 +11,7 @@ use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Services\User\UserSuggestService;
 
 class ChatShortcutController extends Controller
 {
@@ -93,7 +94,7 @@ class ChatShortcutController extends Controller
     /**
      * Danh sách Người chơi có liên quan gần với user (hay chơi cùng kèo/giải, cùng CLB, ở gần) để chọn gửi thẻ hoặc bắt đầu chat.
      */
-    public function players(Request $request, \App\Services\User\UserSuggestService $suggestService)
+    public function players(Request $request, UserSuggestService $suggestService)
     {
         /** @var User $authUser */
         $authUser = Auth::user();

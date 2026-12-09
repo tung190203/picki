@@ -469,6 +469,7 @@ import * as TeamService from '@/service/team.js'
 import * as TournamentTypeService from '@/service/tournamentType.js'
 import debounce from 'lodash.debounce'
 import { useTournamentRealtime, patchBracketMatchInPlace } from '@/composables/useTournamentRealtime.js'
+import { splitKnockoutStage } from '@/helpers/bracketHelper.js'
 import { useFormatDate, formatEventDate } from '@/composables/formatDatetime.js'
 import { LOCAL_STORAGE_KEY } from '@/constants/index.js'
 import PoolStageMatchCard from '@/components/molecules/PoolStageMatchCard.vue'
@@ -747,50 +748,12 @@ const tournamentTypeFormat = computed(() => {
 
 const mixedBracket = computed(() => {
   if (!bracketData.value) return { poolStage: [], leftSide: [], rightSide: [], finalMatch: null }
-  
+
   const poolStage = bracketData.value.pool_stage || []
-  const knockoutStage = bracketData.value.knockout_stage || []
-  
-  // Compute leftSide/rightSide from knockout_stage
-  const leftSide = []
-  const rightSide = []
-  let finalMatch = null
-  let thirdPlaceMatch = null
-  
-  const maxRound = Math.max(...knockoutStage.map(r => r.round || 0), 0)
-  
-  knockoutStage.forEach(roundData => {
-    const round = roundData.round || 0
-    const matches = roundData.matches || []
-    
-    // Find third place match
-    const thirdPlaceData = matches.find(m => m.is_third_place === true || m.is_third_place === 1)
-    
-    if (round === maxRound) {
-      // Final round - extract final match
-      if (!finalMatch) {
-        finalMatch = matches.find(m => m.is_third_place !== true && m.is_third_place !== 1)
-      }
-      if (!thirdPlaceMatch && thirdPlaceData) {
-        thirdPlaceMatch = thirdPlaceData
-      }
-      return
-    }
-    
-    // Split matches between left/right
-    const nonThirdMatches = matches.filter(m => m.is_third_place !== true && m.is_third_place !== 1)
-    if (nonThirdMatches.length === 0) return
-    
-    const mid = Math.ceil(nonThirdMatches.length / 2)
-    
-    if (nonThirdMatches.slice(0, mid).length > 0) {
-      leftSide.push({ round, round_name: roundData.round_name, matches: nonThirdMatches.slice(0, mid) })
-    }
-    if (nonThirdMatches.slice(mid).length > 0) {
-      rightSide.push({ round, round_name: roundData.round_name, matches: nonThirdMatches.slice(mid) })
-    }
-  })
-  
+  const { leftSide, rightSide, finalMatch, thirdPlaceMatch } = splitKnockoutStage(
+    bracketData.value.knockout_stage || []
+  )
+
   return {
     poolStage,
     leftSide,

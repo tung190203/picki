@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class ExplainMeQueries extends Command
 {
@@ -40,7 +41,7 @@ class ExplainMeQueries extends Command
                         $row->Extra ?? '',
                     ], $explain)
                 );
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $this->error("Error: {$e->getMessage()}");
             }
         }

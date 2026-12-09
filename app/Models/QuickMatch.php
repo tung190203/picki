@@ -58,7 +58,7 @@ class QuickMatch extends Model
 
     public function competitionLocation(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CompetitionLocation::class, 'competition_location_id');
+        return $this->belongsTo(CompetitionLocation::class, 'competition_location_id');
     }
 
     public function histories(): HasMany

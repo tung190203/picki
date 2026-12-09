@@ -10,6 +10,7 @@ use App\Models\Club\ClubReport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class ClubReportService
 {
@@ -30,7 +31,7 @@ class ClubReportService
             try {
                 Mail::to($recipient)->send(new ClubReportSubmittedMail($report));
                 Log::info('Club report notification email sent', ['report_id' => $report->id, 'recipient' => $recipient]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::error('Failed to send club report notification email: ' . $e->getMessage(), [
                     'report_id' => $report->id,
                     'recipient' => $recipient,

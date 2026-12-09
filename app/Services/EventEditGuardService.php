@@ -12,6 +12,9 @@ use App\Models\MiniTournament;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
 use Illuminate\Support\Facades\DB;
+use App\Models\Matches;
+use App\Models\MiniMatch;
+use InvalidArgumentException;
 
 /**
  * Quy tắc sửa / xoá kèo & giải.
@@ -71,7 +74,7 @@ class EventEditGuardService
                 return $event->matches()
                     ->where('is_bye', false)
                     ->where(function ($q) {
-                        $q->where('status', \App\Models\MiniMatch::STATUS_COMPLETED)
+                        $q->where('status', MiniMatch::STATUS_COMPLETED)
                             ->orWhereNotNull('team_win_id')
                             ->orWhereNotNull('participant_win_id')
                             ->orWhereHas('results');
@@ -83,13 +86,13 @@ class EventEditGuardService
                 ->whereHas('matches', function ($q) {
                     $q->where('is_bye', false)
                         ->where(function ($mq) {
-                            $mq->where('status', \App\Models\Matches::STATUS_COMPLETED)
+                            $mq->where('status', Matches::STATUS_COMPLETED)
                                 ->orWhereNotNull('winner_id')
                                 ->orWhereIn('live_status', [
-                                    \App\Models\Matches::LIVE_STATUS_PLAYING,
-                                    \App\Models\Matches::LIVE_STATUS_TIMEOUT,
-                                    \App\Models\Matches::LIVE_STATUS_BETWEEN_SETS,
-                                    \App\Models\Matches::LIVE_STATUS_FINISHED,
+                                    Matches::LIVE_STATUS_PLAYING,
+                                    Matches::LIVE_STATUS_TIMEOUT,
+                                    Matches::LIVE_STATUS_BETWEEN_SETS,
+                                    Matches::LIVE_STATUS_FINISHED,
                                 ])
                                 ->orWhereHas('results');
                         });
@@ -246,7 +249,7 @@ class EventEditGuardService
     {
         $club = Club::with('mainWallet')->find($clubId);
         if (! $club) {
-            throw new \InvalidArgumentException("CLB {$clubId} không tồn tại");
+            throw new InvalidArgumentException("CLB {$clubId} không tồn tại");
         }
 
         if ($club->mainWallet) {

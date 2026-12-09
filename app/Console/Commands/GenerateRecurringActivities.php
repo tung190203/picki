@@ -6,6 +6,9 @@ use App\Enums\ClubActivityStatus;
 use App\Models\Club\ClubActivity;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
+use App\Enums\ClubActivityParticipantStatus;
+use App\Models\Club\ClubActivityParticipant;
+use Illuminate\Support\Str;
 
 class GenerateRecurringActivities extends Command
 {
@@ -145,13 +148,13 @@ class GenerateRecurringActivities extends Command
         $newActivity->recurrence_series_cancelled_at = null;
         $newActivity->save();
 
-        \App\Models\Club\ClubActivityParticipant::create([
+        ClubActivityParticipant::create([
             'club_activity_id' => $newActivity->id,
             'user_id' => $activity->created_by,
-            'status' => \App\Enums\ClubActivityParticipantStatus::Accepted,
+            'status' => ClubActivityParticipantStatus::Accepted,
         ]);
 
-        $checkInToken = \Illuminate\Support\Str::random(48);
+        $checkInToken = Str::random(48);
         $newActivity->update(['check_in_token' => $checkInToken]);
 
         return $newActivity;

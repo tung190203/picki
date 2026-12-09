@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
 class DownloadImageJob implements ShouldQueue
 {
@@ -41,7 +42,7 @@ class DownloadImageJob implements ShouldQueue
 
             CompetitionLocation::where('id', $this->locationId)
                 ->update(['image' => 'storage/' . $path]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error("Lỗi tải ảnh cho location ID {$this->locationId}: " . $e->getMessage());
         }
     }

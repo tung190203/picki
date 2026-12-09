@@ -17,6 +17,7 @@ use App\Notifications\MiniTournamentPaymentCreatedNotification;
 use App\Services\Club\ClubFundContributionService;
 use App\Services\Club\ClubWalletService;
 use Illuminate\Support\Facades\DB;
+use Exception;
 class MiniTournamentPaymentService
 {
     public function __construct(
@@ -165,7 +166,7 @@ class MiniTournamentPaymentService
 
             DB::commit();
             return true;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             DB::rollBack();
             throw $e;
         }

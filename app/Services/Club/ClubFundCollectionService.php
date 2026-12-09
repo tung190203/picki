@@ -20,6 +20,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Models\Club\ClubFundContribution;
 
 class ClubFundCollectionService
 {
@@ -306,7 +307,7 @@ class ClubFundCollectionService
             throw new BusinessException('Thành viên này không thuộc danh sách chưa đóng hoặc đã đóng khoản thu');
         }
 
-        $user = \App\Models\User::findOrFail($targetUserId);
+        $user = User::findOrFail($targetUserId);
         $collectionTitle = $collection->title ?: $collection->description ?: 'Đợt thu quỹ';
         $clubName = $club->name;
         $amountDue = (float) ($targetItem['amount_due'] ?? 0);
@@ -444,7 +445,7 @@ class ClubFundCollectionService
 
         $contributions = $collectionIds->isEmpty()
             ? collect()
-            : \App\Models\Club\ClubFundContribution::whereIn('club_fund_collection_id', $collectionIds)
+            : ClubFundContribution::whereIn('club_fund_collection_id', $collectionIds)
                 ->where('user_id', $userId)
                 ->get()
                 ->keyBy('club_fund_collection_id');

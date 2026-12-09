@@ -3,6 +3,7 @@
 namespace App\Services\Tournament\Scheduler;
 
 use App\Services\Tournament\BipartiteRoundRobinService;
+use InvalidArgumentException;
 
 /**
  * Mixed Gender Scheduler.
@@ -23,7 +24,7 @@ class MixedGenderScheduler
         $f = count($femaleIds);
 
         if ($m < 1 || $f < 1) {
-            throw new \InvalidArgumentException('mixed_gender requires at least 1 male and 1 female');
+            throw new InvalidArgumentException('mixed_gender requires at least 1 male and 1 female');
         }
 
         $maleIds = array_values($maleIds);

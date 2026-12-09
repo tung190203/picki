@@ -10,6 +10,8 @@ use App\Services\LeaderboardQualifierService;
 use App\Models\UserSportScore;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\LeaderboardController;
+use App\Models\Sport;
 
 class EvaluateLeaderboardBadges extends Command
 {
@@ -31,7 +33,7 @@ class EvaluateLeaderboardBadges extends Command
         $this->info('Starting evaluation of leaderboard badges...');
 
         // Pickleball sport_id is usually 1, but let's fetch it safely
-        $sport = \App\Models\Sport::where('slug', 'pickleball')->first();
+        $sport = Sport::where('slug', 'pickleball')->first();
         $sportId = $sport ? $sport->id : 1;
 
         // Fetch Badge models for our tiers
@@ -45,7 +47,7 @@ class EvaluateLeaderboardBadges extends Command
 
         // 1. Fetch System Leaderboard
         $this->info('Evaluating System Leaderboard...');
-        $leaderboardController = app(\App\Http\Controllers\LeaderboardController::class);
+        $leaderboardController = app(LeaderboardController::class);
         $systemLeaderboardData = $leaderboardController->getSystemLeaderboard($sportId, 100, 1, 100);
         $globalLeaderboard = $systemLeaderboardData['items'] ?? [];
 

@@ -7,6 +7,7 @@ use App\Models\UserSport;
 use App\Models\UserSportScore;
 use App\Services\BadgeService;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserObserver
 {
@@ -38,7 +39,7 @@ class UserObserver
                     'score_value' => 1.0,
                 ]
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error("Failed to initialize default sport score for user {$user->id}: " . $e->getMessage());
         }
     }

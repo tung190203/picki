@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
+use App\Models\Badge;
+use App\Models\BadgeType;
 use Illuminate\Http\Request;
 
 class AdminBadgeTypeController extends Controller
 {
     public function index()
     {
-        $types = \App\Models\BadgeType::orderBy('id', 'desc')->get();
-        return response()->json(['data' => $types]);
+        $types = BadgeType::orderBy('id', 'desc')->get();
+        return ResponseHelper::success($types);
     }
 
     public function store(Request $request)
@@ -21,13 +24,13 @@ class AdminBadgeTypeController extends Controller
             'description' => 'nullable|string',
         ]);
 
-        $badgeType = \App\Models\BadgeType::create($validated);
-        return response()->json(['data' => $badgeType], 201);
+        $badgeType = BadgeType::create($validated);
+        return ResponseHelper::success($badgeType, 'Created successfully', 201);
     }
 
     public function update(Request $request, $id)
     {
-        $badgeType = \App\Models\BadgeType::findOrFail($id);
+        $badgeType = BadgeType::findOrFail($id);
         
         $validated = $request->validate([
             'code' => 'string|max:50|unique:badge_types,code,' . $badgeType->id,
@@ -36,19 +39,18 @@ class AdminBadgeTypeController extends Controller
         ]);
 
         $badgeType->update($validated);
-        return response()->json(['data' => $badgeType]);
+        return ResponseHelper::success($badgeType);
     }
 
     public function destroy($id)
     {
-        $badgeType = \App\Models\BadgeType::findOrFail($id);
+        $badgeType = BadgeType::findOrFail($id);
         
-        // Optionally check if used in badges before delete
-        if (\App\Models\Badge::where('type', $badgeType->code)->exists()) {
-            return response()->json(['message' => 'Không thể xóa vì loại này đang được sử dụng.'], 400);
+        if (Badge::where('type', $badgeType->code)->exists()) {
+            return ResponseHelper::error('Không thể xóa vì loại này đang được sử dụng.', 400);
         }
 
         $badgeType->delete();
-        return response()->json(['message' => 'Xóa thành công']);
+        return ResponseHelper::success([], 'Xóa thành công');
     }
 }

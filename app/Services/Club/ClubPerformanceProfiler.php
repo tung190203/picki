@@ -5,6 +5,7 @@ namespace App\Services\Club;
 use App\Models\Club\Club;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Phase 0: Performance Profiler for Club module.
@@ -261,7 +262,7 @@ class ClubPerformanceProfiler
         $dbTime = microtime(true) - $dbStart;
 
         $resourceStart = microtime(true);
-        if ($result instanceof \Illuminate\Http\Resources\Json\JsonResource) {
+        if ($result instanceof JsonResource) {
             $result = $result->response()->getContent();
         }
         $resourceTime = microtime(true) - $resourceStart;

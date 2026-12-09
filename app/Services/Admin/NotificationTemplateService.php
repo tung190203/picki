@@ -9,10 +9,11 @@ use App\Http\Requests\Admin\NotificationTemplate\CreateTemplateRequest;
 use App\Http\Requests\Admin\NotificationTemplate\UpdateTemplateRequest;
 use App\Models\NotificationTemplate;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Collection;
 
 class NotificationTemplateService
 {
-    public function getAll(): \Illuminate\Database\Eloquent\Collection
+    public function getAll(): Collection
     {
         return NotificationTemplate::orderByDesc('id')->get();
     }

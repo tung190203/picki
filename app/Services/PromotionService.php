@@ -12,6 +12,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 class PromotionService
 {
@@ -237,7 +238,7 @@ class PromotionService
     protected function validatePromotable(string $promotableType, int $promotableId): void
     {
         if (!in_array($promotableType, self::PROMOTABLE_TYPES, true)) {
-            throw new \InvalidArgumentException("Invalid promotable_type: {$promotableType}");
+            throw new InvalidArgumentException("Invalid promotable_type: {$promotableType}");
         }
 
         switch ($promotableType) {
@@ -314,7 +315,7 @@ class PromotionService
                 return [$title, $message, $data];
 
             default:
-                throw new \InvalidArgumentException("Unknown promotable_type: {$promotableType}");
+                throw new InvalidArgumentException("Unknown promotable_type: {$promotableType}");
         }
     }
 }

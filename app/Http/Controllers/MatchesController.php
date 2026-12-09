@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Exception;
 
 class MatchesController extends Controller
 {
@@ -1573,171 +1574,6 @@ class MatchesController extends Controller
         );
     }
 
-    // ============================================
-    // 3. VALIDATE ALL MATCH SETS - HÀM PHỤ
-    // ============================================
-    //     $pointsToWinSet = $rules['points_to_win_set'] ?? 11;
-    //     $winningRule = $rules['winning_rule'] ?? 2;
-    //     $maxPoints = $rules['max_points'] ?? $pointsToWinSet;
-
-    //     $homeTeamId = $match->home_team_id;
-    //     $awayTeamId = $match->away_team_id;
-
-    //     $sets = $match->results->groupBy('set_number');
-
-    //     if ($sets->isEmpty()) {
-    //         return 'Trận đấu chưa có kết quả nào';
-    //     }
-
-    //     foreach ($sets as $setNumber => $setResults) {
-    //         if ($setResults->count() !== 2) {
-    //             return "Set $setNumber: Thiếu điểm số của một trong hai đội";
-    //         }
-
-    //         $teamA = $setResults->firstWhere('team_id', $homeTeamId);
-    //         $teamB = $setResults->firstWhere('team_id', $awayTeamId);
-
-    //         if (!$teamA || !$teamB) {
-    //             return "Set $setNumber: Dữ liệu không hợp lệ";
-    //         }
-
-    //         $A = (int) $teamA->score;
-    //         $B = (int) $teamB->score;
-
-    //         // Validate logic thắng thua
-    //         $validation = $this->validateMatchSetScore(
-    //             $A,
-    //             $B,
-    //             $setNumber,
-    //             $pointsToWinSet,
-    //             $winningRule,
-    //             $maxPoints,
-    //             $homeTeamId,
-    //             $awayTeamId
-    //         );
-
-    //         if ($validation['error']) {
-    //             return $validation['message'];
-    //         }
-
-    //         // Cập nhật won_match với ID thực tế
-    //         $winnerTeamId = $validation['winner'];
-    //         $teamA->update(['won_match' => ($teamA->team_id == $winnerTeamId)]);
-    //         $teamB->update(['won_match' => ($teamB->team_id == $winnerTeamId)]);
-    //     }
-
-    //     return null; // Không có lỗi
-    // }
-
-    // // ============================================
-    // // 4. VALIDATE MATCH SET SCORE - LOGIC CHI TIẾT
-    // // ============================================
-    // private function validateMatchSetScore($A, $B, $setNumber, $pointsToWinSet, $winningRule, $maxPoints, $homeTeamId, $awayTeamId)
-    // {
-    //     if ($A < 0 || $B < 0) {
-    //         return ['error' => true, 'message' => "Set $setNumber: Điểm số không hợp lệ"];
-    //     }
-
-    //     $scoreDiff = abs($A - $B);
-    //     $isPointsToWinReached = ($A >= $pointsToWinSet || $B >= $pointsToWinSet);
-    //     $isMaxPointsReached = ($A == $maxPoints || $B == $maxPoints);
-    //     $winnerTeamId = null;
-    //     $isSetCompleted = false;
-
-    //     // Logic xác định thắng set
-    //     if ($pointsToWinSet == $maxPoints) {
-    //         if ($isMaxPointsReached) {
-    //             $isSetCompleted = true;
-    //             $winnerTeamId = $A > $B ? $homeTeamId : $awayTeamId;
-    //         }
-    //     } else {
-    //         if ($isPointsToWinReached && $scoreDiff >= $winningRule) {
-    //             $isSetCompleted = true;
-    //             $winnerTeamId = $A > $B ? $homeTeamId : $awayTeamId;
-    //         } elseif ($isMaxPointsReached) {
-    //             if ($A == $B) {
-    //                 return [
-    //                     'error' => true,
-    //                     'message' => "Set $setNumber: Điểm số hòa tại điểm tối đa $maxPoints. Set phải kết thúc với cách biệt."
-    //                 ];
-    //             }
-    //             $isSetCompleted = true;
-    //             $winnerTeamId = $A > $B ? $homeTeamId : $awayTeamId;
-    //         }
-    //     }
-
-    //     if (!$isSetCompleted) {
-    //         return [
-    //             'error' => true,
-    //             'message' => "Set $setNumber: Điểm số $A - $B chưa thỏa mãn luật thắng. Chỉ có thể lưu kết quả khi set đã hoàn thành."
-    //         ];
-    //     }
-
-    //     // Anti-cheat điểm số
-    //     $winningScore = max($A, $B);
-    //     $losingScore = min($A, $B);
-
-    //     if ($pointsToWinSet == $maxPoints) {
-    //         if ($winningScore != $maxPoints) {
-    //             return [
-    //                 'error' => true,
-    //                 'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ với luật (thắng khi chạm $maxPoints)."
-    //             ];
-    //         }
-    //         if ($losingScore == $maxPoints) {
-    //             return [
-    //                 'error' => true,
-    //                 'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ với luật (không thể hòa tại $maxPoints)."
-    //             ];
-    //         }
-    //     } else {
-    //         // Kết thúc trước maxPoints
-    //         if ($winningScore < $maxPoints) {
-    //             if (!($winningScore >= $pointsToWinSet && ($winningScore - $losingScore) >= $winningRule)) {
-    //                 return [
-    //                     'error' => true,
-    //                     'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ với luật (trước $maxPoints)."
-    //                 ];
-    //             }
-
-    //             // Kiểm tra không kết thúc sớm hơn
-    //             for ($i = $pointsToWinSet; $i < $winningScore; $i++) {
-    //                 $diffAtPoint = $i - $losingScore;
-    //                 if ($diffAtPoint >= $winningRule) {
-    //                     return [
-    //                         'error' => true,
-    //                         'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ. Set kết thúc sớm hơn tại $i - $losingScore."
-    //                     ];
-    //                 }
-    //             }
-    //         }
-    //         // Kết thúc tại maxPoints
-    //         else {
-    //             if (!($winningScore == $maxPoints && $winningScore > $losingScore)) {
-    //                 return [
-    //                     'error' => true,
-    //                     'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ với luật (tại $maxPoints)."
-    //                 ];
-    //             }
-
-    //             for ($i = $pointsToWinSet; $i < $maxPoints; $i++) {
-    //                 $diffAtPoint = $i - $losingScore;
-    //                 if ($diffAtPoint >= $winningRule) {
-    //                     return [
-    //                         'error' => true,
-    //                         'message' => "Set $setNumber: Điểm số $A - $B không hợp lệ. Set kết thúc sớm hơn tại $i - $losingScore."
-    //                     ];
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     if (!$winnerTeamId) {
-    //         return ['error' => true, 'message' => "Set $setNumber: Lỗi xác định người thắng."];
-    //     }
-
-    //     return ['error' => false, 'winner' => $winnerTeamId];
-    // }
     private function validateAllMatchSets($match, $rules)
     {
         $pointsToWinSet = $rules['points_to_win_set'] ?? 11;
@@ -2230,7 +2066,7 @@ class MatchesController extends Controller
                 // 3a. Tính toán vị trí của team trong bảng
                 $groupId = $match->group_id;
                 if (!$groupId) {
-                    throw new \Exception('Trận đấu không thuộc bảng nào');
+                    throw new Exception('Trận đấu không thuộc bảng nào');
                 }
 
                 // Lấy tất cả teams trong bảng này
@@ -2252,7 +2088,7 @@ class MatchesController extends Controller
                 // 3b. Tìm vị trí của winner_team trong bảng
                 $winnerRanking = $currentRankings->firstWhere('team_id', $winnerTeamId);
                 if (!$winnerRanking) {
-                    throw new \Exception('Không tìm thấy ranking của đội thắng');
+                    throw new Exception('Không tìm thấy ranking của đội thắng');
                 }
 
                 $rankInGroup = $currentRankings->search(function($r) use ($winnerTeamId) {
@@ -2357,7 +2193,7 @@ class MatchesController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             DB::rollBack();
             return ResponseHelper::error('Có lỗi xảy ra khi xử lý trận đấu', 500);
         }

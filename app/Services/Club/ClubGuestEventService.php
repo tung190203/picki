@@ -9,6 +9,7 @@ use App\Models\MiniTournament;
 use App\Models\Participant;
 use App\Models\Tournament;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Trigger club_guests dựa trên start_time của giải.
@@ -127,7 +128,7 @@ class ClubGuestEventService
      */
     public function markProcessed(MiniTournament|tournament $event): void
     {
-        if (\Schema::hasColumn($event->getTable(), 'club_guests_processed_at')) {
+        if (Schema::hasColumn($event->getTable(), 'club_guests_processed_at')) {
             $event->forceFill(['club_guests_processed_at' => now()])->save();
         }
     }

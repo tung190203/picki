@@ -11,6 +11,8 @@ use App\Services\Tournament\Scheduler\PartnerRotationScheduler;
 use App\Services\Tournament\Scheduler\MixedGenderScheduler;
 use App\Services\Tournament\Scheduler\RankPairingScheduler;
 use Illuminate\Support\Facades\DB;
+use App\Models\MiniTeam;
+use InvalidArgumentException;
 
 /**
  * Round Robin Scheduler Service.
@@ -40,7 +42,7 @@ class RoundRobinSchedulerService
     public function generatePartnerRotationSchedule(array $playerIds, string $matchType = self::MATCH_TYPE_SINGLE): array
     {
         if ($matchType === self::MATCH_TYPE_SINGLE) {
-            throw new \InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
+            throw new InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
         }
 
         $result = (new PartnerRotationScheduler())->generate($playerIds);
@@ -70,7 +72,7 @@ class RoundRobinSchedulerService
         bool $shuffle = true
     ): array {
         if ($matchType === self::MATCH_TYPE_SINGLE) {
-            throw new \InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
+            throw new InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
         }
 
         // Shuffle is handled by the controller before calling this method
@@ -101,7 +103,7 @@ class RoundRobinSchedulerService
         bool $shuffle = true
     ): array {
         if ($matchType === self::MATCH_TYPE_SINGLE) {
-            throw new \InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
+            throw new InvalidArgumentException('Round Robin chỉ hỗ trợ kèo đánh đôi.');
         }
 
         // Shuffle is handled by the controller before calling this method
@@ -328,7 +330,7 @@ class RoundRobinSchedulerService
      * @param  array  $userToParticipant  [user_id => participant_id]
      * @return int|null
      */
-    public function resolveParticipantId(?\App\Models\MiniTeam $team, array $userToParticipant): ?int
+    public function resolveParticipantId(?MiniTeam $team, array $userToParticipant): ?int
     {
         if (!$team || !$team->relationLoaded('members')) {
             return null;

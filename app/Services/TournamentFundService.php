@@ -21,6 +21,7 @@ use App\Notifications\TournamentPaymentConfirmedNotification;
 use App\Events\SuperAdmin\PaymentConfirmed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use App\Enums\PaymentStatusEnum;
 
 class TournamentFundService
 {
@@ -247,7 +248,7 @@ class TournamentFundService
             ->where('user_id', $user->id)
             ->first();
         if ($participant) {
-            $participant->update(['payment_status' => \App\Enums\PaymentStatusEnum::PAY_PENDING]);
+            $participant->update(['payment_status' => PaymentStatusEnum::PAY_PENDING]);
         }
 
         // Nếu có tournament fund collection, tạo contribution
@@ -285,7 +286,7 @@ class TournamentFundService
             ->where('user_id', $payment->user_id)
             ->first();
         if ($participant) {
-            $participant->update(['payment_status' => \App\Enums\PaymentStatusEnum::CONFIRMED]);
+            $participant->update(['payment_status' => PaymentStatusEnum::CONFIRMED]);
         }
 
         // Sync tournament fund contribution
@@ -320,7 +321,7 @@ class TournamentFundService
             ->where('user_id', $payment->user_id)
             ->first();
         if ($participant) {
-            $participant->update(['payment_status' => \App\Enums\PaymentStatusEnum::PENDING]);
+            $participant->update(['payment_status' => PaymentStatusEnum::PENDING]);
         }
 
         // Sync TournamentFundContribution
@@ -354,7 +355,7 @@ class TournamentFundService
             ]
         );
 
-        $participant->update(['payment_status' => \App\Enums\PaymentStatusEnum::CONFIRMED]);
+        $participant->update(['payment_status' => PaymentStatusEnum::CONFIRMED]);
 
         PaymentConfirmed::dispatch(
             $tournament->id,

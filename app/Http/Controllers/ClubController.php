@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ClubMemberRole;
 use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubMemberStatus;
 use App\Enums\ClubStatus;
 use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
@@ -20,13 +21,18 @@ use App\Http\Resources\Club\ClubListResource;
 use App\Http\Resources\ClubResource;
 use App\Http\Resources\Map\MapClubResource;
 use App\Models\Club\Club;
+use App\Models\Club\ClubChatConversation;
 use App\Models\User;
+use App\Services\BadgeService;
+use App\Services\Club\ClubAchievementLeaderboardService;
 use App\Services\Club\ClubDetailAssembler;
 use App\Services\Club\ClubLeaderboardService;
 use App\Services\Club\ClubService;
 use App\Services\GeocodingService;
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ClubController extends Controller
 {
@@ -87,7 +93,7 @@ class ClubController extends Controller
 
         try {
             $club = $this->clubService->createClub($request->validated(), $userId);
-            \App\Models\Club\ClubChatConversation::forClub($club->id, $club->name);
+            ClubChatConversation::forClub($club->id, $club->name);
 
             $message = $club->status === ClubStatus::Draft
                 ? 'Lưu bản nháp CLB thành công'
@@ -96,7 +102,7 @@ class ClubController extends Controller
             return ResponseHelper::success(new ClubResource($club), $message);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tạo câu lạc bộ', 400);
         }
     }
@@ -118,7 +124,7 @@ class ClubController extends Controller
 
         $userId = auth()->id();
 
-        if ($club->is_banned && !\App\Models\User::isSuperAdmin($userId)) {
+        if ($club->is_banned && !User::isSuperAdmin($userId)) {
             return ResponseHelper::error('CLB này tạm thời bị cấm truy cập', 403);
         }
 
@@ -136,8 +142,8 @@ class ClubController extends Controller
             return ResponseHelper::success(new ClubDetailResource($club), 'Lấy thông tin câu lạc bộ thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
-            \Log::error('ClubController::show error', [
+        } catch (Exception $e) {
+            Log::error('ClubController::show error', [
                 'club_id' => $clubId,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
@@ -177,7 +183,7 @@ class ClubController extends Controller
             return ResponseHelper::success(new ClubResource($club), 'Cập nhật câu lạc bộ thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật câu lạc bộ', 400);
         }
     }
@@ -196,7 +202,7 @@ class ClubController extends Controller
             return ResponseHelper::success([], 'Xóa câu lạc bộ thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi xóa câu lạc bộ', 403);
         }
     }
@@ -218,7 +224,7 @@ class ClubController extends Controller
             );
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi khôi phục câu lạc bộ', 403);
         }
     }
@@ -246,7 +252,7 @@ class ClubController extends Controller
             return ResponseHelper::success([], 'Bạn đã rời CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi rời câu lạc bộ', 400);
         }
     }
@@ -268,7 +274,7 @@ class ClubController extends Controller
         ])->whereHas('members', function ($q) use ($userId, $staffRoles) {
             $q->where('user_id', $userId)
               ->where('membership_status', ClubMembershipStatus::Joined)
-              ->where('status', \App\Enums\ClubMemberStatus::Active)
+              ->where('status', ClubMemberStatus::Active)
               ->whereIn('role', $staffRoles);
         });
 
@@ -352,7 +358,7 @@ class ClubController extends Controller
             return ResponseHelper::success($result, 'Cập nhật thông tin quỹ CLB thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi cập nhật quỹ câu lạc bộ', 404);
         }
     }
@@ -410,7 +416,7 @@ class ClubController extends Controller
         $perPage = (int) $request->input('per_page', 50);
 
         if ($type === 'achievement') {
-            $achievementService = app(\App\Services\Club\ClubAchievementLeaderboardService::class);
+            $achievementService = app(ClubAchievementLeaderboardService::class);
             $rankedLeaderboard = $achievementService->getLeaderboard($club, $subType, $timeFrame);
 
             $total = $rankedLeaderboard->count();
@@ -465,7 +471,7 @@ class ClubController extends Controller
         if ($pageUsers->isNotEmpty()) {
             request()->attributes->set(
                 'batch_badges',
-                app(\App\Services\BadgeService::class)->getBatchUserBadges($pageUsers->pluck('id')->all())
+                app(BadgeService::class)->getBatchUserBadges($pageUsers->pluck('id')->all())
             );
         }
 

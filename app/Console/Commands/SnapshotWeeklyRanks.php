@@ -8,6 +8,7 @@ use App\Models\WeeklyRank;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use App\Models\SystemSetting;
 
 class SnapshotWeeklyRanks extends Command
 {
@@ -29,7 +30,7 @@ class SnapshotWeeklyRanks extends Command
         $lastSunday = Carbon::now()->subWeek()->startOfWeek(Carbon::SUNDAY)->endOfDay();
 
         // Get all ranked users
-        $rankingMatches = (int) \App\Models\SystemSetting::where('key', 'ranking_matches')->first()?->value ?: 10;
+        $rankingMatches = (int) SystemSetting::where('key', 'ranking_matches')->first()?->value ?: 10;
         $excludedEmail = 'vrplus2018@gmail.com';
 
         $rankedUsers = DB::table('user_sport')

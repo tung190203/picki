@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Exceptions\BusinessException;
+use Carbon\Carbon;
 
 class AdminPushNotificationService
 {
@@ -80,7 +82,7 @@ class AdminPushNotificationService
                 'recipient_config' => $data['recipient_config'] ?? [],
                 'estimated_recipient_count' => 0,
                 'send_type' => $sendType->value,
-                'scheduled_at' => isset($data['scheduled_at']) ? \Carbon\Carbon::parse($data['scheduled_at']) : null,
+                'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
                 'status' => $initialStatus->value,
             ]);
 
@@ -128,7 +130,7 @@ class AdminPushNotificationService
             ->count();
 
         if ($devicesCount === 0) {
-            throw new \App\Exceptions\BusinessException(
+            throw new BusinessException(
                 'Tài khoản admin chưa đăng ký thiết bị để nhận thông báo thử.',
                 422
             );

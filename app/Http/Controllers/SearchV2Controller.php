@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ClubMembershipStatus;
+use App\Enums\ClubStatus;
 use App\Helpers\ResponseHelper;
 use App\Http\Requests\SearchRequest;
 use App\Http\Resources\Map\MapClubResource;
@@ -12,9 +14,10 @@ use App\Http\Resources\Map\MapUserResource;
 use App\Http\Resources\Search\SuggestClubResource;
 use App\Http\Resources\Search\SuggestUserResource;
 use App\Models\Club\Club;
+use App\Models\Club\ClubGuestProfile;
 use App\Models\CompetitionLocation;
-use App\Services\User\UserSuggestService;
 use App\Models\MiniTournament;
+use App\Models\Sport;
 use App\Models\Tournament;
 use App\Models\User;
 use App\Services\Club\ClubSearchEnricher;
@@ -23,8 +26,13 @@ use App\Services\Search\SearchOrganizerEnricher;
 use App\Services\SearchCacheService;
 use App\Services\SearchFilterConfig;
 use App\Services\SearchV2Service;
+use App\Services\User\UserSuggestService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Throwable;
 
 class SearchV2Controller extends Controller
 {
@@ -146,7 +154,7 @@ class SearchV2Controller extends Controller
                 ->filter($filters)
                 ->applyCourtSubTab($subTab),
 
-            default => throw new \InvalidArgumentException("Unknown tab: {$tab}"),
+            default => throw new InvalidArgumentException("Unknown tab: {$tab}"),
         };
 
         // Sub-tab filter & sort
@@ -263,11 +271,11 @@ class SearchV2Controller extends Controller
 
     private function buildClubQuery(?int $userId, array $filters, string $subTab = 'all')
     {
-        $isSuperAdmin = $userId && \App\Models\User::isSuperAdmin($userId);
+        $isSuperAdmin = $userId && User::isSuperAdmin($userId);
 
         $query = Club::withSearchRelations($userId)
             ->with(['creator', 'members'])
-            ->when(!$isSuperAdmin, fn($q) => $q->where('status', '!=', \App\Enums\ClubStatus::Suspended))
+            ->when(!$isSuperAdmin, fn($q) => $q->where('status', '!=', ClubStatus::Suspended))
             ->where(function ($q) use ($userId, $isSuperAdmin, $subTab) {
                 $q->where('is_public', true);
 
@@ -277,7 +285,7 @@ class SearchV2Controller extends Controller
                     } else {
                         $q->orWhereHas('members', function ($m) use ($userId) {
                             $m->where('user_id', $userId)
-                                ->where('membership_status', \App\Enums\ClubMembershipStatus::Joined->value);
+                                ->where('membership_status', ClubMembershipStatus::Joined->value);
                         });
                     }
                 }
@@ -320,11 +328,11 @@ class SearchV2Controller extends Controller
      */
     private function getUserVnduprScore(int $userId): ?float
     {
-        $user = \App\Models\User::find($userId);
+        $user = User::find($userId);
         if (!$user) {
             return null;
         }
-        $score = $user->vnduprScoresBySport(\App\Models\Sport::PICKLEBALL_ID)->max('score_value');
+        $score = $user->vnduprScoresBySport(Sport::PICKLEBALL_ID)->max('score_value');
         return $score !== null ? (float) $score : null;
     }
 
@@ -389,7 +397,7 @@ class SearchV2Controller extends Controller
         ];
     }
 
-    private function suggestResponse(?int $userId, array $params): \Illuminate\Http\JsonResponse
+    private function suggestResponse(?int $userId, array $params): JsonResponse
     {
         $lat = $params['lat'] ?? null;
         $lng = $params['lng'] ?? null;
@@ -433,7 +441,7 @@ class SearchV2Controller extends Controller
      * Suggest users for TAB_USER sub_tab=suggest.
      * Returns 3 groups: played_tournament, same_club, nearby.
      */
-    private function suggestUserResponse(?int $userId, array $params): \Illuminate\Http\JsonResponse
+    private function suggestUserResponse(?int $userId, array $params): JsonResponse
     {
         $lat = $params['lat'] ?? null;
         $lng = $params['lng'] ?? null;
@@ -441,7 +449,7 @@ class SearchV2Controller extends Controller
         // ponytail: FE không luôn gửi anchor. Fallback về lat/lng của user đang login
         // để nhóm "nearby" vẫn hoạt động khi user chưa cấp GPS hoặc cache stale.
         if (($lat === null || $lng === null) && $userId) {
-            $authUser = \App\Models\User::find($userId);
+            $authUser = User::find($userId);
             if ($authUser) {
                 $lat = $lat ?? ($authUser->latitude !== null ? (float) $authUser->latitude : null);
                 $lng = $lng ?? ($authUser->longitude !== null ? (float) $authUser->longitude : null);
@@ -496,7 +504,7 @@ class SearchV2Controller extends Controller
         ], 'Tìm kiếm thành công', 200);
     }
 
-    private function mapResponse($query, string $tab, array $params): \Illuminate\Http\JsonResponse
+    private function mapResponse($query, string $tab, array $params): JsonResponse
     {
         // map_mode: với kèo đấu / giải đấu chỉ trả về các mục có sân đấu đầy đủ lat/lng
         // (không trả về trong data và không tính vào meta.total).
@@ -545,7 +553,7 @@ class SearchV2Controller extends Controller
         ], 'Tìm kiếm bản đồ thành công', 200);
     }
 
-    private function timelineWeekResponse($query, string $tab, array $params): \Illuminate\Http\JsonResponse
+    private function timelineWeekResponse($query, string $tab, array $params): JsonResponse
     {
         $userId = Auth::check() ? Auth::id() : null;
 
@@ -690,7 +698,7 @@ class SearchV2Controller extends Controller
      */
     private function buildVirtualMemberArrays(int $clubId, ?string $keyword): array
     {
-        $query = \App\Models\Club\ClubGuestProfile::with('user')
+        $query = ClubGuestProfile::with('user')
             ->where('club_id', $clubId)
             ->whereHas('user');
         if (!empty($keyword)) {
@@ -739,7 +747,7 @@ class SearchV2Controller extends Controller
     {
         try {
             $this->cacheService->logSearch($userId, $tab, $keyword, $filters, $subTab, $resultCount);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // Don't fail the search request if logging fails
         }
     }
@@ -757,13 +765,13 @@ class SearchV2Controller extends Controller
         if ($tab === SearchFilterConfig::TAB_MATCH) {
             $ids = $items->pluck('id')->all();
 
-            $joinedIds = \App\Models\MiniTournament::whereIn('id', $ids)
+            $joinedIds = MiniTournament::whereIn('id', $ids)
                 ->whereHas('participants', fn($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
 
-            $registeredIds = \App\Models\MiniTournament::whereIn('id', $ids)
+            $registeredIds = MiniTournament::whereIn('id', $ids)
                 ->whereHas('participants', fn($p) => $p->where('user_id', $userId))
                 ->pluck('id')
                 ->flip()
@@ -778,13 +786,13 @@ class SearchV2Controller extends Controller
         if ($tab === SearchFilterConfig::TAB_TOURNAMENT) {
             $ids = $items->pluck('id')->all();
 
-            $joinedIds = \App\Models\Tournament::whereIn('id', $ids)
+            $joinedIds = Tournament::whereIn('id', $ids)
                 ->whereHas('participants', fn($p) => $p->where('user_id', $userId)->where('is_confirmed', 1))
                 ->pluck('id')
                 ->flip()
                 ->toArray();
 
-            $registeredIds = \App\Models\Tournament::whereIn('id', $ids)
+            $registeredIds = Tournament::whereIn('id', $ids)
                 ->whereHas('participants', fn($p) => $p->where('user_id', $userId))
                 ->pluck('id')
                 ->flip()
@@ -820,7 +828,7 @@ class SearchV2Controller extends Controller
         $suitLevelUserScore = request()->attributes->get('suit_level_user_score');
 
         // Lấy underlying collection (hỗ trợ cả Eloquent Collection và Paginator->getCollection)
-        $collection = $items instanceof \Illuminate\Pagination\AbstractPaginator
+        $collection = $items instanceof AbstractPaginator
             ? $items->getCollection()
             : $items;
 
@@ -836,7 +844,7 @@ class SearchV2Controller extends Controller
         $subTab = request()->query('sub_tab');
         if ($subTab === 'suit_level' && $suitLevelUserScore !== null) {
             $sorted = ClubSearchEnricher::sortByScoreMatch($collection);
-            if ($items instanceof \Illuminate\Pagination\AbstractPaginator) {
+            if ($items instanceof AbstractPaginator) {
                 $items->setCollection($sorted);
             } else {
                 // Replace contents in-place bằng cách clear + refill để giữ reference
@@ -854,7 +862,7 @@ class SearchV2Controller extends Controller
      */
     private function enrichTournamentResults($items): void
     {
-        $collection = $items instanceof \Illuminate\Pagination\AbstractPaginator
+        $collection = $items instanceof AbstractPaginator
             ? $items->getCollection()
             : $items;
 

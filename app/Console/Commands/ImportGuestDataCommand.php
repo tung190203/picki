@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Models\Team;
+use Exception;
 
 class ImportGuestDataCommand extends Command
 {
@@ -194,7 +196,7 @@ class ImportGuestDataCommand extends Command
                     $this->info("    [CREATE] User ID $id: " . ($filteredData['phone'] ?: $filteredData['email'] ?? 'unknown'));
                     $created++;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("  [ERROR] Failed to import user ID $id: " . $e->getMessage());
                 Log::error("Guest import failed for user $id", ['error' => $e->getMessage()]);
                 $skipped++;
@@ -216,7 +218,7 @@ class ImportGuestDataCommand extends Command
             return ['created' => count($teams), 'updated' => 0, 'skipped' => 0];
         }
 
-        $fillable = (new \App\Models\Team())->getFillable();
+        $fillable = (new Team())->getFillable();
         $fillable[] = 'id';
 
         foreach ($teams as $teamData) {
@@ -229,7 +231,7 @@ class ImportGuestDataCommand extends Command
             $filteredData = array_intersect_key($teamData, array_flip($fillable));
 
             try {
-                $existing = \App\Models\Team::find($id);
+                $existing = Team::find($id);
                 if ($existing) {
                     $existing->update($filteredData);
                     $updated++;
@@ -238,7 +240,7 @@ class ImportGuestDataCommand extends Command
                     DB::table('teams')->insertOrIgnore($filteredData);
                     $created++;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("  [ERROR] Failed to import team ID $id: " . $e->getMessage());
                 Log::error("Guest import failed for team $id", ['error' => $e->getMessage()]);
                 $skipped++;
@@ -289,7 +291,7 @@ class ImportGuestDataCommand extends Command
                     DB::table('participants')->insertOrIgnore($filteredData);
                     $created++;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("  [ERROR] Failed to import participant ID $id: " . $e->getMessage());
                 Log::error("Guest import failed for participant $id", ['error' => $e->getMessage()]);
                 $skipped++;
@@ -347,7 +349,7 @@ class ImportGuestDataCommand extends Command
                     TournamentParticipantPayment::create($filteredData);
                     $created++;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("  [ERROR] Failed to import payment ID $id: " . $e->getMessage());
                 Log::error("Guest import failed for payment $id", ['error' => $e->getMessage()]);
                 $skipped++;
@@ -391,7 +393,7 @@ class ImportGuestDataCommand extends Command
 
             // Check if team_id exists, if not skip
             $teamId = $filteredData['team_id'] ?? null;
-            if ($teamId && !\App\Models\Team::find($teamId)) {
+            if ($teamId && !Team::find($teamId)) {
                 $this->warn("    [SKIP] Team ID $teamId not found, skipping team member ID $id");
                 $skipped++;
                 continue;
@@ -413,7 +415,7 @@ class ImportGuestDataCommand extends Command
                     TeamMember::create($filteredData);
                     $created++;
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $this->error("  [ERROR] Failed to import team member ID $id: " . $e->getMessage());
                 Log::error("Guest import failed for team member $id", ['error' => $e->getMessage()]);
                 $skipped++;

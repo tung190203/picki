@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\Club;
 
+use App\Enums\ClubMembershipStatus;
+use App\Exceptions\BusinessException;
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
-use App\Exceptions\BusinessException;
 use App\Http\Requests\Club\ApproveJoinRequestRequest;
 use App\Http\Requests\Club\GetJoinRequestsRequest;
 use App\Http\Requests\Club\RejectJoinRequestRequest;
@@ -15,6 +16,7 @@ use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\User;
 use App\Services\Club\ClubJoinRequestService;
+use Exception;
 use Illuminate\Http\Request;
 
 class ClubJoinRequestController extends Controller
@@ -68,7 +70,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success(new ClubMemberResource($member), 'Yêu cầu tham gia đã được gửi', 201);
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi gửi yêu cầu tham gia', 409);
         }
     }
@@ -101,7 +103,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success('Yêu cầu đã được hủy');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi hủy yêu cầu', 404);
         }
     }
@@ -118,7 +120,7 @@ class ClubJoinRequestController extends Controller
         if (!empty($request->input('user_id'))) {
             $member = ClubMember::where('club_id', $clubId)
                 ->where('user_id', $request->input('user_id'))
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Pending)
+                ->where('membership_status', ClubMembershipStatus::Pending)
                 ->first();
 
             if (!$member) {
@@ -130,7 +132,7 @@ class ClubJoinRequestController extends Controller
             }
 
             $member = ClubMember::where('club_id', $clubId)
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Pending)
+                ->where('membership_status', ClubMembershipStatus::Pending)
                 ->find($requestId);
 
             if (!$member) {
@@ -147,7 +149,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success(new ClubMemberResource($member), 'Yêu cầu đã được duyệt');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi duyệt yêu cầu', 403);
         }
     }
@@ -164,7 +166,7 @@ class ClubJoinRequestController extends Controller
         if (!empty($request->input('user_id'))) {
             $member = ClubMember::where('club_id', $clubId)
                 ->where('user_id', $request->input('user_id'))
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Pending)
+                ->where('membership_status', ClubMembershipStatus::Pending)
                 ->first();
 
             if (!$member) {
@@ -176,7 +178,7 @@ class ClubJoinRequestController extends Controller
             }
 
             $member = ClubMember::where('club_id', $clubId)
-                ->where('membership_status', \App\Enums\ClubMembershipStatus::Pending)
+                ->where('membership_status', ClubMembershipStatus::Pending)
                 ->find($requestId);
 
             if (!$member) {
@@ -189,7 +191,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success([], 'Yêu cầu đã bị từ chối');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi từ chối yêu cầu', 403);
         }
     }
@@ -230,7 +232,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success(new ClubMemberResource($member), 'Bạn đã tham gia CLB thành công');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi tham gia CLB', 404);
         }
     }
@@ -252,7 +254,7 @@ class ClubJoinRequestController extends Controller
             return ResponseHelper::success('Đã từ chối lời mời tham gia CLB');
         } catch (BusinessException $e) {
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi từ chối lời mời', 404);
         }
     }

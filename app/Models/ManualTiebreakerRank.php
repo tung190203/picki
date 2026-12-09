@@ -56,6 +56,6 @@ class ManualTiebreakerRank extends Model
 
     public function setByUser()
     {
-        return $this->belongsTo(\App\Models\User::class, 'set_by_user_id');
+        return $this->belongsTo(User::class, 'set_by_user_id');
     }
 }

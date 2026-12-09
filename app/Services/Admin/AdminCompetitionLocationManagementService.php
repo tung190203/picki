@@ -10,6 +10,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class AdminCompetitionLocationManagementService
 {
@@ -48,7 +49,7 @@ class AdminCompetitionLocationManagementService
     public function updateStatus(CompetitionLocation $location, string $status): CompetitionLocation
     {
         if (!in_array($status, ['active', 'banned'], true)) {
-            throw new \InvalidArgumentException("Invalid status value: {$status}. Allowed: active, banned.");
+            throw new InvalidArgumentException("Invalid status value: {$status}. Allowed: active, banned.");
         }
 
         $location->status = $status;

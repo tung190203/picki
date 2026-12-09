@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use InvalidArgumentException;
+use App\Services\TournamentScoringTypeInferrer;
 
 class TournamentType extends Model
 {
@@ -123,7 +125,7 @@ class TournamentType extends Model
     public static function createWithFormat(int $tournamentId, int $format, array $customConfig = []): self
     {
         if (!in_array($format, self::getFormats())) {
-            throw new \InvalidArgumentException("Invalid format: {$format}");
+            throw new InvalidArgumentException("Invalid format: {$format}");
         }
 
         $specConfig = $customConfig['format_specific_config'] ?? [];
@@ -474,7 +476,7 @@ class TournamentType extends Model
             return (string) $ruleConfig['scoring_type'];
         }
         $ppt = (int) ($this->tournament?->player_per_team ?? 2);
-        return app(\App\Services\TournamentScoringTypeInferrer::class)->inferScoringType($ppt);
+        return app(TournamentScoringTypeInferrer::class)->inferScoringType($ppt);
     }
 
     public function getSetsPerMatch(): int

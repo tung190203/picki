@@ -3,6 +3,7 @@
 namespace App\Enums;
 
 use Carbon\Carbon;
+use Exception;
 
 enum RecurringType: string
 {
@@ -46,7 +47,7 @@ enum RecurringType: string
                         'year' => $date->year,
                     ];
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 continue;
             }
         }
