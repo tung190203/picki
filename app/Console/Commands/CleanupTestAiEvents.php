@@ -99,6 +99,7 @@ class CleanupTestAiEvents extends Command
                 ['Kèo đấu (mini_tournaments) đã xoá', $stats['mini_tournaments_deleted']],
                 ['Cup/Star CLB (user_achievements) đã gỡ', $stats['achievements_deleted']],
                 ['Lịch sử VNDUPR (vndupr_history) đã xoá', $stats['vndupr_history_deleted']],
+                ['Lịch sử VNDUPR trận thật sau đó đã khớp lại', $stats['vndupr_history_rechained']],
                 ['Điểm VNDUPR user thật đã hoàn lại', $stats['vndupr_scores_reverted']],
                 ['user_sport.total_matches đã tính lại', $stats['total_matches_recalculated']],
                 ['club_guests đã cập nhật / gỡ', $stats['club_guests_cleaned']],
@@ -250,8 +251,10 @@ class CleanupTestAiEvents extends Command
             $vnduprRows = $vnduprQuery->get();
         }
 
-        // Tính tổng delta VNDUPR theo (user_id, sport_id) để hoàn lại chính xác
+        // Tính tổng delta VNDUPR theo (user_id, sport_id) và lưu chi tiết từng dòng bị xoá
+        // để dịch lại (re-chain) các dòng vndupr_history thật đánh SAU trận test cho khớp liên tục.
         $vnduprDeltaByUserSport = [];
+        $deletedVnduprEntriesByUserSport = [];
         foreach ($vnduprRows as $row) {
             $sportId = 1;
             if ($row->match_id && isset($matchToSportMap[$row->match_id])) {
@@ -265,6 +268,12 @@ class CleanupTestAiEvents extends Command
             $key = $row->user_id . ':' . $sportId;
             $delta = (float) $row->score_after - (float) $row->score_before;
             $vnduprDeltaByUserSport[$key] = ($vnduprDeltaByUserSport[$key] ?? 0.0) + $delta;
+            if (abs($delta) >= 0.0001) {
+                $deletedVnduprEntriesByUserSport[$key][] = [
+                    'id' => (int) $row->id,
+                    'delta' => $delta,
+                ];
+            }
         }
 
         // Tìm tất cả user_achievements (cup/star CLB) thuộc các giải/kèo test
@@ -361,6 +370,7 @@ class CleanupTestAiEvents extends Command
             'mini_team_ids' => $miniTeamIds,
             'vndupr_history_ids' => $vnduprRows->pluck('id')->all(),
             'vndupr_delta_by_user_sport' => $vnduprDeltaByUserSport,
+            'deleted_vndupr_entries_by_user_sport' => $deletedVnduprEntriesByUserSport,
             'achievements' => $achievements,
             'users_by_id' => $usersById,
             'real_user_ids' => $realUserIds,
@@ -455,6 +465,7 @@ class CleanupTestAiEvents extends Command
             'mini_tournaments_deleted' => 0,
             'achievements_deleted' => 0,
             'vndupr_history_deleted' => 0,
+            'vndupr_history_rechained' => 0,
             'vndupr_scores_reverted' => 0,
             'total_matches_recalculated' => 0,
             'club_guests_cleaned' => 0,
@@ -500,6 +511,43 @@ class CleanupTestAiEvents extends Command
                     ->where('id', $scoreRow->id)
                     ->update(['score_value' => $reverted, 'updated_at' => now()]);
                 $stats['vndupr_scores_reverted']++;
+            }
+
+            // Dịch lại (re-chain) toàn bộ dòng vndupr_history thật đánh SAU các trận test của user này
+            // để biểu đồ lịch sử điểm nối tiếp mượt mà, không bị nhảy cóc.
+            $deletedEntries = $scope['deleted_vndupr_entries_by_user_sport'][$key] ?? [];
+            if (!empty($deletedEntries)) {
+                $minDeletedId = min(array_column($deletedEntries, 'id'));
+                $subsequentRows = DB::table('vndupr_history')
+                    ->where('user_id', $userId)
+                    ->where('id', '>', $minDeletedId)
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($subsequentRows as $subRow) {
+                    $subSportId = $this->resolveSportIdForHistoryRow($subRow);
+                    if ($subSportId !== $sportId) {
+                        continue;
+                    }
+
+                    $shift = 0.0;
+                    foreach ($deletedEntries as $delEntry) {
+                        if ((int) $subRow->id > $delEntry['id']) {
+                            $shift += $delEntry['delta'];
+                        }
+                    }
+
+                    if (abs($shift) >= 0.0001) {
+                        DB::table('vndupr_history')
+                            ->where('id', $subRow->id)
+                            ->update([
+                                'score_before' => max(0.0, round((float) $subRow->score_before - $shift, 3)),
+                                'score_after' => max(0.0, round((float) $subRow->score_after - $shift, 3)),
+                                'updated_at' => now(),
+                            ]);
+                        $stats['vndupr_history_rechained']++;
+                    }
+                }
             }
         }
 
@@ -782,6 +830,44 @@ class CleanupTestAiEvents extends Command
         foreach ($clubIds as $cid) {
             ClubActivityController::forgetClubContentCache($cid);
         }
+    }
+
+    private function resolveSportIdForHistoryRow(object $row): int
+    {
+        if (!empty($row->match_id)) {
+            $sportId = DB::table('matches as m')
+                ->join('tournament_types as tt', 'tt.id', '=', 'm.tournament_type_id')
+                ->join('tournaments as t', 't.id', '=', 'tt.tournament_id')
+                ->where('m.id', $row->match_id)
+                ->value('t.sport_id');
+            if ($sportId) {
+                return (int) $sportId;
+            }
+        }
+
+        if (!empty($row->match_stage_id) && Schema::hasTable('match_stages')) {
+            $sportId = DB::table('match_stages as ms')
+                ->join('matches as m', 'm.id', '=', 'ms.match_id')
+                ->join('tournament_types as tt', 'tt.id', '=', 'm.tournament_type_id')
+                ->join('tournaments as t', 't.id', '=', 'tt.tournament_id')
+                ->where('ms.id', $row->match_stage_id)
+                ->value('t.sport_id');
+            if ($sportId) {
+                return (int) $sportId;
+            }
+        }
+
+        if (!empty($row->mini_match_id)) {
+            $sportId = DB::table('mini_matches as mm')
+                ->join('mini_tournaments as mt', 'mt.id', '=', 'mm.mini_tournament_id')
+                ->where('mm.id', $row->mini_match_id)
+                ->value('mt.sport_id');
+            if ($sportId) {
+                return (int) $sportId;
+            }
+        }
+
+        return 1;
     }
 
     private function parseCsvIds(?string $raw): array
