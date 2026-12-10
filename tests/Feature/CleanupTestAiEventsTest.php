@@ -57,7 +57,7 @@ class CleanupTestAiEventsTest extends TestCase
         }
         DB::table('user_sport_scores')->updateOrInsert(
             ['user_sport_id' => $userSportId, 'score_type' => 'vndupr_score'],
-            ['score_value' => 3.650, 'created_at' => now(), 'updated_at' => now()]
+            ['score_value' => 3.700, 'created_at' => now(), 'updated_at' => now()]
         );
 
         // 1. Giải THẬT (không được đụng vào!)
@@ -83,7 +83,7 @@ class CleanupTestAiEventsTest extends TestCase
         DB::table('team_members')->insert([
             ['team_id' => $realTeam1->id, 'user_id' => $realUser->id, 'created_at' => now(), 'updated_at' => now()],
         ]);
-        Matches::create([
+        $realMatch = Matches::create([
             'tournament_type_id' => $realType->id,
             'home_team_id' => $realTeam1->id,
             'away_team_id' => $realTeam2->id,
@@ -148,8 +148,17 @@ class CleanupTestAiEventsTest extends TestCase
             'match_id' => $testMatch->id,
             'score_before' => 3.500,
             'score_after' => 3.650,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'created_at' => now()->subHours(2),
+            'updated_at' => now()->subHours(2),
+        ]);
+        // Trận THẬT đánh SAU trận test: 3.650 -> 3.700 (+0.050) -> sau rollback phải nối lại thành 3.500 -> 3.550
+        $subsequentRealHistoryId = DB::table('vndupr_history')->insertGetId([
+            'user_id' => $realUser->id,
+            'match_id' => $realMatch->id,
+            'score_before' => 3.650,
+            'score_after' => 3.700,
+            'created_at' => now()->subHour(),
+            'updated_at' => now()->subHour(),
         ]);
         $testCup = UserAchievement::create([
             'user_id' => $realUser->id,
@@ -229,12 +238,18 @@ class CleanupTestAiEventsTest extends TestCase
         $this->assertDatabaseHas('user_achievements', ['id' => $realCup->id]);
         $this->assertDatabaseHas('users', ['id' => $realUser->id]);
 
-        // Điểm VNDUPR user thật hoàn về đúng 3.500 & total_matches về đúng 1
+        // Điểm VNDUPR user thật hoàn về đúng 3.550 (3.500 gốc + 0.050 trận thật) & total_matches về đúng 1
         $revertedScore = (float) DB::table('user_sport_scores')
             ->where('user_sport_id', $userSportId)
             ->where('score_type', 'vndupr_score')
             ->value('score_value');
-        $this->assertEqualsWithDelta(3.500, $revertedScore, 0.001);
+        $this->assertEqualsWithDelta(3.550, $revertedScore, 0.001);
+
+        // Dòng vndupr_history của trận thật đánh SAU trận test cũng phải nối lại thành 3.500 -> 3.550
+        $rechainedRow = DB::table('vndupr_history')->where('id', $subsequentRealHistoryId)->first();
+        $this->assertNotNull($rechainedRow);
+        $this->assertEqualsWithDelta(3.500, (float) $rechainedRow->score_before, 0.001);
+        $this->assertEqualsWithDelta(3.550, (float) $rechainedRow->score_after, 0.001);
 
         $recomputedMatches = (int) DB::table('user_sport')
             ->where('id', $userSportId)
