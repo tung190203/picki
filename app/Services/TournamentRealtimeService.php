@@ -172,7 +172,7 @@ class TournamentRealtimeService
                 $compactOverall = [];
             }
 
-            event(new TournamentStandingsUpdated(
+            broadcast(new TournamentStandingsUpdated(
                 tournamentId: $tournamentId,
                 tournamentTypeId: (int) $type->id,
                 format: (int) $type->format,
@@ -182,7 +182,7 @@ class TournamentRealtimeService
                 groupRankings: $compactGroups,
                 overallRankings: $compactOverall,
                 truncated: $truncated,
-            ));
+            ))->toOthers();
         } catch (Throwable $e) {
             Log::warning('[TournamentRealtimeService] broadcastStandingsUpdated failed', [
                 'tournament_id' => $tournamentId,
@@ -223,7 +223,7 @@ class TournamentRealtimeService
             $matchPayload = $match ? $this->buildBracketMatchPayload($match, $isFinal) : null;
             $bracketMatchId = $matchPayload['match_id'] ?? ($match ? (int) $match->id : null);
 
-            event(new TournamentScheduleUpdated(
+            broadcast(new TournamentScheduleUpdated(
                 tournamentId: $tournamentId,
                 tournamentTypeId: $tournamentTypeId,
                 reason: $reason,
@@ -235,7 +235,7 @@ class TournamentRealtimeService
                 isFinal: $isFinal,
                 isTournamentCompleted: $isTournamentCompleted,
                 triggerMatchId: $match ? (int) $match->id : null,
-            ));
+            ))->toOthers();
         } catch (Throwable $e) {
             Log::warning('[TournamentRealtimeService] broadcastScheduleUpdated failed', [
                 'tournament_id' => $tournamentId,
