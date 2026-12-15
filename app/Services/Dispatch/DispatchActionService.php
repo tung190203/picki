@@ -31,12 +31,14 @@ class DispatchActionService
     ) {}
 
     /**
-     * Tạo mới (hoặc tìm) phiên điều phối cho 1 giải hoặc nhiều giải dùng chung sân.
+     * Tạo mới hoặc mở lại phiên điều phối đã tồn tại (idempotent theo bộ tournament_ids).
+     * Truyền $forceNew = true nếu muốn ép tạo phiên mới.
      * Tự động tạo sẵn Màn 1 TV (`courts_all`) theo SPEC Mục 8.
      */
-    public function createSession(array $tournamentIds, User $actor, ?string $name = null): DispatchSession
+    public function createSession(array $tournamentIds, User $actor, ?string $name = null, bool $forceNew = false): DispatchSession
     {
         $ids = array_values(array_unique(array_map('intval', $tournamentIds)));
+        sort($ids);
         $tournaments = Tournament::with(['courts', 'staff'])->whereIn('id', $ids)->get();
 
         if ($tournaments->isEmpty()) {
@@ -46,6 +48,13 @@ class DispatchActionService
         foreach ($tournaments as $t) {
             if (!$t->hasOrganizerOrStaff($actor->id) && !User::isAppAdmin($actor->id)) {
                 throw new RuntimeException('FORBIDDEN', 403);
+            }
+        }
+
+        if (!$forceNew) {
+            $existing = $this->findMatchingSession($ids);
+            if ($existing) {
+                return $existing->load('tvScreens');
             }
         }
 
@@ -85,8 +94,49 @@ class DispatchActionService
                 'display_mode' => DispatchTvScreen::MODE_COURTS_ALL,
             ]);
 
-            return $session->fresh(['tvScreens']);
+            return $session->load('tvScreens');
         });
+    }
+
+    /**
+     * Tìm phiên điều phối mới nhất khớp đúng bộ tournament_ids (đã sắp xếp).
+     */
+    public function findMatchingSession(array $sortedTournamentIds): ?DispatchSession
+    {
+        $candidates = DispatchSession::query()
+            ->whereJsonContains('tournament_ids', $sortedTournamentIds[0])
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($candidates as $s) {
+            $sIds = array_values(array_unique(array_map('intval', $s->tournament_ids ?? [])));
+            sort($sIds);
+            if ($sIds === $sortedTournamentIds) {
+                return $s;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Tìm phiên điều phối mới nhất có chứa tournamentId (dùng cho GET /api/dispatch/sessions?tournament_id=).
+     */
+    public function findSessionByTournament(int $tournamentId, User $actor): ?DispatchSession
+    {
+        $tournament = Tournament::with(['staff', 'courts'])->findOrFail($tournamentId);
+        $isAllowed = $tournament->hasOrganizerOrStaff($actor->id)
+            || $tournament->courts->contains('referee_user_id', $actor->id)
+            || User::isAppAdmin($actor->id);
+
+        if (!$isAllowed) {
+            throw new RuntimeException('FORBIDDEN', 403);
+        }
+
+        return DispatchSession::with('tvScreens')
+            ->whereJsonContains('tournament_ids', $tournamentId)
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**

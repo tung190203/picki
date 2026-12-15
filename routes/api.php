@@ -720,6 +720,7 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         // Màn điều phối giải (BTC Desktop/Tablet/Mobile, Trọng tài & Cấu hình TV)
         Route::prefix('dispatch')->group(function () {
             Route::post('/validate-score', [DispatchController::class, 'validateScore']);
+            Route::get('/sessions', [DispatchController::class, 'findSession']);
             Route::post('/sessions', [DispatchController::class, 'createSession']);
             Route::post('/sessions/{id}/simulate', [DispatchController::class, 'simulate']);
             Route::post('/sessions/{id}/apply', [DispatchController::class, 'applyScenario']);
