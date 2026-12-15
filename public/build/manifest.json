@@ -8,12 +8,12 @@
     "src": "public/login-icons/fingerprint.png"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BKCRCCwL.css",
+    "file": "assets/app-DmmzRpto.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-6FJL17Mu.js",
+    "file": "assets/app-Dyq4AzlT.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -25,8 +25,8 @@
       "resources/js/components/pages/admin/AdminBadgesPage.vue"
     ],
     "css": [
-      "assets/app-DlgX6SB5.css",
-      "assets/app-BKCRCCwL.css"
+      "assets/app-CFMdkRfa.css",
+      "assets/app-DmmzRpto.css"
     ],
     "assets": [
       "assets/face-id-BJ1jGPiu.png",
@@ -74,7 +74,7 @@
     "src": "resources/js/assets/images/splash-bg.png"
   },
   "resources/js/components/pages/admin/AdminBadgesPage.vue": {
-    "file": "assets/AdminBadgesPage-Dhf8V2rb.js",
+    "file": "assets/AdminBadgesPage-YQBliP5D.js",
     "name": "AdminBadgesPage",
     "src": "resources/js/components/pages/admin/AdminBadgesPage.vue",
     "isDynamicEntry": true,
@@ -82,11 +82,11 @@
       "resources/js/app.js"
     ],
     "css": [
-      "assets/app-BKCRCCwL.css"
+      "assets/app-DmmzRpto.css"
     ]
   },
   "resources/js/components/pages/admin/AdminBannersPage.vue": {
-    "file": "assets/AdminBannersPage-9INnIL4-.js",
+    "file": "assets/AdminBannersPage-Br4F2Fmu.js",
     "name": "AdminBannersPage",
     "src": "resources/js/components/pages/admin/AdminBannersPage.vue",
     "isDynamicEntry": true,
@@ -95,11 +95,11 @@
     ],
     "css": [
       "assets/AdminBannersPage-CLC-5RYv.css",
-      "assets/app-BKCRCCwL.css"
+      "assets/app-DmmzRpto.css"
     ]
   },
   "resources/js/components/pages/admin/AdminConfig.vue": {
-    "file": "assets/AdminConfig-CGRCP7oB.js",
+    "file": "assets/AdminConfig-CMfRIdE0.js",
     "name": "AdminConfig",
     "src": "resources/js/components/pages/admin/AdminConfig.vue",
     "isDynamicEntry": true,
@@ -108,11 +108,11 @@
     ],
     "css": [
       "assets/AdminConfig-AZYpLl2e.css",
-      "assets/app-BKCRCCwL.css"
+      "assets/app-DmmzRpto.css"
     ]
   },
   "resources/js/components/pages/admin/AdminModeration.vue": {
-    "file": "assets/AdminModeration-xOHSd73-.js",
+    "file": "assets/AdminModeration-CAgs4c_q.js",
     "name": "AdminModeration",
     "src": "resources/js/components/pages/admin/AdminModeration.vue",
     "isDynamicEntry": true,
@@ -121,11 +121,11 @@
     ],
     "css": [
       "assets/AdminModeration-CreYTOYP.css",
-      "assets/app-BKCRCCwL.css"
+      "assets/app-DmmzRpto.css"
     ]
   },
   "resources/js/components/pages/admin/AdminSponsorsPage.vue": {
-    "file": "assets/AdminSponsorsPage-BCJLfDoI.js",
+    "file": "assets/AdminSponsorsPage-FK_Sxbwb.js",
     "name": "AdminSponsorsPage",
     "src": "resources/js/components/pages/admin/AdminSponsorsPage.vue",
     "isDynamicEntry": true,
@@ -134,7 +134,7 @@
     ],
     "css": [
       "assets/AdminSponsorsPage-Dz5Jst0w.css",
-      "assets/app-BKCRCCwL.css"
+      "assets/app-DmmzRpto.css"
     ]
   }
 }
