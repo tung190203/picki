@@ -23,25 +23,48 @@ class DispatchController extends Controller
         private DispatchScoreValidator $scoreValidator,
     ) {}
 
+    public function findSession(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tournament_id' => 'required|integer|exists:tournaments,id',
+        ]);
+
+        try {
+            $session = $this->actionService->findSessionByTournament(
+                (int) $validated['tournament_id'],
+                $request->user()
+            );
+        } catch (RuntimeException $e) {
+            return $this->mapError($e);
+        }
+
+        return ResponseHelper::success($session, $session ? 'Tìm thấy phiên điều phối' : 'Chưa có phiên điều phối cho giải này');
+    }
+
     public function createSession(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'tournament_ids' => 'required|array|min:1',
             'tournament_ids.*' => 'required|integer|exists:tournaments,id',
             'name' => 'nullable|string|max:255',
+            'force_new' => 'sometimes|boolean',
         ]);
 
         try {
             $session = $this->actionService->createSession(
                 $validated['tournament_ids'],
                 $request->user(),
-                $validated['name'] ?? null
+                $validated['name'] ?? null,
+                (bool) ($validated['force_new'] ?? false)
             );
         } catch (RuntimeException $e) {
             return $this->mapError($e);
         }
 
-        return ResponseHelper::success($session, 'Tạo phiên điều phối thành công', 201);
+        $statusCode = $session->wasRecentlyCreated ? 201 : 200;
+        $msg = $session->wasRecentlyCreated ? 'Tạo phiên điều phối thành công' : 'Mở lại phiên điều phối hiện có';
+
+        return ResponseHelper::success($session, $msg, $statusCode);
     }
 
     public function simulate(Request $request, int $id): JsonResponse

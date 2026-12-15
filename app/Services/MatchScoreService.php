@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Events\DispatchSessionUpdated;
 use App\Events\MatchScorePublicUpdated;
 use App\Events\TournamentScoreUpdated;
+use App\Models\DispatchSession;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class MatchScoreService
 {
@@ -23,6 +26,22 @@ class MatchScoreService
             return;
         }
         event(new TournamentScoreUpdated($tournamentId, $match));
+
+        // Đồng bộ realtime sang màn Điều phối BTC & Màn hình TV nếu giải đang có phiên điều phối
+        try {
+            $session = DispatchSession::query()
+                ->whereJsonContains('tournament_ids', (int) $tournamentId)
+                ->orderByDesc('id')
+                ->first();
+            if ($session) {
+                broadcast(new DispatchSessionUpdated($session, 'score_updated', [
+                    'match_id' => $match->id,
+                    'live_status' => $match->live_status,
+                ]))->toOthers();
+            }
+        } catch (Throwable $e) {
+            // Không chặn luồng chấm điểm chính nếu broadcast điều phối gặp sự cố
+        }
     }
 
     public function startMatch(int $matchId, int $servingTeamId, int $userId, ?string $startedAt = null): array
