@@ -2,6 +2,7 @@
 
 namespace App\Services\Tournament;
 
+use App\Models\DispatchSession;
 use App\Models\Matches;
 use App\Models\Tournament;
 use App\Models\TournamentCourt;
@@ -48,7 +49,30 @@ class RefereeMatchService
                 ->pluck('cnt', 'court_id')
             : collect();
 
-        return $tournaments->map(function (Tournament $t) use ($user, $waitingCounts) {
+        // Map mỗi tournament_id -> dispatch_session_id mới nhất (nếu giải đang bật điều phối)
+        $dispatchSessionMap = [];
+        $tournamentIds = $tournaments->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        if (!empty($tournamentIds)) {
+            $sessions = DispatchSession::query()
+                ->where(function ($q) use ($tournamentIds) {
+                    foreach ($tournamentIds as $tid) {
+                        $q->orWhereJsonContains('tournament_ids', $tid);
+                    }
+                })
+                ->orderByDesc('id')
+                ->get(['id', 'tournament_ids']);
+
+            foreach ($sessions as $s) {
+                foreach ($s->tournament_ids ?? [] as $tid) {
+                    $tidInt = (int) $tid;
+                    if (!isset($dispatchSessionMap[$tidInt])) {
+                        $dispatchSessionMap[$tidInt] = (int) $s->id;
+                    }
+                }
+            }
+        }
+
+        return $tournaments->map(function (Tournament $t) use ($user, $waitingCounts, $dispatchSessionMap) {
             $roles = $this->resolveUserRoleLabels($t, $user->id);
             $myCourts = $t->courts->map(fn (TournamentCourt $c) => [
                 'id' => $c->id,
@@ -69,6 +93,7 @@ class RefereeMatchService
                 'roles' => $roles,
                 'my_courts' => $myCourts,
                 'waiting_count' => $waitingCount,
+                'dispatch_session_id' => $dispatchSessionMap[(int) $t->id] ?? null,
             ];
         })->values();
     }
