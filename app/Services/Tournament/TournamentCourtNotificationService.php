@@ -144,6 +144,75 @@ class TournamentCourtNotificationService
         }
     }
 
+    /**
+     * SPEC Điều phối Mục 9: BTC gọi trận -> gửi VĐV 2 đội và trọng tài sân đó.
+     */
+    public function notifyMatchCalledToCourt(Matches $match, int $courtNo, string $code, ?int $refereeUserId): void
+    {
+        $match->loadMissing(['homeTeam.members', 'awayTeam.members']);
+        $teamA = $match->homeTeam?->name ?? 'Đội A';
+        $teamB = $match->awayTeam?->name ?? 'Đội B';
+        $body = "Mời vào Sân {$courtNo} · {$code} · {$teamA} – {$teamB}";
+
+        $recipients = collect();
+        foreach ([$match->homeTeam, $match->awayTeam] as $team) {
+            if ($team) {
+                $recipients = $recipients->merge($team->members->pluck('id'));
+            }
+        }
+        if ($refereeUserId) {
+            $recipients->push($refereeUserId);
+        }
+
+        foreach ($recipients->filter()->unique() as $userId) {
+            $this->dispatchPush((int) $userId, "Mời vào Sân {$courtNo}", $body, [
+                'type' => 'dispatch_match_called',
+                'match_id' => (string) $match->id,
+                'court_no' => (string) $courtNo,
+            ]);
+        }
+    }
+
+    /**
+     * SPEC Điều phối Mục 9: Trận lên vị trí thứ 2 trong hàng -> gửi VĐV 2 đội.
+     */
+    public function notifyMatchUpNextOnDeck(Matches $match, int $courtNo, string $estTime): void
+    {
+        $match->loadMissing(['homeTeam.members', 'awayTeam.members']);
+        $body = "Chuẩn bị: trận kế tiếp trên Sân {$courtNo}, dự kiến ~{$estTime}";
+
+        $recipients = collect();
+        foreach ([$match->homeTeam, $match->awayTeam] as $team) {
+            if ($team) {
+                $recipients = $recipients->merge($team->members->pluck('id'));
+            }
+        }
+
+        foreach ($recipients->filter()->unique() as $userId) {
+            $this->dispatchPush((int) $userId, 'Chuẩn bị vào sân', $body, [
+                'type' => 'dispatch_match_on_deck',
+                'match_id' => (string) $match->id,
+                'court_no' => (string) $courtNo,
+            ]);
+        }
+    }
+
+    /**
+     * SPEC Điều phối Mục 9: BTC đổi sân của trọng tài -> gửi trọng tài đó.
+     */
+    public function notifyDispatchRefereeCourtChanged(int $refereeUserId, int $courtNo, string $sessionName): void
+    {
+        $this->dispatchPush(
+            $refereeUserId,
+            "Chuyển sang Sân {$courtNo}",
+            "Bạn được chuyển sang Sân {$courtNo} ({$sessionName})",
+            [
+                'type' => 'dispatch_referee_court_changed',
+                'court_no' => (string) $courtNo,
+            ]
+        );
+    }
+
     private function dispatchPush(int $userId, string $title, string $body, array $data): void
     {
         try {

@@ -25,11 +25,11 @@ router.beforeEach((to, from, next) => {
   const publicPages = [
     "login", "register", "verify-email", "verify",
     "forgot-password", "reset-password", "login-success", "privacy-policy", "onboarding", 'complete-registration', 'verify-change-password', 'reset-password', 'tournament-landing',
-    'pairing-wheel', 'group-draw-wheel', 'public-live-score'
+    'pairing-wheel', 'group-draw-wheel', 'public-live-score', 'public-dispatch-tv'
   ];
 
   if (!loginToken) {
-    const onboardingWhitelist = ["onboarding", "privacy-policy", "tournament-landing", "tournament-detail", "pairing-wheel", "group-draw-wheel", "public-live-score"];
+    const onboardingWhitelist = ["onboarding", "privacy-policy", "tournament-landing", "tournament-detail", "pairing-wheel", "group-draw-wheel", "public-live-score", "public-dispatch-tv"];
 
     if (!hasSeenOnboarding && !onboardingWhitelist.includes(to.name)) {
       return next({ name: "onboarding", query: { redirect: to.fullPath }});
@@ -51,13 +51,13 @@ router.beforeEach((to, from, next) => {
 
   // Mandatory redirect to update-profile if user profile is incomplete or using default PickiUser name
   if (loginToken && isProfileIncomplete) {
-    const profileAllowedPages = ["complete-profile", "update-profile", "privacy-policy", "tournament-landing", "pairing-wheel", "group-draw-wheel", "public-live-score", "login-success"];
+    const profileAllowedPages = ["complete-profile", "update-profile", "privacy-policy", "tournament-landing", "pairing-wheel", "group-draw-wheel", "public-live-score", "public-dispatch-tv", "login-success"];
     if (!profileAllowedPages.includes(to.name)) {
       return next({ name: "update-profile" });
     }
   }
 
-  if (loginToken && publicPages.includes(to.name) && !["privacy-policy", "tournament-landing", "pairing-wheel", "group-draw-wheel", "public-live-score"].includes(to.name)) {
+  if (loginToken && publicPages.includes(to.name) && !["privacy-policy", "tournament-landing", "pairing-wheel", "group-draw-wheel", "public-live-score", "public-dispatch-tv"].includes(to.name)) {
     if (isProfileIncomplete) {
       return next({ name: "update-profile" });
     }
