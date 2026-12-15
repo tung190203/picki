@@ -2536,6 +2536,7 @@ class MatchesController extends Controller
             'status' => $match->status,
             'winner_id' => $match->winner_id,
             'is_final' => $isFinal,
+            'is_third_place' => (bool) $match->is_third_place,
             'court' => $match->court ?? $match->tournamentCourt?->sort_order,
             'court_id' => $match->court_id,
             'court_name' => $match->tournamentCourt?->name,
@@ -2604,6 +2605,7 @@ class MatchesController extends Controller
             'status' => $match->status,
             'winner_id' => $match->winner_id,
             'is_final' => $match->isFinal(),
+            'is_third_place' => (bool) $match->is_third_place,
             'stages' => $stages,
         ], 'Lấy stages thành công');
     }
