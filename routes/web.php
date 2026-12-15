@@ -44,6 +44,11 @@ Route::get('/live-score/{type}/{matchId}', function () {
     return view('app');
 })->where(['type' => 'tournament|mini', 'matchId' => '[0-9]+']);
 
+// Public TV display (Màn điều phối giải) - không cần đăng nhập
+Route::get('/tv/{slug}', function () {
+    return view('app');
+});
+
 /*
 |--------------------------------------------------------------------------
 | SPA catch-all

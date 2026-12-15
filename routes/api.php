@@ -57,6 +57,8 @@ use App\Http\Controllers\ClubController;
 use App\Http\Controllers\CompetitionLocationController;
 use App\Http\Controllers\CompetitionLocationYardController;
 use App\Http\Controllers\DeviceTokenController;
+use App\Http\Controllers\DispatchController;
+use App\Http\Controllers\DispatchTvController;
 use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FollowController;
 use App\Http\Controllers\FreeMatchController;
@@ -173,6 +175,9 @@ Route::prefix('live-score')->group(function () {
     // {type} = 'tournament' | 'mini'
     Route::get('/{type}/{matchId}', [PublicLiveScoreController::class, 'show']);
 });
+
+// Public TV Display (Màn điều phối giải — không cần đăng nhập, chỉ đọc)
+Route::get('/public/tv/{slug}', [DispatchTvController::class, 'publicShow']);
 
 // Màn chọn trận Livescore — cần đăng nhập (đây là màn BTC dùng).
 Route::middleware('auth:api')->prefix('livescore')->group(function () {
@@ -711,6 +716,36 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::get('/free-matches', [FreeMatchController::class, 'index']);
         Route::post('/free-matches', [FreeMatchController::class, 'store']);
         Route::patch('/free-matches/{id}', [FreeMatchController::class, 'update']);
+
+        // Màn điều phối giải (BTC Desktop/Tablet/Mobile, Trọng tài & Cấu hình TV)
+        Route::prefix('dispatch')->group(function () {
+            Route::post('/validate-score', [DispatchController::class, 'validateScore']);
+            Route::post('/sessions', [DispatchController::class, 'createSession']);
+            Route::post('/sessions/{id}/simulate', [DispatchController::class, 'simulate']);
+            Route::post('/sessions/{id}/apply', [DispatchController::class, 'applyScenario']);
+            Route::get('/sessions/{id}/board', [DispatchController::class, 'board']);
+            Route::get('/sessions/{id}/referee-court', [DispatchController::class, 'refereeCourt']);
+            Route::get('/sessions/{id}/logs', [DispatchController::class, 'logs']);
+
+            Route::post('/sessions/{id}/courts/{courtNo}/call-next', [DispatchController::class, 'callNext']);
+            Route::post('/sessions/{id}/courts/{courtNo}/announce', [DispatchController::class, 'announce']);
+
+            Route::post('/sessions/{id}/matches/{matchId}/move-up', [DispatchController::class, 'moveUp']);
+            Route::post('/sessions/{id}/matches/{matchId}/transfer-court', [DispatchController::class, 'transferCourt']);
+            Route::post('/sessions/{id}/matches/{matchId}/start', [DispatchController::class, 'startMatch']);
+            Route::post('/sessions/{id}/matches/{matchId}/score', [DispatchController::class, 'updateScore']);
+            Route::post('/sessions/{id}/matches/{matchId}/pause', [DispatchController::class, 'pauseMatch']);
+            Route::post('/sessions/{id}/matches/{matchId}/resume', [DispatchController::class, 'resumeMatch']);
+            Route::post('/sessions/{id}/matches/{matchId}/submit', [DispatchController::class, 'submitResult']);
+            Route::post('/sessions/{id}/matches/{matchId}/reopen', [DispatchController::class, 'reopenMatch']);
+            Route::post('/sessions/{id}/matches/{matchId}/confirm', [DispatchController::class, 'confirmMatch']);
+            Route::post('/sessions/{id}/confirm-all', [DispatchController::class, 'confirmAll']);
+
+            Route::get('/sessions/{id}/tv-screens', [DispatchTvController::class, 'index']);
+            Route::post('/sessions/{id}/tv-screens', [DispatchTvController::class, 'store']);
+            Route::patch('/tv-screens/{screenId}', [DispatchTvController::class, 'update']);
+            Route::delete('/tv-screens/{screenId}', [DispatchTvController::class, 'destroy']);
+        });
     });
 
     Route::prefix('participants')->group(function () {

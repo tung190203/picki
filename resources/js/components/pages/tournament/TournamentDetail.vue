@@ -649,6 +649,23 @@
                   </div>
                   <ChevronRightIcon class="w-5 h-5 text-gray-400" />
                 </div>
+                <div v-if="isCreator"
+                  class="border border-[#BBBFCC] rounded my-4 px-4 py-3 flex justify-between items-center cursor-pointer hover:shadow-md transition"
+                  @click="router.push({ name: 'tournament-dispatch', params: { id: tournament.id } })">
+                  <div class="flex items-center gap-3">
+                    <ScheduleIcon class="w-5 h-5 text-[#D72D36]" />
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <p class="font-medium">Điều phối giải &amp; Màn TV</p>
+                        <span class="px-1.5 py-px bg-[#D72D36] text-white text-[10px] font-bold rounded">MỚI</span>
+                      </div>
+                      <p class="text-xs text-gray-500 mt-0.5">
+                        Kịch bản xếp sân, gọi trận phát loa, chốt kết quả &amp; màn TV công khai
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRightIcon class="w-5 h-5 text-gray-400" />
+                </div>
                 <template v-for="type in tournament?.tournament_types" :key="type.id">
                   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 border-b pb-4"
                     :class="publicBracket == true ? 'mt-0' : 'mt-4'">
