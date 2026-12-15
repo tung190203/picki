@@ -51,6 +51,8 @@ import ToolsPage from '@/components/pages/tools/ToolsPage.vue'
 import LivescorePickerPage from '@/components/pages/tools/LivescorePickerPage.vue'
 import PublicLiveScorePage from '@/components/pages/live-score/PublicLiveScorePage.vue'
 import TournamentCourtBoardPage from '@/components/pages/tournament/TournamentCourtBoardPage.vue'
+import TournamentDispatchPage from '@/components/pages/dispatch/TournamentDispatchPage.vue'
+import DispatchTvPage from '@/components/pages/dispatch/DispatchTvPage.vue'
 import RefereeSelectTournamentsPage from '@/components/pages/tools/RefereeSelectTournamentsPage.vue'
 import RefereeMatchesPage from '@/components/pages/tools/RefereeMatchesPage.vue'
 import FreeMatchPage from '@/components/pages/tools/FreeMatchPage.vue'
@@ -523,6 +525,21 @@ export const route = [
     path: '/tournament-detail/:id/courts',
     name: 'tournament-court-board',
     component: TournamentCourtBoardPage
+  },
+  {
+    path: '/tournament-detail/:id/dispatch',
+    name: 'tournament-dispatch',
+    component: TournamentDispatchPage
+  },
+  {
+    path: '/tools/dispatch',
+    name: 'tools-dispatch',
+    component: TournamentDispatchPage
+  },
+  {
+    path: '/tv/:slug',
+    name: 'public-dispatch-tv',
+    component: DispatchTvPage
   },
   {
     path: '/pairing-wheel',

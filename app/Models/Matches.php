@@ -24,6 +24,12 @@ class Matches extends Model
         'leg',
         'referee_id',
         'leg_referee_id',
+        'submitted_by',
+        'submitted_at',
+        'confirmed_by',
+        'confirmed_at',
+        'dispatch_code',
+        'dispatch_note',
         'status',
         'is_bye',
         'is_loser_bracket',
@@ -40,6 +46,7 @@ class Matches extends Model
         'match_version',
         'live_status',
         'started_at',
+        'paused_at',
         'finished_at',
         'current_set',
         'serving_team_id',
@@ -55,7 +62,10 @@ class Matches extends Model
     protected $casts = [
         'court_id' => 'integer',
         'started_at' => 'datetime',
+        'paused_at' => 'datetime',
         'finished_at' => 'datetime',
+        'submitted_at' => 'datetime',
+        'confirmed_at' => 'datetime',
         'scheduled_at' => 'datetime',
         'priority_at' => 'datetime',
         'qualified_for_ranking' => 'boolean',
@@ -241,6 +251,8 @@ class Matches extends Model
 
     const STATUS_PENDING = 'pending';
 
+    const STATUS_PENDING_CONFIRMATION = 'pending_confirmation';
+
     const STATUS_COMPLETED = 'completed';
 
     const STATUS_DISPUTED = 'disputed';
@@ -248,6 +260,8 @@ class Matches extends Model
     const LIVE_STATUS_WAITING = 'waiting';
 
     const LIVE_STATUS_PLAYING = 'playing';
+
+    const LIVE_STATUS_PAUSED = 'paused';
 
     const LIVE_STATUS_TIMEOUT = 'timeout';
 
@@ -305,6 +319,16 @@ class Matches extends Model
     public function legReferee()
     {
         return $this->belongsTo(User::class, 'leg_referee_id');
+    }
+
+    public function submittedBy()
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function confirmedBy()
+    {
+        return $this->belongsTo(User::class, 'confirmed_by');
     }
 
     public function tournamentCourt()

@@ -57,9 +57,11 @@ const showChatWidget = computed(() => {
   const path = route.path || ''
   const name = route.name ? String(route.name) : ''
 
-  // 1. Ẩn ở tất cả các màn Admin
+  // 1. Ẩn ở tất cả các màn Admin & Màn hình TV công khai
   if (
     path.startsWith('/admin') ||
+    path.startsWith('/tv/') ||
+    name === 'public-dispatch-tv' ||
     route.meta?.requiresAdmin ||
     name.startsWith('admin.')
   ) {
