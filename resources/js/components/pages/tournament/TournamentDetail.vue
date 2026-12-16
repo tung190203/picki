@@ -618,11 +618,19 @@
                   <ChevronRightIcon class="w-5 h-5 text-gray-400" />
                 </div>
                 <div v-if="publicBracket == true || isCreator"
-                  class="border border-[#BBBFCC] rounded my-4 px-4 py-3 flex justify-between items-center cursor-pointer hover:shadow-md transition"
-                  @click="openBracketPage">
+                  class="border rounded my-4 px-4 py-3 flex justify-between items-center transition"
+                  :class="isBracketDisabled
+                    ? 'border-gray-200 bg-gray-50 opacity-55 cursor-not-allowed'
+                    : 'border-[#BBBFCC] cursor-pointer hover:shadow-md'"
+                  @click="!isBracketDisabled && openBracketPage()">
                   <div class="flex items-center gap-3">
-                    <ScheduleIcon class="w-5 h-5" />
-                    <p>Sơ đồ thi đấu</p>
+                    <ScheduleIcon class="w-5 h-5" :class="isBracketDisabled ? 'text-gray-400' : ''" />
+                    <div>
+                      <p :class="isBracketDisabled ? 'text-gray-500' : ''">Sơ đồ thi đấu</p>
+                      <p v-if="isBracketDisabled" class="text-xs text-gray-400 mt-0.5">
+                        Cần sắp xếp bảng thi đấu trước khi mở sơ đồ
+                      </p>
+                    </div>
                   </div>
                   <ChevronRightIcon class="w-5 h-5 text-gray-400" />
                 </div>
@@ -630,11 +638,10 @@
                   class="border border-[#BBBFCC] rounded my-4 px-4 py-3 flex justify-between items-center cursor-pointer hover:shadow-md transition"
                   @click="openCourtBoardPage">
                   <div class="flex items-center gap-3">
-                    <ScheduleIcon class="w-5 h-5 text-[#0B7A4B]" />
+                    <Squares2X2Icon class="w-5 h-5 text-[#0B7A4B]" />
                     <div>
                       <div class="flex items-center gap-2">
                         <p class="font-medium">Sân &amp; trọng tài</p>
-                        <span class="px-1.5 py-px bg-[#1D6FE0] text-white text-[10px] font-bold rounded">MỚI</span>
                       </div>
                       <p v-if="courtBoardSummary" class="text-xs text-gray-500 mt-0.5">
                         <template v-if="courtBoardSummary.courtsCount === 0">Chưa khai báo sân</template>
@@ -653,11 +660,10 @@
                   class="border border-[#BBBFCC] rounded my-4 px-4 py-3 flex justify-between items-center cursor-pointer hover:shadow-md transition"
                   @click="router.push({ name: 'tournament-dispatch', params: { id: tournament.id } })">
                   <div class="flex items-center gap-3">
-                    <ScheduleIcon class="w-5 h-5 text-[#D72D36]" />
+                    <TvIcon class="w-5 h-5 text-[#D72D36]" />
                     <div>
                       <div class="flex items-center gap-2">
                         <p class="font-medium">Điều phối giải &amp; Màn TV</p>
-                        <span class="px-1.5 py-px bg-[#D72D36] text-white text-[10px] font-bold rounded">MỚI</span>
                       </div>
                       <p class="text-xs text-gray-500 mt-0.5">
                         Kịch bản xếp sân, gọi trận phát loa, chốt kết quả &amp; màn TV công khai
@@ -667,44 +673,90 @@
                   <ChevronRightIcon class="w-5 h-5 text-gray-400" />
                 </div>
                 <template v-for="type in tournament?.tournament_types" :key="type.id">
-                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 border-b pb-4"
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 items-stretch border-b pb-4"
                     :class="publicBracket == true ? 'mt-0' : 'mt-4'">
                     <div v-if="type.format == 1"
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col space-y-2 items-center justify-center">
-                      <p class="font-semibold">{{ type.format_specific_config[0]?.pool_stage?.number_competing_teams }}
-                      </p>
-                      <p class="text-xs">Bảng đấu</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1.5 items-center justify-center text-center">
+                      <p class="font-bold text-base text-[#111827]">{{ type.format_specific_config[0]?.pool_stage?.number_competing_teams }}</p>
+                      <p class="text-xs text-gray-500">Bảng đấu</p>
                     </div>
                     <div v-if="type.format == 1"
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col space-y-2 items-center justify-center">
-                      <p class="font-semibold">{{ type.format_specific_config[0]?.pool_stage?.num_advancing_teams }}</p>
-                      <p class="text-xs">Đội vào vòng loại mỗi bảng</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1.5 items-center justify-center text-center">
+                      <p class="font-bold text-base text-[#111827]">{{ type.format_specific_config[0]?.pool_stage?.num_advancing_teams }}</p>
+                      <p class="text-xs text-gray-500">Đội vào vòng loại mỗi bảng</p>
                     </div>
                     <div
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col space-y-2 items-center justify-center">
-                      <p class="font-semibold">{{ formatMatchCount(type.total_matches_per_team) }}</p>
-                      <p class="text-xs">Số trận đấu mỗi đội</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1.5 items-center justify-center text-center">
+                      <p class="font-bold text-base text-[#111827]">{{ formatMatchCount(type.total_matches_per_team) }}</p>
+                      <p class="text-xs text-gray-500">Số trận đấu mỗi đội</p>
                     </div>
                     <div
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col space-y-2 items-center justify-center">
-                      <p class="font-semibold">{{ JSON.parse(type.format_specific_config[0]?.has_third_place_match ||
-                        'false') ? 1 : 0 }}</p>
-                      <p class="text-xs">Trận tranh hạng ba</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1.5 items-center justify-center text-center">
+                      <p class="font-bold text-base text-[#111827]">{{ JSON.parse(type.format_specific_config[0]?.has_third_place_match || 'false') ? 1 : 0 }}</p>
+                      <p class="text-xs text-gray-500">Trận tranh hạng ba</p>
                     </div>
                     <div
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col space-y-2 items-center justify-center">
-                      <p class="font-semibold" v-for="rank in type.format_specific_config[0]?.ranking" :key="rank">
-                        {{ getRankingLabel(rank) }}
-                      </p>
-                      <p class="text-xs">Cách tính xếp hạng</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                      <div class="space-y-0.5 leading-snug">
+                        <p class="font-semibold text-[12.5px] text-[#111827]" v-for="(rank, rIdx) in type.format_specific_config[0]?.ranking" :key="rank">
+                          {{ rIdx + 1 }}. {{ getRankingLabel(rank) }}
+                        </p>
+                      </div>
+                      <p class="text-xs text-gray-500 mt-1">Cách tính xếp hạng</p>
                     </div>
                     <div
-                      class="w-full h-[140px] bg-[#FFF5F5] hover:shadow-md transition rounded-md p-4 flex flex-col items-center justify-center">
-                      <p class="font-semibold">H2H thắng</p>
-                      <p class="font-semibold">Hiệu số</p>
-                      <p class="font-semibold">H2H hiệu số</p>
-                      <p class="text-xs">Nhánh thua thi đấu</p>
+                      class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                      <div class="space-y-0.5 leading-snug">
+                        <p class="font-semibold text-[13px] text-[#111827]">H2H thắng</p>
+                        <p class="font-semibold text-[13px] text-[#111827]">Hiệu số</p>
+                        <p class="font-semibold text-[13px] text-[#111827]">H2H hiệu số</p>
+                      </div>
+                      <p class="text-xs text-gray-500 mt-1">Nhánh thua thi đấu</p>
                     </div>
+
+                    <!-- Thẻ thông số riêng cho MLP -->
+                    <template v-if="isMlpTournament">
+                      <div
+                        class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                        <p class="font-bold text-base text-[#D72D36]">{{ getMlpRule(type).games.length }} game</p>
+                        <p class="text-[11.5px] font-medium text-[#374151] leading-snug">{{ formatMlpGamesSummary(type) }}</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Cơ cấu trận MLP</p>
+                      </div>
+                      <div
+                        class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                        <p class="font-bold text-base text-[#111827]">{{ getMlpRule(type).game_to }} điểm · Cách {{ getMlpRule(type).win_by }}</p>
+                        <p class="text-[11.5px] font-medium text-[#374151]">
+                          {{ getMlpRule(type).play_all ? `Đánh đủ ${getMlpRule(type).games.length} game` : 'Dừng khi thắng trận' }}
+                        </p>
+                        <p class="text-xs text-gray-500 mt-0.5">Luật từng game</p>
+                      </div>
+                      <div
+                        class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                        <template v-if="getMlpRule(type).db_enabled">
+                          <p class="font-bold text-base text-[#D72D36]">Đến {{ getMlpRule(type).db_to }} · Cách {{ getMlpRule(type).db_win_by }}</p>
+                          <p class="text-[11.5px] font-medium text-[#374151]">Đổi người sau {{ getMlpRule(type).db_rotation }} pha</p>
+                        </template>
+                        <p v-else class="font-bold text-base text-gray-500">Tắt</p>
+                        <p class="text-xs text-gray-500 mt-0.5">DreamBreaker khi hòa</p>
+                      </div>
+                    </template>
+
+                    <!-- Thẻ thông số riêng cho Rally -->
+                    <template v-else-if="isRallyTournament">
+                      <div
+                        class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                        <p class="font-bold text-base text-[#D72D36]">{{ getRallyStagePoints(type).join(' / ') }}</p>
+                        <p class="text-[11.5px] font-medium text-[#374151]">{{ getRallyStagePoints(type).length }} chặng cộng dồn</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Mốc điểm Rally</p>
+                      </div>
+                      <div
+                        class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
+                        <p class="font-bold text-base text-[#111827]">
+                          {{ (type.match_rules?.[0]?.winning_rule ?? 1) === 2 ? 'Cách biệt 2 điểm' : 'Chạm mốc là thắng' }}
+                        </p>
+                        <p class="text-xs text-gray-500 mt-0.5">Quy tắc thắng mốc cuối</p>
+                      </div>
+                    </template>
                   </div>
                 </template>
 
@@ -930,6 +982,8 @@ import {
   CheckIcon,
   ArrowTopRightOnSquareIcon as ExternalLinkIcon,
   CreditCardIcon,
+  Squares2X2Icon,
+  TvIcon,
 } from '@heroicons/vue/24/outline'
 import Toggle from '@/components/atoms/Toggle.vue'
 import UserCard from '@/components/molecules/UserCard.vue'
@@ -1787,7 +1841,13 @@ const handleUpdateOwnScore = debounce(async () => {
   await updateTournament(tournament.value.id, { is_own_score: isHandleOwnScore.value })
 })
 
+const isBracketDisabled = computed(() => {
+  const tt = tournament.value?.tournament_types?.[0];
+  return tt?.format === FORMAT_MIXED && tt?.groups_arranged === false;
+});
+
 const openBracketPage = () => {
+  if (isBracketDisabled.value) return;
   router.push({ name: 'tournament-bracket', param: { id: id }, query: { tab: activeTab.value } });
 };
 
@@ -1857,12 +1917,58 @@ function getRankingLabel(value) {
   const map = {
     1: "Thắng / Hòa / Thua",
     2: "% Thắng",
-    3: "Số hiệp thắng",
-    4: "Số điểm thắng",
+    3: isMlpTournament.value ? "Số game thắng" : "Số hiệp thắng",
+    4: isMlpTournament.value ? "Hiệu số điểm" : "Số điểm thắng",
     5: "Đối đầu",
     6: "Bốc thăm",
   };
   return map[value] || "-";
+}
+
+const isMlpTournament = computed(() =>
+  tournament.value?.play_format === 'team_mlp' || tournament.value?.scoring_type === 'mlp'
+);
+
+const isRallyTournament = computed(() =>
+  !isMlpTournament.value && (
+    tournament.value?.play_format === 'team_rally'
+    || tournament.value?.scoring_type === 'rally'
+    || Number(tournament.value?.player_per_team || 0) >= 3
+  )
+);
+
+function getMlpRule(type) {
+  const defaults = {
+    games: [
+      { game_no: 1, type: 'women' },
+      { game_no: 2, type: 'men' },
+      { game_no: 3, type: 'mixed' },
+      { game_no: 4, type: 'mixed' },
+    ],
+    game_to: 11,
+    win_by: 2,
+    play_all: true,
+    db_enabled: true,
+    db_to: 21,
+    db_win_by: 2,
+    db_rotation: 4,
+  };
+  const mlp = type?.match_rules?.[0]?.mlp || {};
+  return {
+    ...defaults,
+    ...mlp,
+    games: Array.isArray(mlp.games) && mlp.games.length ? mlp.games : defaults.games,
+  };
+}
+
+function formatMlpGamesSummary(type) {
+  const labels = { women: 'Đôi nữ', men: 'Đôi nam', mixed: 'Đôi nam nữ' };
+  return getMlpRule(type).games.map((g) => labels[g.type] || g.type).join(' · ');
+}
+
+function getRallyStagePoints(type) {
+  const pts = type?.match_rules?.[0]?.stage_points;
+  return Array.isArray(pts) && pts.length ? pts : [10, 20, 30];
 }
 
 const FORMAT_MIXED = 1;

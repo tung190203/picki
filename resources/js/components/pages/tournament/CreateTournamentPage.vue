@@ -314,16 +314,54 @@
                 <div class="bg-white rounded-[12px] border border-[#DCDEE6] p-5">
                     <h3 class="font-bold text-[#838799] text-[14px] uppercase tracking-wide mb-4">Người tham gia</h3>
                     <div class="space-y-4">
-                        <!-- Hình thức: Đơn / Đội -->
+                        <!-- Hình thức thi đấu: 4 ô ngang hàng (SPEC MLP Mục 3) -->
                         <div>
-                            <p class="text-sm text-gray-600 font-medium block mb-2">Hình thức tham gia</p>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button v-for="p in participantOptions" :key="p.value" @click="participant = p.value"
-                                    class="py-2.5 text-sm font-medium rounded-[4px] transition-all border"
-                                    :class="participant === p.value ? 'bg-[#D72D36] border-[#D72D36] text-white shadow-md' : 'bg-white border-gray-200 text-[#838799] hover:border-gray-300'">
-                                    {{ p.label }}
+                            <p class="text-sm text-gray-600 font-medium block mb-2">Hình thức thi đấu</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <button
+                                    v-for="f in playFormatOptions"
+                                    :key="f.value"
+                                    type="button"
+                                    @click="selectPlayFormat(f.value)"
+                                    class="py-2.5 px-2 text-xs sm:text-sm font-semibold rounded-[6px] transition-all border"
+                                    :class="playFormat === f.value ? 'bg-[#D72D36] border-[#D72D36] text-white shadow-sm' : 'bg-white border-gray-200 text-[#6B7280] hover:border-gray-300'"
+                                >
+                                    {{ f.label }}
                                 </button>
                             </div>
+                        </div>
+
+                        <!-- Hộp hỏi khi đang ở Đôi mà tăng số thành viên > 2 -->
+                        <div
+                            v-if="showTeamFormatPrompt"
+                            class="rounded-xl border border-[#FECACA] bg-[#FFF5F5] p-3.5 space-y-2.5"
+                        >
+                            <p class="text-sm font-bold text-[#111827]">
+                                Đội {{ pendingTeamSize }} người thi đấu theo cách nào?
+                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    @click="confirmTeamFormatPrompt('team_rally')"
+                                    class="py-2 px-3 rounded-lg bg-white border border-gray-300 hover:border-[#D72D36] text-xs font-bold text-[#111827] transition"
+                                >
+                                    Rally
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="confirmTeamFormatPrompt('team_mlp')"
+                                    class="py-2 px-3 rounded-lg bg-white border border-gray-300 hover:border-[#D72D36] text-xs font-bold text-[#111827] transition"
+                                >
+                                    MLP
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                @click="cancelTeamFormatPrompt"
+                                class="w-full py-1.5 text-xs font-medium text-[#6B7280] hover:text-[#111827]"
+                            >
+                                Giữ Đôi, quay về 2 người
+                            </button>
                         </div>
 
                         <!-- Số đội tối đa -->
@@ -645,6 +683,10 @@
                             <span class="text-[#6B6F80]">Hình thức:</span>
                             <span class="font-semibold text-[#3E414C]">{{ participantLabel }}</span>
                         </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#6B6F80]">Cách tính điểm:</span>
+                            <span class="font-semibold text-[#D72D36]">{{ scoringSummaryShort }}</span>
+                        </div>
                         <div v-if="participant === 'team'" class="flex justify-between">
                             <span class="text-[#6B6F80]">Số đội:</span>
                             <span class="font-semibold text-[#3E414C]">{{ teamCount }} đội</span>
@@ -821,6 +863,47 @@ const maxLevel = ref('Không giới hạn')
 const ageGroup = ref(1)
 const genderPolicy = ref(3)
 const participant = ref('team')
+const playFormat = ref('double')
+const showTeamFormatPrompt = ref(false)
+const pendingTeamSize = ref(3)
+
+const playFormatOptions = [
+    { value: 'single', label: 'Đơn' },
+    { value: 'double', label: 'Đôi' },
+    { value: 'team_rally', label: 'Rally' },
+    { value: 'team_mlp', label: 'MLP' },
+]
+
+const selectPlayFormat = (fmt) => {
+    showTeamFormatPrompt.value = false
+    playFormat.value = fmt
+    if (fmt === 'single') {
+        participant.value = 'player'
+    } else if (fmt === 'double') {
+        participant.value = 'team'
+        playerPerTeam.value = 2
+    } else if (fmt === 'team_rally') {
+        participant.value = 'team'
+        if (playerPerTeam.value < 3) playerPerTeam.value = 4
+    } else if (fmt === 'team_mlp') {
+        participant.value = 'team'
+        if (playerPerTeam.value < 3) playerPerTeam.value = 4
+    }
+}
+
+const confirmTeamFormatPrompt = (fmt) => {
+    playFormat.value = fmt
+    participant.value = 'team'
+    playerPerTeam.value = pendingTeamSize.value
+    showTeamFormatPrompt.value = false
+}
+
+const cancelTeamFormatPrompt = () => {
+    playFormat.value = 'double'
+    participant.value = 'team'
+    playerPerTeam.value = 2
+    showTeamFormatPrompt.value = false
+}
 
 const locationKeyword = ref('')
 const competitionLocations = ref([])
@@ -874,13 +957,28 @@ const durationLabel = computed(() => durationOptions.find(d => d.value === durat
 const ageGroupLabel = computed(() => ageGroupOptions.find(a => a.value === ageGroup.value)?.label || 'Mọi lứa tuổi')
 const genderPolicyLabel = computed(() => genderPolicyOptions.find(g => g.value === genderPolicy.value)?.label || 'Nam Nữ')
 const privacyLabel = computed(() => isPrivate.value ? 'Giải riêng tư' : 'Công khai')
-const participantLabel = computed(() => participant.value === 'team' ? 'Đội' : 'Đơn')
+const participantLabel = computed(() => {
+    const map = { single: 'Đơn', double: 'Đôi', team_rally: 'Rally', team_mlp: 'MLP' }
+    return map[playFormat.value] || (participant.value === 'team' ? 'Đội' : 'Đơn')
+})
+const scoringSummaryShort = computed(() => {
+    const map = {
+        single: 'Side-out, thắng cách 2',
+        double: 'Side-out 0-0-2, thắng cách 2',
+        team_rally: 'Rally, điểm cộng dồn theo chặng',
+        team_mlp: 'MLP 4 game',
+    }
+    return map[playFormat.value] || 'Side-out'
+})
 const scoringTypeLabel = computed(() => {
     if (participant.value !== 'team') return ''
-    if (playerPerTeam.value >= 3) {
+    if (playFormat.value === 'team_mlp') {
+        return 'MLP — mỗi trận gồm 4 game riêng (đôi nữ, đôi nam, 2 đôi nam nữ), hòa 2–2 đánh DreamBreaker (cài luật ở màn Luật thi đấu).'
+    }
+    if (playFormat.value === 'team_rally') {
         return 'Rally Scoring — điểm cộng dồn qua các chặng (chọn số chặng ở màn Luật thi đấu).'
     }
-    return 'Side-out (luật hiện tại, thắng cách 2).'
+    return 'Side-out 0-0-2 (luật hiện tại, thắng cách 2).'
 })
 
 const buildImageUrl = (url) => {
@@ -1050,8 +1148,21 @@ const closeLocationDropdownSoon = () => {
 
 const decreaseTeam = () => { if (teamCount.value > 1) teamCount.value-- }
 const increaseTeam = () => { teamCount.value++ }
-const decreasePlayerPerTeam = () => { if (playerPerTeam.value > 2) playerPerTeam.value-- }
-const increasePlayerPerTeam = () => { if (playerPerTeam.value < 4) playerPerTeam.value++ }
+const decreasePlayerPerTeam = () => {
+    if (playerPerTeam.value <= 2) return
+    playerPerTeam.value--
+    if (playerPerTeam.value === 2 && (playFormat.value === 'team_mlp' || playFormat.value === 'team_rally')) {
+        playFormat.value = 'double'
+    }
+}
+const increasePlayerPerTeam = () => {
+    if (playFormat.value === 'double') {
+        pendingTeamSize.value = playerPerTeam.value + 1
+        showTeamFormatPrompt.value = true
+        return
+    }
+    playerPerTeam.value++
+}
 const decreaseMaxPlayer = () => { if (maxPlayer.value > 1) maxPlayer.value-- }
 const increaseMaxPlayer = () => { maxPlayer.value++ }
 
@@ -1211,10 +1322,11 @@ const handleSubmit = async () => {
         max_level: getNumericLevel(maxLevel.value),
         age_group: ageGroup.value,
         gender_policy: genderPolicy.value,
-        participant: participant.value,
-        max_team: participant.value === 'team' ? teamCount.value : null,
-        player_per_team: participant.value === 'team' ? playerPerTeam.value : null,
-        max_player: participant.value === 'player' ? maxPlayer.value : null,
+        participant: playFormat.value === 'single' ? 'user' : 'team',
+        play_format: playFormat.value,
+        max_team: playFormat.value === 'single' ? maxPlayer.value : teamCount.value,
+        player_per_team: playFormat.value === 'single' ? 1 : playerPerTeam.value,
+        max_player: playFormat.value === 'single' ? maxPlayer.value : null,
         is_private: isPrivate.value,
         auto_approve: autoApprove.value,
         description: tournamentNote.value || null,
@@ -1335,10 +1447,10 @@ const prefillForm = (data) => {
 
     ageGroup.value = data.age_group || 1
     genderPolicy.value = data.gender_policy || 3
-    participant.value = data.participant || 'team'
-
+    participant.value = data.participant === 'user' ? 'player' : (data.participant || 'team')
     teamCount.value = data.max_team || 8
     playerPerTeam.value = data.player_per_team || 2
+    playFormat.value = data.play_format || (participant.value === 'player' ? 'single' : (playerPerTeam.value >= 3 ? 'team_rally' : 'double'))
     maxPlayer.value = data.max_player || 32
 
     hasFee.value = !!data.has_fee
@@ -1400,9 +1512,10 @@ const applyTemplate = (template) => {
 
     ageGroup.value = s.age_group || 1
     genderPolicy.value = s.gender_policy || 3
-    participant.value = s.participant || 'team'
+    participant.value = s.participant === 'user' ? 'player' : (s.participant || 'team')
     teamCount.value = s.max_team || 8
     playerPerTeam.value = s.player_per_team || 2
+    playFormat.value = s.play_format || (participant.value === 'player' ? 'single' : (playerPerTeam.value >= 3 ? 'team_rally' : 'double'))
     maxPlayer.value = s.max_player || 32
 
     hasFee.value = !!s.has_fee
@@ -1445,10 +1558,11 @@ const buildTemplateSettings = () => {
         max_level: getNumericLevel(maxLevel.value),
         age_group: ageGroup.value,
         gender_policy: genderPolicy.value,
-        participant: participant.value,
-        max_team: participant.value === 'team' ? teamCount.value : null,
-        player_per_team: participant.value === 'team' ? playerPerTeam.value : null,
-        max_player: participant.value === 'player' ? maxPlayer.value : null,
+        participant: playFormat.value === 'single' ? 'user' : 'team',
+        play_format: playFormat.value,
+        max_team: playFormat.value === 'single' ? maxPlayer.value : teamCount.value,
+        player_per_team: playFormat.value === 'single' ? 1 : playerPerTeam.value,
+        max_player: playFormat.value === 'single' ? maxPlayer.value : null,
         is_private: isPrivate.value,
         auto_approve: autoApprove.value,
         creator_join: creatorJoin.value ? 1 : 0,

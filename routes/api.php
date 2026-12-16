@@ -81,6 +81,7 @@ use App\Http\Controllers\MiniTournamentPaymentController;
 use App\Http\Controllers\MiniTournamentSearchController;
 use App\Http\Controllers\MiniTournamentStaffController;
 use App\Http\Controllers\MiniTournamentTemplateController;
+use App\Http\Controllers\MlpMatchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParticipantController;
 use App\Http\Controllers\PartnerController;
@@ -686,6 +687,14 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::middleware(['auth:api'])->group(function () {
             Route::get('/{matchId}/stages', [MatchesController::class, 'getStages']);
             Route::post('/{matchId}/stages', [MatchesController::class, 'saveStages']);
+
+            // ✅ Thể thức Đội MLP (4 game + DreamBreaker)
+            Route::get('/{id}/mlp', [MlpMatchController::class, 'show']);
+            Route::put('/{id}/games/{gameNo}/lineup', [MlpMatchController::class, 'saveLineup']);
+            Route::post('/{id}/games/{gameNo}/events', [MlpMatchController::class, 'pushEvents']);
+            Route::post('/{id}/mlp/save', [MlpMatchController::class, 'saveGames']);
+            Route::post('/{id}/mlp/submit', [MlpMatchController::class, 'submit']);
+            Route::post('/{id}/mlp/confirm', [MlpMatchController::class, 'confirm']);
         });
         Route::middleware(['auth:api'])->prefix('{matchId}/score')->group(function () {
             Route::post('/start', [MatchScoreController::class, 'start']);

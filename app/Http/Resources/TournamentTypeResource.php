@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\TournamentType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -37,6 +38,8 @@ class TournamentTypeResource extends JsonResource
             'total_matches' => $this->total_matches,
             'total_teams' => $this->total_teams,
             'total_matches_per_team' => $this->total_matches_per_team,
+            'groups_arranged' => (int) $this->format !== TournamentType::FORMAT_MIXED
+                || $this->resource->matches()->whereNotNull('group_id')->exists(),
             'groups' => $this->whenLoaded('groups', function () {
                 return $this->groups->map(fn ($g) => [
                     'id' => $g->id,

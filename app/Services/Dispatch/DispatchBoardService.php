@@ -594,6 +594,9 @@ class DispatchBoardService
 
     public function extractScore(Matches $m): array
     {
+        if ($m->mlp_home_games_won !== null || $m->mlp_away_games_won !== null) {
+            return [(int) ($m->mlp_home_games_won ?? 0), (int) ($m->mlp_away_games_won ?? 0)];
+        }
         if ($m->results->isEmpty()) {
             return [0, 0];
         }

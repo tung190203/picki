@@ -183,6 +183,8 @@
                         </div>
                     </div>
 
+                    <MlpRulesEditor v-if="isMlp" v-model="mlpConfig" />
+
                     <div v-if="isRally" class="border border-dashed border-gray-200 rounded-lg p-3 bg-gray-50">
                         <div class="flex items-center justify-between mb-2">
                             <p class="text-sm font-medium text-gray-700">Mốc điểm Rally</p>
@@ -209,7 +211,7 @@
                         </p>
                     </div>
 
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm kết thúc mỗi trận" :value="`${pointsToWinSet} Điểm`"
                             :is-open="openSettingId === 'point'" @click="toggleDropdown('point')" />
                         <div v-if="openSettingId === 'point'"
@@ -238,7 +240,7 @@
                         </div>
                     </div>
 
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm tối đa" :value="`${maxPoints} Điểm`"
                             :is-open="openSettingId === 'maxpoint'" @click="toggleDropdown('maxpoint')" />
                         <div v-if="openSettingId === 'maxpoint'"
@@ -253,7 +255,7 @@
                         </div>
                     </div>
 
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
                             subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
@@ -349,6 +351,8 @@
                             </div>
                         </div>
                     </div>
+                    <MlpRulesEditor v-if="isMlp" v-model="mlpConfig" />
+
                     <div v-if="isRally" class="border border-dashed border-gray-200 rounded-lg p-3 bg-gray-50">
                         <div class="flex items-center justify-between mb-2">
                             <p class="text-sm font-medium text-gray-700">Mốc điểm Rally</p>
@@ -374,7 +378,7 @@
                             Mỗi mốc phải lớn hơn mốc trước ít nhất 5 điểm. Mặc định 10/20/30.
                         </p>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm kết thúc mỗi trận" :value="`${pointsToWinSet} Điểm`"
                             :is-open="openSettingId === 'point'" @click="toggleDropdown('point')" />
                         <div v-if="openSettingId === 'point'"
@@ -401,7 +405,7 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm tối đa" :value="`${maxPoints} Điểm`"
                             :is-open="openSettingId === 'maxpoint'" @click="toggleDropdown('maxpoint')" />
                         <div v-if="openSettingId === 'maxpoint'"
@@ -415,7 +419,7 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
                             subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
@@ -482,6 +486,8 @@
                             </div>
                         </div>
                     </div>
+                    <MlpRulesEditor v-if="isMlp" v-model="mlpConfig" />
+
                     <div v-if="isRally" class="border border-dashed border-gray-200 rounded-lg p-3 bg-gray-50">
                         <div class="flex items-center justify-between mb-2">
                             <p class="text-sm font-medium text-gray-700">Mốc điểm Rally</p>
@@ -507,7 +513,7 @@
                             Mỗi mốc phải lớn hơn mốc trước ít nhất 5 điểm. Mặc định 10/20/30.
                         </p>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm kết thúc mỗi trận" :value="`${pointsToWinSet} Điểm`"
                             :is-open="openSettingId === 'point'" @click="toggleDropdown('point')" />
                         <div v-if="openSettingId === 'point'"
@@ -534,7 +540,7 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm tối đa" :value="`${maxPoints} Điểm`"
                             :is-open="openSettingId === 'maxpoint'" @click="toggleDropdown('maxpoint')" />
                         <div v-if="openSettingId === 'maxpoint'"
@@ -548,7 +554,7 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="!isRally" class="relative">
+                    <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
                             subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
@@ -640,6 +646,7 @@ import {
     validateStagePoints,
     resizeStagePoints,
 } from '@/composables/rallyScoring'
+import MlpRulesEditor from '@/components/molecules/MlpRulesEditor.vue';
 
 const props = defineProps({
     data: {
@@ -719,11 +726,34 @@ const serveChangeInterval = ref(0);
 const seedingRules = ref([1, 2, 3]);
 const calculationMethods = ref([1, 4, 5, 2, 3]);
 
-// ✅ Phase 1 — Rally Scoring stage points
+// ✅ Phase 1 — Rally Scoring stage points & MLP rules
 const stageCount = ref(DEFAULT_STAGES);
 const stagePoints = ref(defaultStagePoints(DEFAULT_STAGES));
-const isRally = computed(() => inferScoringType(props.data?.player_per_team) === 'rally');
+const isMlp = computed(() => props.data?.play_format === 'team_mlp' || props.data?.scoring_type === 'mlp');
+const isRally = computed(() => !isMlp.value && (props.data?.play_format === 'team_rally' || inferScoringType(props.data?.player_per_team) === 'rally'));
 const stageValidation = computed(() => validateStagePoints(stagePoints.value));
+
+const mlpConfig = ref({
+    games: [
+        { game_no: 1, type: 'women' },
+        { game_no: 2, type: 'men' },
+        { game_no: 3, type: 'mixed' },
+        { game_no: 4, type: 'mixed' },
+    ],
+    game_to: 11,
+    win_by: 2,
+    play_all: true,
+    db_enabled: true,
+    db_to: 21,
+    db_win_by: 2,
+    db_rotation: 4,
+});
+
+watch(isMlp, (val) => {
+    if (val) {
+        calculationMethods.value = [1, 3, 4, 5, 2];
+    }
+}, { immediate: true });
 
 function onStageCountChange() {
     stagePoints.value = resizeStagePoints(stagePoints.value, stageCount.value);
@@ -919,7 +949,9 @@ const tournamentConfigJson = computed(() => {
         sets_per_match: setsPerMatch.value,
         winning_rule: winningRule.value,
     };
-    if (isRally.value) {
+    if (isMlp.value) {
+        matchRules.mlp = { ...mlpConfig.value };
+    } else if (isRally.value) {
         // Rally: chỉ dùng stage_points, bỏ 3 trường side_out-only
         if (stageValidation.value.ok) {
             matchRules.stage_points = stagePoints.value.slice();
@@ -933,7 +965,7 @@ const tournamentConfigJson = computed(() => {
     const baseConfig = {
         format: activeTab.value === 'mixed' ? 1 : (activeTab.value === 'direct' ? 2 : 3),
         num_legs: parseInt(format.value),
-        scoring_type: isRally.value ? 'rally' : 'side_out',
+        scoring_type: isMlp.value ? 'mlp' : (isRally.value ? 'rally' : 'side_out'),
 
         match_rules: [matchRules],
 

@@ -41,8 +41,9 @@ class UpdateTournamentRequest extends FormRequest
             'gender_policy' => 'nullable|integer',
             'gender_policy_text' => 'nullable|string',
             'participant' => 'nullable|in:team,user',
+            'play_format' => 'nullable|in:single,double,team_rally,team_mlp',
             'max_team' => 'nullable|integer|required_if:participant,team',
-            'player_per_team' => 'nullable|integer|required_if:participant,team|in:2,3,4',
+            'player_per_team' => 'nullable|integer|min:1|max:50|required_if:participant,team',
             'max_player' => 'nullable|integer|required_if:participant,user',
             'is_private' => 'nullable|boolean',
             'auto_approve' => 'nullable|boolean',
@@ -193,7 +194,8 @@ class UpdateTournamentRequest extends FormRequest
             'player_per_team.required' => 'Vui lòng nhập số người mỗi đội',
             'player_per_team.required_if' => 'Vui lòng nhập số người mỗi đội khi chọn hình thức thi đấu theo đội',
             'player_per_team.integer' => 'Số người mỗi đội phải là số nguyên',
-            'player_per_team.in' => 'Số người mỗi đội chỉ được là 2, 3 hoặc 4',
+            'player_per_team.min' => 'Số người mỗi đội tối thiểu là 1',
+            'play_format.in' => 'Hình thức thi đấu không hợp lệ (single, double, team_rally, team_mlp)',
             'max_player.required' => 'Vui lòng nhập số người chơi tối đa',
             'max_player.required_if' => 'Vui lòng nhập số người chơi tối đa khi chọn hình thức thi đấu cá nhân',
             'max_player.integer' => 'Số người chơi tối đa phải là số nguyên',
@@ -282,6 +284,23 @@ class UpdateTournamentRequest extends FormRequest
         // has_fee = true → has_financial_management luôn mặc định là true
         if ($this->boolean('has_fee')) {
             $this->merge(['has_financial_management' => true]);
+        }
+
+        // Chuẩn hóa giải đánh đơn (1 người 1 đội): Web gửi 'player' hoặc play_format='single' -> DB enum 'user'
+        $rawParticipant = $this->input('participant');
+        $rawPlayFormat = $this->input('play_format');
+        if (in_array($rawParticipant, ['player', 'single'], true) || $rawPlayFormat === 'single') {
+            $maxP = $this->input('max_player') ?? $this->input('max_team');
+            $merge = [
+                'participant' => 'user',
+                'play_format' => 'single',
+                'player_per_team' => 1,
+            ];
+            if ($maxP !== null) {
+                $merge['max_player'] = $maxP;
+                $merge['max_team'] = $maxP;
+            }
+            $this->merge($merge);
         }
     }
 }

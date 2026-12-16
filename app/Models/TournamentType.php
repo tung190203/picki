@@ -484,17 +484,33 @@ class TournamentType extends Model
     }
 
     /**
-     * Suy luận scoring_type từ tournament.player_per_team (hoặc fallback từ match_rules nếu có).
+     * Xác định scoring_type chuẩn từ tournament.play_format (side_out | rally | mlp).
      */
     public function getScoringType(): string
     {
+        if ($this->tournament) {
+            return app(TournamentScoringTypeInferrer::class)->resolveScoringType($this->tournament);
+        }
         $ruleConfig = $this->getMatchRuleConfig();
         if (!empty($ruleConfig['scoring_type'])) {
             return (string) $ruleConfig['scoring_type'];
         }
-        $ppt = (int) ($this->tournament?->player_per_team ?? 2);
 
-        return app(TournamentScoringTypeInferrer::class)->inferScoringType($ppt);
+        return TournamentScoringTypeInferrer::SIDE_OUT;
+    }
+
+    /**
+     * Trả về khối luật MLP chuẩn hóa (luôn có đủ key mặc định).
+     *
+     * @return array<string, mixed>
+     */
+    public function getMlpRules(): array
+    {
+        $inferrer = app(TournamentScoringTypeInferrer::class);
+        $ruleConfig = $this->getMatchRuleConfig();
+        $mlp = is_array($ruleConfig['mlp'] ?? null) ? $ruleConfig['mlp'] : [];
+
+        return array_merge($inferrer->defaultMlpConfig(), $mlp);
     }
 
     public function getSetsPerMatch(): int

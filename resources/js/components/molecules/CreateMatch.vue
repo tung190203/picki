@@ -103,8 +103,17 @@
                                     </div>
                                 </div>
 
+                                <!-- MLP 4 GAME + DREAMBREAKER SCORING -->
+                                <MlpScoreInput
+                                    v-if="isMlp && currentLeg.id"
+                                    ref="mlpInputRef"
+                                    :match-id="currentLeg.id"
+                                    @saved="emit('updated')"
+                                    @confirmed="handleMlpConfirmed"
+                                />
+
                                 <!-- SIDE-OUT SCORING -->
-                                <MatchScoreInput v-if="!isRally"
+                                <MatchScoreInput v-else-if="!isRally"
                                     v-model="scores"
                                     label="Kết quả"
                                     :can-edit="true"
@@ -155,25 +164,58 @@
 
                     <div class="px-3 sm:px-4 py-3 sm:py-4 bg-white rounded-b-lg border-t flex-shrink-0">
                         <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
-                            <button @click="saveMatch" :disabled="isSaving"
-                                class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-red-500 text-white rounded font-medium hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
-                                {{ isSaving && !canConfirmMatch ? 'Đang lưu...' : 'Lưu' }}
-                            </button>
-                            <button v-if="isCreator || isReferee" @click="confirmMatchResult"
-                                :disabled="isSaving || !canConfirmMatch || currentLeg.status === 'completed'"
-                                class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 sm:px-12 py-2.5 sm:py-3 bg-green-500 text-white rounded font-medium hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
-                                <template v-if="currentLeg.status === 'completed'">
-                                    <CheckBadgeIcon class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                                    <span>Đã xác nhận</span>
-                                </template>
-                                <template v-else>
-                                    {{ isSaving ? 'Đang xác nhận...' : 'Xác nhận' }}
-                                </template>
-                            </button>
-                            <button @click="closeModal" :disabled="isSaving"
-                                class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-gray-200 text-gray-700 rounded font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 text-sm sm:text-base">
-                                Hủy
-                            </button>
+                            <template v-if="isMlp">
+                                <button
+                                    v-if="!mlpInputRef?.isLocked"
+                                    @click="mlpInputRef?.save()"
+                                    :disabled="mlpInputRef?.saving"
+                                    class="w-full sm:w-auto px-6 sm:px-10 py-2.5 sm:py-3 bg-red-500 text-white rounded font-medium hover:bg-red-600 transition-colors disabled:opacity-50 text-sm sm:text-base"
+                                >
+                                    {{ mlpInputRef?.saving ? 'Đang lưu...' : 'Lưu điểm' }}
+                                </button>
+                                <button
+                                    v-if="isCreator || isReferee"
+                                    @click="mlpInputRef?.confirm()"
+                                    :disabled="mlpInputRef?.saving || mlpInputRef?.isLocked"
+                                    class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 sm:px-10 py-2.5 sm:py-3 bg-green-500 text-white rounded font-medium hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
+                                >
+                                    <template v-if="mlpInputRef?.isLocked">
+                                        <CheckBadgeIcon class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                                        <span>Đã xác nhận</span>
+                                    </template>
+                                    <template v-else>
+                                        {{ mlpInputRef?.saving ? 'Đang xác nhận...' : 'BTC Xác nhận & Chốt' }}
+                                    </template>
+                                </button>
+                                <button
+                                    @click="closeModal"
+                                    :disabled="mlpInputRef?.saving"
+                                    class="w-full sm:w-auto px-6 sm:px-10 py-2.5 sm:py-3 bg-gray-200 text-gray-700 rounded font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 text-sm sm:text-base"
+                                >
+                                    Đóng
+                                </button>
+                            </template>
+                            <template v-else>
+                                <button @click="saveMatch" :disabled="isSaving"
+                                    class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-red-500 text-white rounded font-medium hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
+                                    {{ isSaving && !canConfirmMatch ? 'Đang lưu...' : 'Lưu' }}
+                                </button>
+                                <button v-if="isCreator || isReferee" @click="confirmMatchResult"
+                                    :disabled="isSaving || !canConfirmMatch || currentLeg.status === 'completed'"
+                                    class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 sm:px-12 py-2.5 sm:py-3 bg-green-500 text-white rounded font-medium hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
+                                    <template v-if="currentLeg.status === 'completed'">
+                                        <CheckBadgeIcon class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                                        <span>Đã xác nhận</span>
+                                    </template>
+                                    <template v-else>
+                                        {{ isSaving ? 'Đang xác nhận...' : 'Xác nhận' }}
+                                    </template>
+                                </button>
+                                <button @click="closeModal" :disabled="isSaving"
+                                    class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-gray-200 text-gray-700 rounded font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 text-sm sm:text-base">
+                                    Hủy
+                                </button>
+                            </template>
                         </div>
                     </div>
                 </div>
@@ -240,6 +282,7 @@ import { storeToRefs } from 'pinia'
 import RefereeScoringScreen from '@/components/molecules/referee-scoring/RefereeScoringScreen.vue'
 import MatchScoreInput from './MatchScoreInput.vue'
 import RallyScoreInput from './RallyScoreInput.vue'
+import MlpScoreInput from './MlpScoreInput.vue'
 import { useRouter } from 'vue-router'
 import { useMatchRallyDisplay } from '@/composables/useRallyScoringDisplay.js'
 
@@ -275,12 +318,24 @@ const { hasRallyData } = useMatchRallyDisplay(computed(() => props.data))
 
 // Primary source: infer from tournament player_per_team (works for fresh matches
 // where rally_stages haven't been created yet). Fallback: existing stage data.
+const mlpInputRef = ref(null)
+
+const isMlp = computed(() => {
+    return props.tournament?.play_format === 'team_mlp'
+        || props.tournament?.scoring_type === 'mlp'
+})
 const isRallyFromTournament = computed(() => {
+    if (isMlp.value) return false
     const ppt = playerPerTeam.value
     if (ppt == null) return false
     return ppt >= 3
 })
-const isRally = computed(() => isRallyFromTournament.value || hasRallyData.value)
+const isRally = computed(() => !isMlp.value && (isRallyFromTournament.value || hasRallyData.value))
+
+const handleMlpConfirmed = () => {
+    emit('updated')
+    emit('update:modelValue', false)
+}
 
 // Rally config from tournament
 const stagePoints = computed(() => {
