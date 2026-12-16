@@ -34,26 +34,30 @@ class SchedulerService
         bool $needsPaymentCheck = false,
         bool $isRotateCall = false,
         array $excludeSignatures = [],
+        bool $isSingle = false,
     ): MatchSuggestionResponseDTO {
         $seed = $request->seed ?? random_int(1, 999999);
         $rulesApplied = [];
         $messages = [];
         $settings = $request->settings;
+        $minPlayers = $isSingle ? 2 : 4;
 
         // Build eligible player pool
         $pool = $this->buildPool($players, $request, $needsPaymentCheck);
 
-        if (count($pool) < 4) {
-            $messages[] = 'Pool has less than 4 players after filters: ' . count($pool);
+        if (count($pool) < $minPlayers) {
+            $messages[] = "Pool has less than {$minPlayers} players after filters: " . count($pool);
 
             return $this->createInsufficientPlayersResponse(
                 $seed, $pool, $rulesApplied, $messages, $userDataMap,
-                'Không đủ người chơi (cần ít nhất 4 người)',
+                "Không đủ người chơi (cần ít nhất {$minPlayers} người)",
             );
         }
 
         // Generate candidates using combination-based algorithm
-        $candidates = $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
+        $candidates = $isSingle
+            ? $this->generateSingleCandidates($pool, $request, $excludeSignatures)
+            : $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
 
         if (empty($candidates)) {
             $messages[] = 'No valid match found';
@@ -116,10 +120,11 @@ class SchedulerService
             $this->isHighTierMatch($teamA, $teamB),
         );
 
-        $selectedIds = array_column(array_merge($teamA, $teamB), 'user_id');
-        $selectedMiniParticipantIds = array_column(array_merge($teamA, $teamB), 'mini_participant_id');
+        $selectedPlayers = array_merge($teamA, $teamB);
+        $selectedIds = array_column($selectedPlayers, 'user_id');
+        $selectedMiniParticipantIds = array_column($selectedPlayers, 'mini_participant_id');
         $waiting = $this->buildWaitingList($pool, $selectedIds, $selectedMiniParticipantIds);
-        $backup = $this->getBackupIfNeeded($selectedIds, $settings->organizer_as_backup);
+        $backup = $this->getBackupIfNeeded($selectedPlayers, $settings->organizer_as_backup);
         $statistics = $this->calculateStatistics($bestMatch, $pool, $selectedIds, $selectedMiniParticipantIds);
 
         return new MatchSuggestionResponseDTO(
@@ -158,9 +163,12 @@ class SchedulerService
         MatchSuggestionRequestDTO $request,
         array $userDataMap = [],
         array $excludeSignatures = [],
+        bool $isSingle = false,
     ): array {
-        // Generate all valid candidates using the new combination-based algorithm
-        $candidates = $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
+        // Generate all valid candidates using the combination-based algorithm
+        $candidates = $isSingle
+            ? $this->generateSingleCandidates($pool, $request, $excludeSignatures)
+            : $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
 
         // Add is_high_tier and rules_applied to each candidate for backward compatibility
         foreach ($candidates as &$candidate) {
@@ -189,6 +197,167 @@ class SchedulerService
             'candidates' => $candidates,
             'total_candidates' => count($candidates),
         ];
+    }
+
+    /**
+     * Generate all valid 1v1 (single) match candidates sorted by fairness, tier priority,
+     * consecutive-match prevention, skill balance, and existing-match deduplication.
+     *
+     * @param  PlayerContextDTO[]  $pool
+     * @param  array<int, array<int>>  $excludeSignatures
+     * @return array<int, array<string, mixed>>
+     */
+    private function generateSingleCandidates(
+        array $pool,
+        MatchSuggestionRequestDTO $request,
+        array $excludeSignatures = [],
+    ): array {
+        $settings = $request->settings;
+        $n = count($pool);
+        if ($n < 2) {
+            return [];
+        }
+
+        // Build fast lookup set for existing 1v1 match signatures
+        $excludedSet = [];
+        foreach ($excludeSignatures as $sig) {
+            $sorted = array_values(array_map('intval', $sig));
+            sort($sorted);
+            $excludedSet[implode('-', $sorted)] = true;
+        }
+
+        $tierWeight = static function (PlayerContextDTO $p): int {
+            return match ($p->tier) {
+                PlayerTier::Purple => 4,
+                PlayerTier::Red => 3,
+                PlayerTier::Yellow => 2,
+                PlayerTier::Green => 1,
+            };
+        };
+
+        $buildPairs = function (bool $respectExcluded, bool $respectConsecutive, bool $avoidBackup) use ($pool, $n, $excludedSet, $settings, $tierWeight): array {
+            $list = [];
+            for ($i = 0; $i < $n - 1; $i++) {
+                $p1 = $pool[$i];
+                if ($avoidBackup && $p1->is_backup) {
+                    continue;
+                }
+                if ($respectConsecutive && $settings->prevent_three_consecutive && $p1->consecutive_count >= 2) {
+                    continue;
+                }
+
+                for ($j = $i + 1; $j < $n; $j++) {
+                    $p2 = $pool[$j];
+                    if ($avoidBackup && $p2->is_backup) {
+                        continue;
+                    }
+                    if ($respectConsecutive && $settings->prevent_three_consecutive && $p2->consecutive_count >= 2) {
+                        continue;
+                    }
+
+                    $sig = $this->buildCandidateSignature([$p1], [$p2]);
+                    $sigKey = implode('-', $sig);
+                    if ($respectExcluded && isset($excludedSet[$sigKey])) {
+                        continue;
+                    }
+
+                    $skill1 = (float) ($p1->vndupr_score ?? 2.5);
+                    $skill2 = (float) ($p2->vndupr_score ?? 2.5);
+                    $skillGap = abs($skill1 - $skill2);
+
+                    $playedSum = (int) $p1->played_count + (int) $p2->played_count;
+                    $waitingSum = (int) $p1->waiting_rounds + (int) $p2->waiting_rounds;
+                    $tierSum = $tierWeight($p1) + $tierWeight($p2);
+                    $sameGender = ($p1->gender !== null && $p1->gender === $p2->gender) ? 1 : 0;
+                    $highTierBoth = ($tierWeight($p1) >= 3 && $tierWeight($p2) >= 3) ? 1 : 0;
+                    $usedBackup = $p1->is_backup || $p2->is_backup;
+
+                    $rulesApplied = ['single_1v1'];
+                    if ($settings->balance_team) {
+                        $rulesApplied[] = 'balance_team';
+                    }
+                    if ($settings->prevent_three_consecutive && $respectConsecutive) {
+                        $rulesApplied[] = 'prevent_three_consecutive';
+                    }
+                    if ($settings->prefer_high_tier_match && $highTierBoth) {
+                        $rulesApplied[] = 'prefer_high_tier_match';
+                    }
+
+                    $list[] = [
+                        'team_a' => [$p1],
+                        'team_b' => [$p2],
+                        'signature' => $sig,
+                        'used_backup' => $usedBackup,
+                        'satisfied_fixed_pairs' => 0,
+                        'rules_applied' => $rulesApplied,
+                        'fairness_metrics' => [
+                            'played_sum' => $playedSum,
+                            'waiting_sum' => $waitingSum,
+                            'tier_sum' => $tierSum,
+                            'skill_gap' => $skillGap,
+                            'same_gender' => $sameGender,
+                            'high_tier_both' => $highTierBoth,
+                            'max_starvation' => max((int) $p1->waiting_rounds, (int) $p2->waiting_rounds),
+                        ],
+                    ];
+                }
+            }
+
+            // Sort by priority: backup last -> fair play (lowest played, highest tier/waiting) -> balance_team -> same gender
+            usort($list, function (array $a, array $b) use ($settings): int {
+                if ($a['used_backup'] !== $b['used_backup']) {
+                    return $a['used_backup'] <=> $b['used_backup'];
+                }
+
+                $fa = $a['fairness_metrics'];
+                $fb = $b['fairness_metrics'];
+
+                if ($settings->fair_play) {
+                    if ($fa['played_sum'] !== $fb['played_sum']) {
+                        return $fa['played_sum'] <=> $fb['played_sum'];
+                    }
+                    if ($fa['tier_sum'] !== $fb['tier_sum']) {
+                        return $fb['tier_sum'] <=> $fa['tier_sum'];
+                    }
+                    if ($fa['waiting_sum'] !== $fb['waiting_sum']) {
+                        return $fb['waiting_sum'] <=> $fa['waiting_sum'];
+                    }
+                }
+
+                if ($settings->prefer_high_tier_match && $fa['high_tier_both'] !== $fb['high_tier_both']) {
+                    return $fb['high_tier_both'] <=> $fa['high_tier_both'];
+                }
+
+                if ($settings->balance_team && abs($fa['skill_gap'] - $fb['skill_gap']) > 0.001) {
+                    return $fa['skill_gap'] <=> $fb['skill_gap'];
+                }
+
+                if ($fa['same_gender'] !== $fb['same_gender']) {
+                    return $fb['same_gender'] <=> $fa['same_gender'];
+                }
+
+                return strcmp(implode('-', $a['signature']), implode('-', $b['signature']));
+            });
+
+            return $list;
+        };
+
+        // Progressive fallback: strict (no repeat, no 3-consec, no backup) -> relax consecutive -> allow backup -> allow rematches
+        $candidates = $buildPairs(true, true, true);
+        if (empty($candidates)) {
+            $candidates = $buildPairs(true, false, true);
+        }
+        if (empty($candidates)) {
+            $candidates = $buildPairs(true, false, false);
+        }
+        if (empty($candidates)) {
+            $candidates = $buildPairs(false, true, true);
+        }
+        if (empty($candidates)) {
+            $candidates = $buildPairs(false, false, false);
+        }
+
+        return $candidates;
     }
 
     /**
@@ -2095,8 +2264,13 @@ class SchedulerService
      */
     private function calculateTierDistributionMatch(array $teamA, array $teamB): float
     {
-        $tiersA = array_map(fn ($p) => $p->tier->priority(), $teamA);
-        $tiersB = array_map(fn ($p) => $p->tier->priority(), $teamB);
+        $tiersA = array_values(array_map(fn ($p) => $p->tier->priority(), $teamA));
+        $tiersB = array_values(array_map(fn ($p) => $p->tier->priority(), $teamB));
+
+        // 1v1 (single): khớp hoàn toàn khi 2 VĐV cùng tier
+        if (count($tiersA) < 2 || count($tiersB) < 2) {
+            return ($tiersA[0] ?? null) === ($tiersB[0] ?? null) ? 3.0 : 0.0;
+        }
 
         // Check if each team has same internal tier (e.g., [2,2] or [3,3])
         $sameTierA = $tiersA[0] === $tiersA[1];
@@ -2240,13 +2414,9 @@ class SchedulerService
             return null;
         }
 
-        if (count($selected) < 4) {
-            $backups = array_filter($selected, fn ($p) => $p->is_backup);
+        $backups = array_filter($selected, fn ($p) => $p instanceof PlayerContextDTO && $p->is_backup);
 
-            return !empty($backups) ? reset($backups) : null;
-        }
-
-        return null;
+        return !empty($backups) ? reset($backups) : null;
     }
 
     /**

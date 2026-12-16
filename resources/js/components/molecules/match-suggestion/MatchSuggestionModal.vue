@@ -353,8 +353,8 @@ export default {
             try {
                 const apiParticipants = buildApiParticipants();
 
-                if (apiParticipants.length < 4) {
-                    error.value = 'Cần ít nhất 4 người chơi để gợi ý trận đấu';
+                if (apiParticipants.length < 2) {
+                    error.value = 'Cần ít nhất 2 người chơi để gợi ý trận đấu';
                     isLoading.value = false;
                     return;
                 }
@@ -385,8 +385,8 @@ export default {
             try {
                 const apiParticipants = buildApiParticipants();
 
-                if (apiParticipants.length < 4) {
-                    error.value = 'Cần ít nhất 4 người chơi để gợi ý trận đấu';
+                if (apiParticipants.length < 2) {
+                    error.value = 'Cần ít nhất 2 người chơi để gợi ý trận đấu';
                     isLoading.value = false;
                     return;
                 }

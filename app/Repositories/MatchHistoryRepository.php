@@ -15,7 +15,7 @@ class MatchHistoryRepository
      *
      * @return array<int, array<int>> Array of signatures (sorted user_id arrays)
      */
-    public function getExistingMatchSignatures(int $miniTournamentId): array
+    public function getExistingMatchSignatures(int $miniTournamentId, int $expectedPlayers = 4): array
     {
         $matches = MiniMatch::where('mini_tournament_id', $miniTournamentId)
             ->whereIn('status', [
@@ -30,9 +30,9 @@ class MatchHistoryRepository
         $signatures = [];
 
         foreach ($matches as $match) {
-            $playerIds = $this->getMatchPlayerIds($match);
+            $playerIds = $this->getMatchPlayerIds($match, $miniTournamentId);
 
-            if (count($playerIds) !== 4) {
+            if (count($playerIds) !== $expectedPlayers) {
                 continue;
             }
 

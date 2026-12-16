@@ -223,6 +223,11 @@ class MiniTournament extends Model
         return $map[$value] ?? $value;
     }
 
+    public function isSingleFormat(): bool
+    {
+        return (int) $this->getRawOriginal('format') === self::FORMAT_SINGLE || $this->format === 'single';
+    }
+
     public function getPlayModeTextAttribute(): string
     {
         return match ($this->play_mode) {
