@@ -38,8 +38,9 @@ class MatchSuggestionService
     {
         $miniTournamentId = $request->mini_tournament_id;
 
-        // Get mini tournament to check if payment is required
+        // Get mini tournament to check payment requirement and single vs double format
         $miniTournament = MiniTournament::find($miniTournamentId);
+        $isSingle = $miniTournament?->isSingleFormat() ?? false;
         $needsPaymentCheck = $miniTournament
             && $miniTournament->has_fee
             && !$miniTournament->auto_split_fee
@@ -55,7 +56,7 @@ class MatchSuggestionService
         $userDataMap = $this->loadUserDataMap($players);
 
         // Get signatures of existing matches to avoid duplicates
-        $existingSignatures = $this->matchHistoryRepository->getExistingMatchSignatures($miniTournamentId);
+        $existingSignatures = $this->matchHistoryRepository->getExistingMatchSignatures($miniTournamentId, $isSingle ? 2 : 4);
 
         // Load session to track tried suggestions (for rotation)
         $session = $this->loadOrCreateSession($miniTournamentId);
@@ -68,7 +69,8 @@ class MatchSuggestionService
             $userDataMap,
             $needsPaymentCheck,
             false,
-            $existingSignatures
+            $existingSignatures,
+            $isSingle
         );
 
         $this->rememberPickedCombo($response, $session);
@@ -97,8 +99,10 @@ class MatchSuggestionService
             Log::info("[MatchSuggestion/regenerate] Fixed pair $idx: p1={$pair->player1_id}, p2={$pair->player2_id}");
         }
 
-        // Get mini tournament to check if payment is required
+        // Get mini tournament to check payment requirement and single vs double format
         $miniTournament = MiniTournament::find($miniTournamentId);
+        $isSingle = $miniTournament?->isSingleFormat() ?? false;
+        $minPlayers = $isSingle ? 2 : 4;
         $needsPaymentCheck = $miniTournament
             && $miniTournament->has_fee
             && !$miniTournament->auto_split_fee
@@ -114,7 +118,7 @@ class MatchSuggestionService
         $userDataMap = $this->loadUserDataMap($players);
 
         // Get signatures of existing matches to avoid duplicates
-        $existingSignatures = $this->matchHistoryRepository->getExistingMatchSignatures($miniTournamentId);
+        $existingSignatures = $this->matchHistoryRepository->getExistingMatchSignatures($miniTournamentId, $minPlayers);
 
         $session = $this->loadOrCreateSession($miniTournamentId);
 
@@ -130,20 +134,19 @@ class MatchSuggestionService
         // Enumerate all valid candidates
         $pool = $this->buildPoolForRotation($players, $request, $needsPaymentCheck);
 
-        if (count($pool) < 4) {
-            $messages = ['Pool has less than 4 players after filters for rotation.'];
-
+        if (count($pool) < $minPlayers) {
             return $this->schedulerService->generate(
                 $players,
                 $request,
                 $userDataMap,
                 $needsPaymentCheck,
                 false,
-                $existingSignatures
+                $existingSignatures,
+                $isSingle
             );
         }
 
-        $evaluation = $this->schedulerService->enumerateCandidates($pool, $request, $userDataMap, $existingSignatures);
+        $evaluation = $this->schedulerService->enumerateCandidates($pool, $request, $userDataMap, $existingSignatures, $isSingle);
         $candidates = $evaluation['candidates'];
         $totalCandidates = (int) $evaluation['total_candidates'];
 
@@ -157,7 +160,8 @@ class MatchSuggestionService
                 $userDataMap,
                 $needsPaymentCheck,
                 false,
-                $existingSignatures
+                $existingSignatures,
+                $isSingle
             );
         }
 
@@ -314,7 +318,7 @@ class MatchSuggestionService
         $team2Ids = array_column($response->match->team2->members, 'mini_participant_id');
         $ids = array_merge($team1Ids, $team2Ids);
         $ids = array_values(array_filter($ids, fn ($v) => $v !== null));
-        if (count($ids) !== 4) {
+        if (!in_array(count($ids), [2, 4], true)) {
             return null;
         }
         sort($ids);
