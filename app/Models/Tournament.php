@@ -33,6 +33,7 @@ class Tournament extends Model
         'age_group',
         'gender_policy',
         'participant',
+        'play_format',
         'max_team',
         'player_per_team',
         'max_player',
@@ -78,6 +79,45 @@ class Tournament extends Model
     protected $hidden = ['poster', 'bracket_background'];
 
     const PER_PAGE = 10;
+
+    const PLAY_FORMAT_SINGLE = 'single';
+
+    const PLAY_FORMAT_DOUBLE = 'double';
+
+    const PLAY_FORMAT_TEAM_RALLY = 'team_rally';
+
+    const PLAY_FORMAT_TEAM_MLP = 'team_mlp';
+
+    const PLAY_FORMATS = [
+        self::PLAY_FORMAT_SINGLE,
+        self::PLAY_FORMAT_DOUBLE,
+        self::PLAY_FORMAT_TEAM_RALLY,
+        self::PLAY_FORMAT_TEAM_MLP,
+    ];
+
+    public function resolvePlayFormat(): string
+    {
+        if (!empty($this->play_format) && in_array($this->play_format, self::PLAY_FORMATS, true)) {
+            return $this->play_format;
+        }
+        if (in_array($this->participant, ['user', 'single'], true)) {
+            return self::PLAY_FORMAT_SINGLE;
+        }
+
+        return ((int) ($this->player_per_team ?? 2)) >= 3
+            ? self::PLAY_FORMAT_TEAM_RALLY
+            : self::PLAY_FORMAT_DOUBLE;
+    }
+
+    public function isMlp(): bool
+    {
+        return $this->resolvePlayFormat() === self::PLAY_FORMAT_TEAM_MLP;
+    }
+
+    public function isRally(): bool
+    {
+        return $this->resolvePlayFormat() === self::PLAY_FORMAT_TEAM_RALLY;
+    }
 
     const ALL_AGES = 1;
 
