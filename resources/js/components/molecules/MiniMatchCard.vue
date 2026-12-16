@@ -59,7 +59,7 @@
                         :flagDelete="false"
                     />
                     <div
-                        v-if="miniMatchType !== MATCH_TYPE_SINGLE && team1.length < 2"
+                        v-if="!isSingleMatch && team1.length < 2"
                         class="w-10 h-10 sm:w-11 sm:h-11 border-2 border-dashed border-[#8F97A5] bg-[#ECEEF2] rounded-full flex items-center justify-center shrink-0"
                     >
                         <PlusIcon class="w-5 h-5 sm:w-6 sm:h-6 text-[#8F97A5]"/>
@@ -90,7 +90,7 @@
                         :flagDelete="false"
                     />
                     <div
-                        v-if="miniMatchType !== MATCH_TYPE_SINGLE && team2.length < 2"
+                        v-if="!isSingleMatch && team2.length < 2"
                         class="w-10 h-10 sm:w-11 sm:h-11 border-2 border-dashed border-[#8F97A5] bg-[#ECEEF2] rounded-full flex items-center justify-center shrink-0"
                     >
                         <PlusIcon class="w-5 h-5 sm:w-6 sm:h-6 text-[#8F97A5]"/>
@@ -132,7 +132,11 @@ const props = defineProps({
     matchTitle: String,
     matchTime: String,
     courtNumber: [ Number],
-    miniMatchType: Number,
+    miniMatchType: [Number, String],
+    isSingle: {
+        type: Boolean,
+        default: false
+    },
     teamWinId: Number,
     team1: Array,
     team2: Array,
@@ -149,6 +153,10 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:selected'])
+
+const isSingleMatch = computed(() =>
+    props.isSingle || props.miniMatchType === MATCH_TYPE_SINGLE || props.miniMatchType === 'single'
+)
 
 const displayTitle = computed(() => {
     const title = typeof props.matchTitle === 'string' ? props.matchTitle.trim() : ''

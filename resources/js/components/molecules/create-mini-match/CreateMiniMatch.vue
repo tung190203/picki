@@ -305,9 +305,9 @@ export default {
         }
 
         const onRefereeDone = (refereeScores) => {
-            scores.value = refereeScores.map(s => ({
-                team1: s.team1,
-                team2: s.team2
+            scores.value = (refereeScores || []).map(s => ({
+                team1: Number(s.team1_score ?? s.team1 ?? 0),
+                team2: Number(s.team2_score ?? s.team2 ?? 0)
             }))
             showRefereeScreen.value = false
         }
