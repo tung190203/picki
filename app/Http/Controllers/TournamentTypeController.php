@@ -125,18 +125,6 @@ class TournamentTypeController extends Controller
             }
         }
 
-        $matchRules = $validated['match_rules'] ?? [];
-        if ($matchRules) {
-            $ruleItem = (isset($matchRules[0]) && is_array($matchRules[0])) ? $matchRules[0] : $matchRules;
-            $setPerMatch = (int) ($ruleItem['sets_per_match'] ?? 0);
-            $winningRule = (int) ($ruleItem['winning_rule'] ?? 0);
-            if ($setPerMatch > 0 && $winningRule > 0) {
-                if ($winningRule > $setPerMatch) {
-                    return ResponseHelper::error('Quy tắc thắng phải nhỏ hơn số set trong trận', 422);
-                }
-            }
-        }
-
         // Check if this is a knockout-only request
         $isKnockoutOnly = $this->isKnockoutOnlyRequest($validated);
 
@@ -438,18 +426,6 @@ class TournamentTypeController extends Controller
                         'Top 4 cần tối thiểu 5 đội.',
                         422
                     );
-                }
-            }
-        }
-
-        $matchRules = $validated['match_rules'] ?? [];
-        if ($matchRules) {
-            $ruleItem = (isset($matchRules[0]) && is_array($matchRules[0])) ? $matchRules[0] : $matchRules;
-            $setPerMatch = (int) ($ruleItem['sets_per_match'] ?? 0);
-            $winningRule = (int) ($ruleItem['winning_rule'] ?? 0);
-            if ($setPerMatch > 0 && $winningRule > 0) {
-                if ($winningRule > $setPerMatch) {
-                    return ResponseHelper::error('Quy tắc thắng phải nhỏ hơn số set trong trận', 422);
                 }
             }
         }
@@ -5010,26 +4986,32 @@ class TournamentTypeController extends Controller
         $topLevel = array_filter($matchRules, fn ($key) => !is_int($key), ARRAY_FILTER_USE_KEY);
         $rule = array_merge($first, $topLevel);
 
-        $expected = $this->scoringInferrer->inferScoringType((int) $tournament->player_per_team);
+        $expected = $this->scoringInferrer->resolveScoringType($tournament);
         unset($rule['scoring_type']);
 
-        if ($expected === TournamentScoringTypeInferrer::RALLY) {
+        if ($expected === TournamentScoringTypeInferrer::MLP) {
+            $mlpRaw = is_array($rule['mlp'] ?? null) ? $rule['mlp'] : [];
+            $rule['mlp'] = $this->scoringInferrer->validateMlpConfig($mlpRaw);
+            unset(
+                $rule['stage_points'],
+                $rule['points_to_win_set'],
+                $rule['max_points'],
+                $rule['serve_change_interval']
+            );
+        } elseif ($expected === TournamentScoringTypeInferrer::RALLY) {
             if (!array_key_exists('stage_points', $rule) || !is_array($rule['stage_points']) || empty($rule['stage_points'])) {
                 $rule['stage_points'] = $this->scoringInferrer->defaultStagePoints();
             } else {
                 $rule['stage_points'] = $this->scoringInferrer->validateStagePoints($rule['stage_points']);
             }
-            // Rally không dùng 3 trường side_out-only — bỏ để tránh drift
-            // khi payload bẩn (FE cũ, smoke test,...) vẫn gửi kèm.
             unset(
+                $rule['mlp'],
                 $rule['points_to_win_set'],
                 $rule['max_points'],
                 $rule['serve_change_interval']
             );
         } else {
-            unset($rule['stage_points']);
-            // side_out: KHÔNG unset 3 trường points_to_win_set/max_points/serve_change_interval
-            // để update() có chọn lọc vẫn giữ được dữ liệu cũ khi client không gửi lại.
+            unset($rule['stage_points'], $rule['mlp']);
         }
 
         return [$rule];

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Matches extends Model
 {
@@ -57,10 +58,15 @@ class Matches extends Model
         // `$match->update([...])` sẽ bị Laravel drop im lặng.
         'home_team_confirm',
         'away_team_confirm',
+        'decided_by',
+        'mlp_home_games_won',
+        'mlp_away_games_won',
     ];
 
     protected $casts = [
         'court_id' => 'integer',
+        'mlp_home_games_won' => 'integer',
+        'mlp_away_games_won' => 'integer',
         'started_at' => 'datetime',
         'paused_at' => 'datetime',
         'finished_at' => 'datetime',
@@ -78,6 +84,18 @@ class Matches extends Model
         $this->isFinalOverride = $value;
 
         return $this;
+    }
+
+    public function isMlp(): bool
+    {
+        $tournament = $this->tournamentType?->tournament ?? $this->group?->tournamentType?->tournament;
+
+        return $tournament ? $tournament->isMlp() : false;
+    }
+
+    public function mlpGames(): HasMany
+    {
+        return $this->hasMany(MatchMlpGame::class, 'parent_match_id')->orderBy('game_no');
     }
 
     public function getIsFinalAttribute(): bool

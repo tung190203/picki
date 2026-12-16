@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\MatchMlpGame;
+use App\Models\Tournament;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,8 +25,20 @@ class TournamentScoringTypeInferrer
 
     public const RALLY = 'rally';
 
-    /** Allowed values for `tournaments.player_per_team`. */
+    public const MLP = 'mlp';
+
+    /** Legacy allowed values (giữ constant cho tương thích ngược, không còn chặn cứng ở request). */
     public const ALLOWED_PLAYER_PER_TEAM = [2, 3, 4];
+
+    public const MLP_MIN_GAMES = 1;
+
+    public const MLP_MAX_GAMES = 5;
+
+    public const MLP_ALLOWED_GAME_TO = [11, 15, 21];
+
+    public const MLP_ALLOWED_DB_TO = [15, 21];
+
+    public const MLP_ALLOWED_DB_ROTATION = [2, 4];
 
     /** `player_per_team >= RALLY_PLAYER_THRESHOLD` ⇒ Rally scoring. */
     public const RALLY_PLAYER_THRESHOLD = 3;
@@ -40,7 +54,23 @@ class TournamentScoringTypeInferrer
     public const DEFAULT_STAGE_VALUES = [10, 20, 30];
 
     /**
-     * Map a `player_per_team` value to the canonical scoring type.
+     * Xác định scoring_type chuẩn từ tournament.play_format (ưu tiên) hoặc fallback từ player_per_team.
+     */
+    public function resolveScoringType(?Tournament $tournament): string
+    {
+        if (!$tournament) {
+            return self::SIDE_OUT;
+        }
+
+        return match ($tournament->resolvePlayFormat()) {
+            Tournament::PLAY_FORMAT_TEAM_MLP => self::MLP,
+            Tournament::PLAY_FORMAT_TEAM_RALLY => self::RALLY,
+            default => self::SIDE_OUT,
+        };
+    }
+
+    /**
+     * Map a `player_per_team` value to the canonical scoring type (legacy helper).
      */
     public function inferScoringType(int $playerPerTeam): string
     {
@@ -49,6 +79,110 @@ class TournamentScoringTypeInferrer
         }
 
         return self::RALLY;
+    }
+
+    /**
+     * Cấu hình luật MLP mặc định theo SPEC Mục 2 & 4.
+     *
+     * @return array<string, mixed>
+     */
+    public function defaultMlpConfig(): array
+    {
+        return [
+            'games' => [
+                ['game_no' => 1, 'type' => MatchMlpGame::TYPE_WOMEN],
+                ['game_no' => 2, 'type' => MatchMlpGame::TYPE_MEN],
+                ['game_no' => 3, 'type' => MatchMlpGame::TYPE_MIXED],
+                ['game_no' => 4, 'type' => MatchMlpGame::TYPE_MIXED],
+            ],
+            'game_to' => 11,
+            'win_by' => 2,
+            'play_all' => true,
+            'db_enabled' => true,
+            'db_to' => 21,
+            'db_win_by' => 2,
+            'db_rotation' => 4,
+        ];
+    }
+
+    /**
+     * Validate và chuẩn hóa khối luật MLP theo SPEC Mục 2 & 4.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function validateMlpConfig(array $config): array
+    {
+        $defaults = $this->defaultMlpConfig();
+        $rawGames = $config['games'] ?? $defaults['games'];
+
+        if (!is_array($rawGames) || count($rawGames) < self::MLP_MIN_GAMES || count($rawGames) > self::MLP_MAX_GAMES) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.games' => ['Số game MLP phải từ ' . self::MLP_MIN_GAMES . ' đến ' . self::MLP_MAX_GAMES . '.'],
+            ]);
+        }
+
+        $games = [];
+        foreach (array_values($rawGames) as $idx => $g) {
+            $type = is_array($g) ? ($g['type'] ?? null) : (is_string($g) ? $g : null);
+            if (!in_array($type, MatchMlpGame::GAME_TYPES, true)) {
+                throw ValidationException::withMessages([
+                    "match_rules.mlp.games.{$idx}" => ['Loại game ' . ($idx + 1) . ' không hợp lệ (women, men, mixed).'],
+                ]);
+            }
+            $games[] = [
+                'game_no' => $idx + 1,
+                'type' => $type,
+            ];
+        }
+
+        $gameTo = (int) ($config['game_to'] ?? $defaults['game_to']);
+        if (!in_array($gameTo, self::MLP_ALLOWED_GAME_TO, true)) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.game_to' => ['Điểm mỗi game MLP phải là 11, 15 hoặc 21.'],
+            ]);
+        }
+
+        $winBy = (int) ($config['win_by'] ?? $defaults['win_by']);
+        if (!in_array($winBy, [1, 2], true)) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.win_by' => ['Quy tắc thắng game phải là cách 1 hoặc cách 2.'],
+            ]);
+        }
+
+        $dbTo = (int) ($config['db_to'] ?? $defaults['db_to']);
+        if (!in_array($dbTo, self::MLP_ALLOWED_DB_TO, true)) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.db_to' => ['Điểm DreamBreaker phải là 15 hoặc 21.'],
+            ]);
+        }
+
+        $dbWinBy = (int) ($config['db_win_by'] ?? $defaults['db_win_by']);
+        if (!in_array($dbWinBy, [1, 2], true)) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.db_win_by' => ['Cách biệt DreamBreaker phải là 1 hoặc 2.'],
+            ]);
+        }
+
+        $dbRotation = (int) ($config['db_rotation'] ?? $defaults['db_rotation']);
+        if (!in_array($dbRotation, self::MLP_ALLOWED_DB_ROTATION, true)) {
+            throw ValidationException::withMessages([
+                'match_rules.mlp.db_rotation' => ['Đổi người DreamBreaker chỉ hỗ trợ sau 2 hoặc 4 pha.'],
+            ]);
+        }
+
+        return [
+            'games' => $games,
+            'game_to' => $gameTo,
+            'win_by' => $winBy,
+            'play_all' => array_key_exists('play_all', $config) ? (bool) $config['play_all'] : $defaults['play_all'],
+            'db_enabled' => array_key_exists('db_enabled', $config) ? (bool) $config['db_enabled'] : $defaults['db_enabled'],
+            'db_to' => $dbTo,
+            'db_win_by' => $dbWinBy,
+            'db_rotation' => $dbRotation,
+        ];
     }
 
     /**

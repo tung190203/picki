@@ -37,6 +37,7 @@ use App\Services\BadgeService;
 use App\Services\EventEditGuardService;
 use App\Services\ImageOptimizationService;
 use App\Services\TournamentFundService;
+use App\Services\TournamentScoringTypeInferrer;
 use App\Services\TournamentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -220,6 +221,8 @@ class TournamentController extends Controller
                 );
                 $validated['poster'] = $savedPath;
             }
+
+            $validated = $this->normalizePlayFormatInput($validated);
 
             $tournament = Tournament::create([
                 ...$validated,
@@ -436,9 +439,17 @@ class TournamentController extends Controller
             }
 
             unset($validated['remove_poster']);
+            $oldPlayFormat = $tournament->resolvePlayFormat();
+            $validated = $this->normalizePlayFormatInput($validated, $tournament);
             $newStatus = $validated['status'] ?? $tournament->status;
             $tournament->fill($validated);
             $tournament->save();
+
+            // Đổi hình thức thi đấu (ví dụ Rally <-> MLP): nạp lại luật mặc định của hình thức mới (SPEC MLP Mục 3)
+            $newPlayFormat = $tournament->resolvePlayFormat();
+            if ($oldPlayFormat !== $newPlayFormat) {
+                $this->resetTournamentTypeRulesForPlayFormat($tournament, $newPlayFormat);
+            }
 
             // Sync payment status khi has_fee thay đổi (free→paid hoặc paid→free)
             $wasPaid = (bool) ($tournament->getOriginal('has_fee') ?? false);
@@ -1171,6 +1182,92 @@ class TournamentController extends Controller
     /**
      * Cập nhật rating và rank cho tất cả participants khi giải đấu kết thúc
      */
+    /**
+     * Đồng bộ `play_format` với `participant` và `player_per_team` (tương thích ngược app cũ).
+     */
+    private function normalizePlayFormatInput(array $validated, ?Tournament $existing = null): array
+    {
+        $hasPlayFormat = array_key_exists('play_format', $validated) && !empty($validated['play_format']);
+        if ($hasPlayFormat) {
+            $pf = $validated['play_format'];
+            if ($pf === Tournament::PLAY_FORMAT_SINGLE) {
+                $validated['participant'] = 'user';
+                $validated['player_per_team'] = 1;
+                if (!empty($validated['max_player']) && empty($validated['max_team'])) {
+                    $validated['max_team'] = $validated['max_player'];
+                }
+            } elseif ($pf === Tournament::PLAY_FORMAT_DOUBLE) {
+                $validated['participant'] = 'team';
+                $validated['player_per_team'] = 2;
+            } elseif (in_array($pf, [Tournament::PLAY_FORMAT_TEAM_RALLY, Tournament::PLAY_FORMAT_TEAM_MLP], true)) {
+                $validated['participant'] = 'team';
+                $ppt = (int) ($validated['player_per_team'] ?? $existing?->player_per_team ?? 4);
+                $validated['player_per_team'] = $ppt >= 3 ? $ppt : 4;
+            }
+
+            return $validated;
+        }
+
+        // Legacy client không gửi play_format -> suy từ participant & player_per_team
+        if (array_key_exists('participant', $validated) || array_key_exists('player_per_team', $validated) || !$existing) {
+            $participant = $validated['participant'] ?? $existing?->participant ?? 'team';
+            $ppt = (int) ($validated['player_per_team'] ?? $existing?->player_per_team ?? 2);
+            if ($participant === 'user') {
+                $validated['play_format'] = Tournament::PLAY_FORMAT_SINGLE;
+            } elseif ($ppt >= 3) {
+                $validated['play_format'] = $existing?->isMlp()
+                    ? Tournament::PLAY_FORMAT_TEAM_MLP
+                    : Tournament::PLAY_FORMAT_TEAM_RALLY;
+            } else {
+                $validated['play_format'] = Tournament::PLAY_FORMAT_DOUBLE;
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Khi BTC đổi hình thức thi đấu, nạp lại luật mặc định ở Thể thức giải cho các TournamentType hiện có.
+     */
+    private function resetTournamentTypeRulesForPlayFormat(Tournament $tournament, string $newPlayFormat): void
+    {
+        $inferrer = app(TournamentScoringTypeInferrer::class);
+        $types = TournamentType::where('tournament_id', $tournament->id)->get();
+
+        foreach ($types as $type) {
+            if ($newPlayFormat === Tournament::PLAY_FORMAT_TEAM_MLP) {
+                $cfg = $type->format_specific_config ?? [];
+                $cfg['ranking'] = [
+                    TournamentType::RANKING_WIN_DRAW_LOSE_POINTS,
+                    TournamentType::RANKING_SETS_WON,
+                    TournamentType::RANKING_POINTS_WON,
+                    TournamentType::RANKING_HEAD_TO_HEAD,
+                ];
+                $type->update([
+                    'match_rules' => [[
+                        'mlp' => $inferrer->defaultMlpConfig(),
+                    ]],
+                    'format_specific_config' => $cfg,
+                ]);
+            } elseif ($newPlayFormat === Tournament::PLAY_FORMAT_TEAM_RALLY) {
+                $type->update([
+                    'match_rules' => [[
+                        'stage_points' => $inferrer->defaultStagePoints(),
+                        'winning_rule' => TournamentType::WIN_RULE_ONE_POINT_AWAY,
+                    ]],
+                ]);
+            } else {
+                $type->update([
+                    'match_rules' => [[
+                        'points_to_win_set' => 11,
+                        'winning_rule' => TournamentType::WIN_RULE_TWO_POINT_AWAY,
+                        'sets_per_match' => 1,
+                    ]],
+                ]);
+            }
+        }
+    }
+
     private function updateParticipantsRatingStats(Tournament $tournament): void
     {
         $this->tournamentService->updateParticipantsRatingStats($tournament);

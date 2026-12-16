@@ -175,6 +175,29 @@ class MatchDetailResource extends JsonResource
                 ])->values())
                 : null,
 
+            // ✅ Thể thức Đội MLP (trận cha + game con + luật)
+            'decided_by' => $this->decided_by,
+            'mlp_home_games_won' => $this->mlp_home_games_won,
+            'mlp_away_games_won' => $this->mlp_away_games_won,
+            'mlp_rules' => $scoringType === TournamentScoringTypeInferrer::MLP
+                ? $tournamentType?->getMlpRules()
+                : null,
+            'mlp_games' => $scoringType === TournamentScoringTypeInferrer::MLP
+                ? $this->whenLoaded('mlpGames', fn () => $this->mlpGames->map(fn ($g) => [
+                    'id' => $g->id,
+                    'game_no' => $g->game_no,
+                    'game_type' => $g->game_type,
+                    'type_label' => $g->type_label,
+                    'home_player_ids' => $g->home_player_ids ?? [],
+                    'away_player_ids' => $g->away_player_ids ?? [],
+                    'score_a' => $g->score_a,
+                    'score_b' => $g->score_b,
+                    'winner_team_id' => $g->winner_team_id,
+                    'status' => $g->status,
+                    'completed_at' => $g->completed_at?->toIso8601String(),
+                ])->values())
+                : null,
+
             'is_bye' => $this->is_bye,
             'is_loser_bracket' => $this->is_loser_bracket,
             'is_third_place' => $this->is_third_place,

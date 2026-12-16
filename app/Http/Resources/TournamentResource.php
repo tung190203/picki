@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Services\EventEditGuardService;
+use App\Services\TournamentScoringTypeInferrer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -48,6 +49,8 @@ class TournamentResource extends JsonResource
             'gender_policy' => $this->gender_policy,
             'gender_policy_text' => $this->gender_policy_text,
             'participant' => $this->participant,
+            'play_format' => $this->resolvePlayFormat(),
+            'scoring_type' => app(TournamentScoringTypeInferrer::class)->resolveScoringType($this->resource),
             'max_team' => $this->max_team,
             'player_per_team' => $this->player_per_team,
             'has_financial_management' => $this->has_financial_management,
