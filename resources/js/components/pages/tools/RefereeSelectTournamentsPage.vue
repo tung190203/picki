@@ -62,7 +62,7 @@
             <div class="flex-1 min-w-0">
               <p class="text-[15px] font-bold text-[#1F2937] truncate">{{ t.name }}</p>
               <p class="text-[12.5px] text-[#6B7280] truncate">
-                {{ t.roles.join(' · ') }}
+                {{ formatRoles(t.roles) }}
                 <span v-if="t.location"> · {{ t.location }}</span>
               </p>
               <p v-if="t.my_courts.length > 0" class="text-[12.5px] font-semibold text-[#0B7A4B] mt-0.5">
@@ -124,6 +124,12 @@ const router = useRouter();
 const loading = ref(true);
 const tournaments = ref([]);
 const selectedIds = ref([]);
+
+const ROLE_LABELS = { 1: 'Admin', 2: 'BTC', 3: 'Trọng tài' };
+const formatRoles = (roles) =>
+  (Array.isArray(roles) ? roles : [])
+    .map((r) => ROLE_LABELS[Number(r)] ?? String(r))
+    .join(' · ');
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
