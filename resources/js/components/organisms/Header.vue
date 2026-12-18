@@ -26,7 +26,7 @@
         </div>
 
         <!-- Navigation (Desktop only >= 1024px) -->
-        <nav class="hidden lg:flex items-center space-x-1 xl:gap-8 sm:gap-2">
+        <nav class="hidden lg:flex items-center space-x-1 xl:gap-6 sm:gap-2">
             <!-- Player -->
             <template v-if="activeMenu === ROLE.PLAYER">
                 <RouterLink class="whitespace-nowrap" to="/" :class="linkClass('/')">
@@ -55,6 +55,11 @@
                 </RouterLink>
 
                 <RouterLink class="whitespace-nowrap" to="/map" :class="linkClass('/map')">
+                    <MagnifyingGlassIcon class="w-5 h-5" />
+                    Tìm kiếm
+                </RouterLink>
+
+                <RouterLink class="whitespace-nowrap" to="/tools" :class="linkClass('/tools')">
                     <BriefcaseIcon class="w-5 h-5" />
                     Công cụ
                 </RouterLink>

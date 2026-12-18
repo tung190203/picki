@@ -75,6 +75,7 @@ class TournamentRankService
         $rankingRules = $this->extractRankingRules($type);
         $allMatches = Matches::where('tournament_type_id', $type->id)
             ->where('status', 'completed')
+            ->with(['results', 'stages'])
             ->get();
 
         $groupRankings = $this->buildGroupRankings($type, $groups, $rankingRules, $allMatches);
@@ -377,35 +378,37 @@ class TournamentRankService
 
             $isRoundRobin = (int) $type->format === TournamentType::FORMAT_ROUND_ROBIN;
 
-            $tiedTeamIds = [];
-            if ($isGroupFinished && !$isRoundRobin) {
-                $clusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules);
-                foreach ($clusters as $cluster) {
-                    foreach ($cluster['team_ids'] as $tid) {
-                        $tiedTeamIds[$tid] = true;
-                    }
-                }
-            }
-            $rankings = $rankings->map(function ($item) use ($tiedTeamIds) {
-                $item['pending_tie'] = isset($tiedTeamIds[(int) $item['team_id']]);
-
-                return $item;
-            });
-
             if ($isGroupFinished && !$isRoundRobin) {
                 $rankings = $this->manualTiebreakerService->applyManualToGroup(
                     $rankings,
                     (int) $type->id,
                     (int) $group->id,
-                    $rankingRules
+                    $rankingRules,
+                    $groupMatches
                 );
-                $rankings = $rankings->values()->map(function ($item, $index) use ($tiedTeamIds) {
-                    $item['rank'] = $index + 1;
-                    $item['pending_tie'] = isset($tiedTeamIds[(int) $item['team_id']]);
-
-                    return $item;
-                });
             }
+
+            $tiedTeamIds = [];
+            if ($isGroupFinished && !$isRoundRobin) {
+                $clusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules, $groupMatches);
+                $unresolvedClusters = $this->manualTiebreakerService->filterUnresolvedClusters(
+                    $clusters,
+                    (int) $type->id,
+                    (int) $group->id
+                );
+                foreach ($unresolvedClusters as $cluster) {
+                    foreach ($cluster['team_ids'] as $tid) {
+                        $tiedTeamIds[$tid] = true;
+                    }
+                }
+            }
+
+            $rankings = $rankings->values()->map(function ($item, $index) use ($tiedTeamIds) {
+                $item['rank'] = $index + 1;
+                $item['pending_tie'] = isset($tiedTeamIds[(int) $item['team_id']]);
+
+                return $item;
+            });
 
             if (!$isGroupFinished) {
                 return [
@@ -422,7 +425,7 @@ class TournamentRankService
                 'group_name' => $group->name,
                 'need_draw_lots' => $isRoundRobin
                     ? false
-                    : $this->computeNeedDrawLots($rankings, $numAdvancingForGroup, $rankingRules, (int) $type->id, (int) $group->id),
+                    : $this->computeNeedDrawLots($rankings, $numAdvancingForGroup, $rankingRules, (int) $type->id, (int) $group->id, $groupMatches),
                 'advanced_team_ids' => $this->computeAdvancedTeamIds($rankings, $numAdvancingForGroup),
                 'rankings' => $rankings,
             ];
@@ -1194,25 +1197,26 @@ class TournamentRankService
         ];
     }
 
-    private function computeNeedDrawLots($rankings, $numAdvancing, $rankingRules, $typeId, $groupId): bool
+    private function computeNeedDrawLots($rankings, $numAdvancing, $rankingRules, $typeId, $groupId, ?Collection $groupMatches = null): bool
     {
         if ($numAdvancing >= $rankings->count()) {
             return false;
         }
 
-        $tiedClusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules);
-        foreach ($tiedClusters as $cluster) {
-            $crossBoundary = false;
+        $tiedClusters = $this->manualTiebreakerService->findTiedClusters($rankings, $rankingRules, $groupMatches);
+        $unresolvedClusters = $this->manualTiebreakerService->filterUnresolvedClusters(
+            $tiedClusters,
+            (int) $typeId,
+            (int) $groupId
+        );
+
+        foreach ($unresolvedClusters as $cluster) {
             foreach ($cluster['team_ids'] as $tid) {
                 foreach ($rankings as $r) {
-                    if ((int) $r['team_id'] === (int) $tid && (int) $r['rank'] <= $numAdvancing + 1) {
-                        $crossBoundary = true;
-                        break 2;
+                    if ((int) $r['team_id'] === (int) $tid && (int) $r['rank'] <= $numAdvancing) {
+                        return true;
                     }
                 }
-            }
-            if ($crossBoundary) {
-                return true;
             }
         }
 
