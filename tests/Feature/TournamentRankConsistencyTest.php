@@ -6,6 +6,7 @@ use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MatchesController;
 use App\Http\Resources\UserTournamentResource;
 use App\Models\Group;
+use App\Models\ManualTiebreakerRank;
 use App\Models\Matches;
 use App\Models\MatchResult;
 use App\Models\Participant;
@@ -686,6 +687,211 @@ class TournamentRankConsistencyTest extends TestCase
 
         $payloadDone = json_decode($controller->index($request, $tournament->id)->getContent(), true)['data'];
         $this->assertTrue($payloadDone['is_final']);
+    }
+
+    /**
+     * Bảng A thể thức Mixed: 2 đội bằng toàn bộ chỉ số (điểm, win_rate, hiệu số hiệp, hiệu số điểm, tổng điểm ghi)
+     * nhưng đã phân thắng bại đối đầu trực tiếp (H2H) → need_draw_lots phải trả về false và pending_tie = false.
+     */
+    public function test_group_need_draw_lots_is_false_when_head_to_head_resolves_tie(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_MIXED,
+            'format_specific_config' => [[
+                'ranking' => [1, 2, 3, 4, 5, 7],
+                'pool_stage' => ['num_advancing_teams' => 2],
+            ]],
+            'match_rules' => [],
+        ]);
+
+        $teams = collect(range(1, 4))->map(fn ($i) => Team::create([
+            'name' => "Group A Team {$i}",
+            'tournament_id' => $tournament->id,
+        ]));
+        foreach ($teams as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        $group = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $group->teams()->attach($teams->pluck('id')->all());
+
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore) use ($type, $group): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'group_id' => $group->id,
+                'round' => 1,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // T0 & T1 cùng 2W-1L, 6đ, sets_diff +1, point_diff +4, points_for 31; T0 thắng trực tiếp T1
+        // T2 & T3 cùng 1W-2L, 3đ, sets_diff -1, point_diff -4, points_for 27; T2 thắng trực tiếp T3
+        $play($teams[0], $teams[1], 11, 9);
+        $play($teams[0], $teams[2], 11, 7);
+        $play($teams[3], $teams[0], 11, 9);
+        $play($teams[1], $teams[2], 11, 9);
+        $play($teams[1], $teams[3], 11, 7);
+        $play($teams[2], $teams[3], 11, 9);
+
+        $computed = app(TournamentRankService::class)->compute($type->id);
+        $groupA = $computed['group_rankings'][0];
+
+        $this->assertFalse($groupA['need_draw_lots'], 'Đã phân định bằng đối đầu H2H thì need_draw_lots phải là false.');
+        foreach ($groupA['rankings'] as $row) {
+            $this->assertFalse($row['pending_tie']);
+        }
+        $this->assertSame(
+            [$teams[0]->id, $teams[1]->id, $teams[2]->id, $teams[3]->id],
+            collect($groupA['rankings'])->pluck('team_id')->all()
+        );
+    }
+
+    /**
+     * Cụm 3 đội tạo vòng tròn H2H (A > B > C > A) ở nhóm đi tiếp → need_draw_lots = true,
+     * sau khi BTC lưu manual tiebreaker đủ cho cụm → need_draw_lots = false và pending_tie = false.
+     */
+    public function test_group_need_draw_lots_is_true_for_3_way_cycle_and_false_after_manual_tiebreaker(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_MIXED,
+            'format_specific_config' => [[
+                'ranking' => [1, 2, 3, 4, 5, 7],
+                'pool_stage' => ['num_advancing_teams' => 2],
+            ]],
+            'match_rules' => [],
+        ]);
+
+        $teams = collect(range(1, 4))->map(fn ($i) => Team::create([
+            'name' => "Cycle Team {$i}",
+            'tournament_id' => $tournament->id,
+        ]));
+        foreach ($teams as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        $group = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $group->teams()->attach($teams->pluck('id')->all());
+
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore) use ($type, $group): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'group_id' => $group->id,
+                'round' => 1,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // T0 > T1 > T2 > T0 (vòng tròn 6đ, +4) và cả 3 đều thắng T3 11-7
+        $play($teams[0], $teams[1], 11, 9);
+        $play($teams[1], $teams[2], 11, 9);
+        $play($teams[2], $teams[0], 11, 9);
+        $play($teams[0], $teams[3], 11, 7);
+        $play($teams[1], $teams[3], 11, 7);
+        $play($teams[2], $teams[3], 11, 7);
+
+        $before = app(TournamentRankService::class)->compute($type->id)['group_rankings'][0];
+        $this->assertTrue($before['need_draw_lots']);
+        $this->assertTrue($before['rankings'][0]['pending_tie']);
+        $this->assertTrue($before['rankings'][1]['pending_tie']);
+        $this->assertTrue($before['rankings'][2]['pending_tie']);
+        $this->assertFalse($before['rankings'][3]['pending_tie']);
+
+        // BTC lưu bốc thăm thủ công cho cả 3 đội đồng hạng
+        foreach ([$teams[2]->id => 1, $teams[0]->id => 2, $teams[1]->id => 3] as $teamId => $manualRank) {
+            ManualTiebreakerRank::create([
+                'tournament_type_id' => $type->id,
+                'group_id' => $group->id,
+                'team_id' => $teamId,
+                'manual_rank' => $manualRank,
+                'candidate_type' => null,
+            ]);
+        }
+
+        $after = app(TournamentRankService::class)->compute($type->id)['group_rankings'][0];
+        $this->assertFalse($after['need_draw_lots'], 'Đã bốc thăm đủ cho cụm đồng hạng thì need_draw_lots phải là false.');
+        foreach ($after['rankings'] as $row) {
+            $this->assertFalse($row['pending_tie']);
+        }
+        $this->assertSame(
+            [$teams[2]->id, $teams[0]->id, $teams[1]->id, $teams[3]->id],
+            collect($after['rankings'])->pluck('team_id')->all()
+        );
+    }
+
+    /**
+     * Đồng hạng chỉ xảy ra ở hạng 3 & 4 khi top 2 đi tiếp → need_draw_lots phải là false
+     * (không ảnh hưởng ranh giới đi tiếp), trong khi pending_tie vẫn = true cho 2 đội hạng 3 & 4.
+     */
+    public function test_group_need_draw_lots_is_false_when_tie_is_only_below_advancing_cutoff(): void
+    {
+        $tournament = $this->makeTournament();
+        $type = TournamentType::create([
+            'tournament_id' => $tournament->id,
+            'format' => TournamentType::FORMAT_MIXED,
+            'format_specific_config' => [[
+                'ranking' => [1, 2, 3, 4, 5, 7],
+                'pool_stage' => ['num_advancing_teams' => 2],
+            ]],
+            'match_rules' => [],
+        ]);
+
+        $teams = collect(range(1, 4))->map(fn ($i) => Team::create([
+            'name' => "Bottom Tie Team {$i}",
+            'tournament_id' => $tournament->id,
+        ]));
+        foreach ($teams as $team) {
+            $this->registerMember($tournament, $type, $team);
+        }
+
+        $group = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng A']);
+        $group->teams()->attach($teams->pluck('id')->all());
+
+        $play = function (Team $winner, Team $loser, int $wScore, int $lScore, int $leg = 1) use ($type, $group): void {
+            $m = Matches::create([
+                'tournament_type_id' => $type->id,
+                'group_id' => $group->id,
+                'round' => 1,
+                'leg' => $leg,
+                'home_team_id' => $winner->id,
+                'away_team_id' => $loser->id,
+                'status' => Matches::STATUS_COMPLETED,
+                'winner_id' => $winner->id,
+            ]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $winner->id, 'score' => $wScore, 'set_number' => 1]);
+            MatchResult::create(['match_id' => $m->id, 'team_id' => $loser->id, 'score' => $lScore, 'set_number' => 1]);
+        };
+
+        // T0 thắng tất cả (hạng 1), T1 thắng T2 & T3 (hạng 2)
+        // T2 & T3 đá 2 lượt hòa 1-1 cùng tỉ số 11-9 → đồng hạng hoàn toàn ở hạng 3 & 4
+        $play($teams[0], $teams[1], 11, 5);
+        $play($teams[0], $teams[2], 11, 5);
+        $play($teams[0], $teams[3], 11, 5);
+        $play($teams[1], $teams[2], 11, 5);
+        $play($teams[1], $teams[3], 11, 5);
+        $play($teams[2], $teams[3], 11, 9, 1);
+        $play($teams[3], $teams[2], 11, 9, 2);
+
+        $groupA = app(TournamentRankService::class)->compute($type->id)['group_rankings'][0];
+
+        $this->assertFalse($groupA['need_draw_lots']);
+        $this->assertFalse($groupA['rankings'][0]['pending_tie']);
+        $this->assertFalse($groupA['rankings'][1]['pending_tie']);
+        $this->assertTrue($groupA['rankings'][2]['pending_tie']);
+        $this->assertTrue($groupA['rankings'][3]['pending_tie']);
     }
 
     // =========== Helpers ===========

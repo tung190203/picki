@@ -63,9 +63,13 @@ class TiebreakerController extends Controller
 
         $rankingRules = $this->extractRankingRules($tournamentType);
         $standings = GroupStandingRanker::rank($group, $rankingRules);
+        $groupMatches = $group->matches()
+            ->where('status', Matches::STATUS_COMPLETED)
+            ->with(['results', 'stages'])
+            ->get();
 
-        // Lấy các cụm đồng hạng (>=2 team cùng stats trên các key thực sự)
-        $clusters = $this->manualService->findTiedClusters($standings, $rankingRules);
+        // Lấy các cụm đồng hạng (>=2 team cùng stats kể cả sau khi xét đối đầu H2H)
+        $clusters = $this->manualService->findTiedClusters($standings, $rankingRules, $groupMatches);
 
         // Kiểm tra BTC đã set manual chưa
         $existingManual = ManualTiebreakerRank::where('tournament_type_id', $tournamentType->id)
@@ -106,9 +110,13 @@ class TiebreakerController extends Controller
 
         $rankingRules = $this->extractRankingRules($tournamentType);
         $standings = GroupStandingRanker::rank($group, $rankingRules);
+        $groupMatches = $group->matches()
+            ->where('status', Matches::STATUS_COMPLETED)
+            ->with(['results', 'stages'])
+            ->get();
 
         // Validate: các team trong rankings phải nằm trong cùng 1 cụm đồng hạng
-        $this->validateClusterForGroup($standings, $data['rankings'], $rankingRules);
+        $this->validateClusterForGroup($standings, $data['rankings'], $rankingRules, $groupMatches);
 
         DB::transaction(function () use ($tournamentType, $group, $data, $request) {
             $this->manualService->storeForGroup(
@@ -281,9 +289,9 @@ class TiebreakerController extends Controller
      *
      * @throws BusinessException
      */
-    private function validateClusterForGroup($standings, array $rankings, array $rankingRules): void
+    private function validateClusterForGroup($standings, array $rankings, array $rankingRules, $groupMatches = null): void
     {
-        $clusters = $this->manualService->findTiedClusters($standings, $rankingRules);
+        $clusters = $this->manualService->findTiedClusters($standings, $rankingRules, $groupMatches);
 
         $submittedTeamIds = collect($rankings)->pluck('team_id')->map(fn ($id) => (int) $id)->toArray();
 

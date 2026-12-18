@@ -225,7 +225,8 @@ class TournamentCourtAndRefereeTest extends TestCase
         $this->actingAs($this->ref1, 'api')
             ->getJson('/api/referee/tournaments')
             ->assertOk()
-            ->assertJsonCount(3, 'data');
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.competition_location_id', $tour1->competition_location_id);
 
         // Merged matches merges "Sân 1" into 1 court chip
         $merged = $this->actingAs($this->ref1, 'api')
