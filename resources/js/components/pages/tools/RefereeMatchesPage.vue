@@ -450,9 +450,13 @@ const tournamentIds = computed(() =>
     .filter(Boolean)
 );
 
+const ROLE_LABELS = { 1: 'Admin', 2: 'BTC', 3: 'Trọng tài' };
+
 const mergedRolesLabel = computed(() => {
   const set = new Set();
-  data.value.tournaments.forEach((t) => (t.roles || []).forEach((r) => set.add(r)));
+  data.value.tournaments.forEach((t) =>
+    (t.roles || []).forEach((r) => set.add(ROLE_LABELS[Number(r)] ?? String(r)))
+  );
   return Array.from(set).join(' · ') || 'Trọng tài';
 });
 

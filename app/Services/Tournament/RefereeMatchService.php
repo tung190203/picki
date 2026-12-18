@@ -73,7 +73,7 @@ class RefereeMatchService
         }
 
         return $tournaments->map(function (Tournament $t) use ($user, $waitingCounts, $dispatchSessionMap) {
-            $roles = $this->resolveUserRoleLabels($t, $user->id);
+            $roles = $this->resolveUserRoles($t, $user->id);
             $myCourts = $t->courts->map(fn (TournamentCourt $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -126,7 +126,7 @@ class RefereeMatchService
                 'id' => $t->id,
                 'short' => $t->name,
                 'color' => self::PALETTE[$idx % count(self::PALETTE)],
-                'roles' => $this->resolveUserRoleLabels($t, $user->id),
+                'roles' => $this->resolveUserRoles($t, $user->id),
                 'can_move' => $t->hasOrganizerOrStaff($user->id),
             ];
         });
@@ -536,17 +536,25 @@ class RefereeMatchService
         return $list;
     }
 
-    private function resolveUserRoleLabels(Tournament $tournament, int $userId): array
+    /**
+     * Trả về danh sách role dạng integer:
+     *  1 = ROLE_ORGANIZER (Admin)
+     *  2 = ROLE_STAFF (BTC)
+     *  3 = ROLE_REFEREE (Trọng tài)
+     *
+     * @return int[]
+     */
+    private function resolveUserRoles(Tournament $tournament, int $userId): array
     {
         $roles = [];
         if ($tournament->hasOrganizer($userId)) {
-            $roles[] = 'Admin';
+            $roles[] = TournamentStaff::ROLE_ORGANIZER;
         }
         if ($tournament->hasBtc($userId)) {
-            $roles[] = 'BTC';
+            $roles[] = TournamentStaff::ROLE_STAFF;
         }
         if ($tournament->hasReferee($userId)) {
-            $roles[] = 'Trọng tài';
+            $roles[] = TournamentStaff::ROLE_REFEREE;
         }
 
         return $roles;

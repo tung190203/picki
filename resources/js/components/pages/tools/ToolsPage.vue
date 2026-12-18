@@ -235,7 +235,7 @@
                   <div class="flex-1 min-w-0">
                     <p class="text-[14px] font-semibold text-[#111827] dark:text-white truncate">{{ t.name }}</p>
                     <p class="text-[12px] text-[#6B7280] dark:text-slate-400 truncate">
-                      {{ (t.roles || []).join(' · ') }}
+                      {{ formatRoles(t.roles) }}
                       <span v-if="t.dispatch_session_id" class="text-emerald-600 dark:text-emerald-400 font-semibold">
                         · Đang bật điều phối
                       </span>
@@ -295,10 +295,21 @@ const ICON_SCORECARD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const ICON_PAIRING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 3v18M3.6 9h16.8M3.6 15h16.8" /></svg>';
 const ICON_DRAW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>';
 
+const ROLE_LABELS = {
+  1: 'Admin',
+  2: 'BTC',
+  3: 'Trọng tài',
+};
+
+const formatRoles = (roles) =>
+  (Array.isArray(roles) ? roles : [])
+    .map((r) => ROLE_LABELS[Number(r)] ?? String(r))
+    .join(' · ');
+
 const dispatchableTournaments = computed(() =>
   tournaments.value.filter((t) => {
-    const roles = Array.isArray(t.roles) ? t.roles : [];
-    return roles.includes('Admin') || roles.includes('BTC');
+    const roles = Array.isArray(t.roles) ? t.roles.map(Number) : [];
+    return roles.includes(1) || roles.includes(2);
   })
 );
 

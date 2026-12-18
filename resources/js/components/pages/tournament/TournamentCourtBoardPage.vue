@@ -745,9 +745,10 @@ const openCopyModal = async () => {
   copyModal.value = { open: true, loading: true, tournaments: [] };
   try {
     const list = await getRefereeTournaments();
-    copyModal.value.tournaments = (list || []).filter(
-      (t) => t.id !== tournamentId && (t.roles?.includes('Admin') || t.roles?.includes('BTC'))
-    );
+    copyModal.value.tournaments = (list || []).filter((t) => {
+      const roles = Array.isArray(t.roles) ? t.roles.map(Number) : [];
+      return t.id !== tournamentId && (roles.includes(1) || roles.includes(2));
+    });
   } catch {
     copyModal.value.tournaments = [];
   } finally {
