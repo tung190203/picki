@@ -397,6 +397,14 @@ export const route = [
         }
       },
       {
+        path: '/tools',
+        name: 'tools',
+        component: ToolsPage,
+        meta: {
+          role: [ROLE.PLAYER, ROLE.ADMIN, ROLE.REFEREE]
+        }
+      },
+      {
         path: '/referee/dashboard',
         name: 'referee.dashboard',
         component: RefereeDashboard,
@@ -495,11 +503,6 @@ export const route = [
     path: '/live-score/:type/:matchId',
     name: 'public-live-score',
     component: PublicLiveScorePage
-  },
-  {
-    path: '/tools',
-    name: 'tools',
-    component: ToolsPage
   },
   {
     path: '/tools/livescore',

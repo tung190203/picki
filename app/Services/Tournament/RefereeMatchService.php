@@ -87,6 +87,7 @@ class RefereeMatchService
                 'name' => $t->name,
                 'short' => $t->name,
                 'poster_url' => $t->poster_url,
+                'competition_location_id' => $t->competition_location_id,
                 'location' => $t->competitionLocation?->name,
                 'start_date' => $t->start_date,
                 'end_date' => $t->end_date,

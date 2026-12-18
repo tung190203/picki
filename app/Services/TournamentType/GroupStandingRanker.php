@@ -51,7 +51,10 @@ class GroupStandingRanker
      */
     public static function rank(Group $group, array $rankingRules): Collection
     {
-        $matches = $group->matches()->where('status', Matches::STATUS_COMPLETED)->get();
+        $matches = $group->matches()
+            ->where('status', Matches::STATUS_COMPLETED)
+            ->with(['results', 'stages'])
+            ->get();
 
         if ($matches->isEmpty()) {
             return collect();
@@ -87,7 +90,8 @@ class GroupStandingRanker
             $sorted,
             (int) $group->tournament_type_id,
             (int) $group->id,
-            $rankingRules
+            $rankingRules,
+            $matches
         )->values();
 
         // ✅ A.6 — Đánh dấu team thuộc cụm đồng hạng (cho FE hiển thị badge + modal)
@@ -97,9 +101,14 @@ class GroupStandingRanker
         $isGroupFinished = !$isRoundRobin && app(ManualTiebreakerService::class)->isGroupFinished($group);
 
         if ($isGroupFinished) {
-            $tiedClusters = $manualService->findTiedClusters($sorted, $rankingRules);
+            $tiedClusters = $manualService->findTiedClusters($sorted, $rankingRules, $matches);
+            $unresolvedClusters = $manualService->filterUnresolvedClusters(
+                $tiedClusters,
+                (int) $group->tournament_type_id,
+                (int) $group->id
+            );
             $tiedTeamIds = [];
-            foreach ($tiedClusters as $cluster) {
+            foreach ($unresolvedClusters as $cluster) {
                 foreach ($cluster['team_ids'] as $tid) {
                     $tiedTeamIds[$tid] = true;
                 }
