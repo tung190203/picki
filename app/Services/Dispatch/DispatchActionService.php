@@ -731,9 +731,9 @@ class DispatchActionService
         $isStillOnCourt = $activeMatch
             && !in_array($activeMatch->status, [
                 Matches::STATUS_COMPLETED,
-                Matches::STATUS_CANCELLED,
                 Matches::STATUS_PENDING_CONFIRMATION,
-            ], true);
+            ], true)
+            && $activeMatch->live_status !== Matches::LIVE_STATUS_CANCELLED;
 
         if ($isStillOnCourt) {
             throw new RuntimeException('COURT_BUSY', 409);

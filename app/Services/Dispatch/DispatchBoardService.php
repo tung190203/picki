@@ -515,7 +515,7 @@ class DispatchBoardService
      */
     public function isPendingConfirmation(Matches $m, array $activeMatchIds = []): bool
     {
-        if (in_array($m->status, [Matches::STATUS_COMPLETED, Matches::STATUS_CANCELLED], true)) {
+        if ($m->status === Matches::STATUS_COMPLETED || $m->live_status === Matches::LIVE_STATUS_CANCELLED) {
             return false;
         }
         if ($m->status === Matches::STATUS_PENDING_CONFIRMATION) {
