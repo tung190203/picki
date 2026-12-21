@@ -56,7 +56,7 @@ class SchedulerService
 
         // Generate candidates using combination-based algorithm
         $candidates = $isSingle
-            ? $this->generateSingleCandidates($pool, $request, $excludeSignatures)
+            ? $this->generateSingleCandidates($pool, $request, $userDataMap, $excludeSignatures)
             : $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
 
         if (empty($candidates)) {
@@ -167,7 +167,7 @@ class SchedulerService
     ): array {
         // Generate all valid candidates using the combination-based algorithm
         $candidates = $isSingle
-            ? $this->generateSingleCandidates($pool, $request, $excludeSignatures)
+            ? $this->generateSingleCandidates($pool, $request, $userDataMap, $excludeSignatures)
             : $this->generateCandidates($pool, $request, $userDataMap, $excludeSignatures);
 
         // Add is_high_tier and rules_applied to each candidate for backward compatibility
@@ -210,6 +210,7 @@ class SchedulerService
     private function generateSingleCandidates(
         array $pool,
         MatchSuggestionRequestDTO $request,
+        array $userDataMap = [],
         array $excludeSignatures = [],
     ): array {
         $settings = $request->settings;
@@ -235,7 +236,21 @@ class SchedulerService
             };
         };
 
-        $buildPairs = function (bool $respectExcluded, bool $respectConsecutive, bool $avoidBackup) use ($pool, $n, $excludedSet, $settings, $tierWeight): array {
+        $resolvePlayerSkill = function (PlayerContextDTO $p) use ($userDataMap): float {
+            if ($p->vndupr_score !== null && (float) $p->vndupr_score > 0) {
+                return (float) $p->vndupr_score;
+            }
+            if ($p->user_id && !empty($userDataMap[$p->user_id]['sports'][0]['scores']['vndupr_score'])) {
+                $v = (float) $userDataMap[$p->user_id]['sports'][0]['scores']['vndupr_score'];
+                if ($v > 0) {
+                    return $v;
+                }
+            }
+
+            return (float) $p->tier->score();
+        };
+
+        $buildPairs = function (bool $respectExcluded, bool $respectConsecutive, bool $avoidBackup) use ($pool, $n, $excludedSet, $settings, $tierWeight, $resolvePlayerSkill): array {
             $list = [];
             for ($i = 0; $i < $n - 1; $i++) {
                 $p1 = $pool[$i];
@@ -261,8 +276,8 @@ class SchedulerService
                         continue;
                     }
 
-                    $skill1 = (float) ($p1->vndupr_score ?? 2.5);
-                    $skill2 = (float) ($p2->vndupr_score ?? 2.5);
+                    $skill1 = $resolvePlayerSkill($p1);
+                    $skill2 = $resolvePlayerSkill($p2);
                     $skillGap = abs($skill1 - $skill2);
 
                     $playedSum = (int) $p1->played_count + (int) $p2->played_count;
@@ -303,7 +318,9 @@ class SchedulerService
                 }
             }
 
-            // Sort by priority: backup last -> fair play (lowest played, highest tier/waiting) -> balance_team -> same gender
+            // Sort by priority:
+            // backup last -> fair_play (lowest played_sum) -> balance_team (smallest skill_gap)
+            // -> fair_play waiting_sum -> prefer_high_tier_match -> same_gender
             usort($list, function (array $a, array $b) use ($settings): int {
                 if ($a['used_backup'] !== $b['used_backup']) {
                     return $a['used_backup'] <=> $b['used_backup'];
@@ -312,24 +329,25 @@ class SchedulerService
                 $fa = $a['fairness_metrics'];
                 $fb = $b['fairness_metrics'];
 
-                if ($settings->fair_play) {
-                    if ($fa['played_sum'] !== $fb['played_sum']) {
-                        return $fa['played_sum'] <=> $fb['played_sum'];
-                    }
-                    if ($fa['tier_sum'] !== $fb['tier_sum']) {
-                        return $fb['tier_sum'] <=> $fa['tier_sum'];
-                    }
-                    if ($fa['waiting_sum'] !== $fb['waiting_sum']) {
-                        return $fb['waiting_sum'] <=> $fa['waiting_sum'];
-                    }
-                }
-
-                if ($settings->prefer_high_tier_match && $fa['high_tier_both'] !== $fb['high_tier_both']) {
-                    return $fb['high_tier_both'] <=> $fa['high_tier_both'];
+                if ($settings->fair_play && $fa['played_sum'] !== $fb['played_sum']) {
+                    return $fa['played_sum'] <=> $fb['played_sum'];
                 }
 
                 if ($settings->balance_team && abs($fa['skill_gap'] - $fb['skill_gap']) > 0.001) {
                     return $fa['skill_gap'] <=> $fb['skill_gap'];
+                }
+
+                if ($settings->fair_play && $fa['waiting_sum'] !== $fb['waiting_sum']) {
+                    return $fb['waiting_sum'] <=> $fa['waiting_sum'];
+                }
+
+                if ($settings->prefer_high_tier_match) {
+                    if ($fa['high_tier_both'] !== $fb['high_tier_both']) {
+                        return $fb['high_tier_both'] <=> $fa['high_tier_both'];
+                    }
+                    if ($fa['tier_sum'] !== $fb['tier_sum']) {
+                        return $fb['tier_sum'] <=> $fa['tier_sum'];
+                    }
                 }
 
                 if ($fa['same_gender'] !== $fb['same_gender']) {

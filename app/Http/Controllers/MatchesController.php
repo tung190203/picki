@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class MatchesController extends Controller
 {
@@ -1414,7 +1415,7 @@ class MatchesController extends Controller
         $match->match_version = DB::raw('match_version + 1');
         $match->save();
 
-        Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
+        $this->safeBroadcastMatchScore($match->fresh(['results']));
 
         // Màn picker nghe kênh tournament.{id} — confirm làm is_going_on chuyển false,
         // nên phải đẩy lại snapshot để app bỏ chấm đỏ khỏi dòng trận này.
@@ -1544,9 +1545,8 @@ class MatchesController extends Controller
             $match->save();
         }
 
-        Broadcast::event(new MatchScorePublicUpdated($match->fresh(['results'])));
-
         $freshRally = $match->fresh(['results', 'tournamentType']);
+        $this->safeBroadcastMatchScore($freshRally);
         $this->broadcastTournamentScore($freshRally);
         if ($freshRally?->home_team_confirm && $freshRally?->away_team_confirm) {
             $this->broadcastTournamentAdvanced($freshRally);
@@ -2261,13 +2261,36 @@ class MatchesController extends Controller
      * Đẩy snapshot cấp giải lên kênh tournament.{id} cho màn picker.
      * Trận không thuộc giải (quick match) thì bỏ qua — không có tournament id.
      */
+    private function safeBroadcastMatchScore(?Matches $match): void
+    {
+        if (!$match) {
+            return;
+        }
+        try {
+            Broadcast::event(new MatchScorePublicUpdated($match));
+        } catch (Throwable $e) {
+            Log::warning('[MatchesController] MatchScorePublicUpdated broadcast failed', [
+                'match_id' => $match->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     private function broadcastTournamentScore(?Matches $match): void
     {
         $tournamentId = $match?->tournament?->id ?? $match?->tournamentType?->tournament_id;
         if (!$tournamentId || !$match) {
             return;
         }
-        event(new TournamentScoreUpdated($tournamentId, $match));
+        try {
+            event(new TournamentScoreUpdated($tournamentId, $match));
+        } catch (Throwable $e) {
+            Log::warning('[MatchesController] TournamentScoreUpdated broadcast failed', [
+                'tournament_id' => $tournamentId,
+                'match_id' => $match->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -2280,7 +2303,15 @@ class MatchesController extends Controller
         if (!$tournamentId || !$match) {
             return;
         }
-        event(new TournamentAdvanced($tournamentId, $match));
+        try {
+            event(new TournamentAdvanced($tournamentId, $match));
+        } catch (Throwable $e) {
+            Log::warning('[MatchesController] TournamentAdvanced broadcast failed', [
+                'tournament_id' => $tournamentId,
+                'match_id' => $match->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
