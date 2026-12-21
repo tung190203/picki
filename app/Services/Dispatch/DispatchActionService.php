@@ -692,8 +692,9 @@ class DispatchActionService
         $this->assertBtc($session, $btc);
 
         $ctx = $this->boardService->loadSessionContext($session);
+        $activeMatchIds = array_values(array_filter(array_map('intval', array_values($session->court_active_matches ?? []))));
         $pendingIds = $ctx['matches']
-            ->filter(fn (Matches $m) => $m->status === Matches::STATUS_PENDING_CONFIRMATION)
+            ->filter(fn (Matches $m) => $this->boardService->isPendingConfirmation($m, $activeMatchIds))
             ->pluck('id')
             ->all();
 

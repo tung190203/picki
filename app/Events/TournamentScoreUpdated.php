@@ -20,6 +20,8 @@ class TournamentScoreUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    private const MAX_PAYLOAD_BYTES = 8500;
+
     public function __construct(public int $tournamentId, public Matches $match) {}
 
     public function broadcastOn(): array
@@ -34,12 +36,20 @@ class TournamentScoreUpdated implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [
+        $matches = self::snapshot($this->tournamentId, $this->match->id);
+        $payload = [
             'tournament_id' => $this->tournamentId,
             'trigger_match_id' => $this->match->id,
             'version' => (int) $this->match->match_version,
-            'matches' => self::snapshot($this->tournamentId, $this->match->id),
+            'matches' => $matches,
         ];
+
+        while (count($matches) > 1 && strlen((string) json_encode($payload, JSON_UNESCAPED_UNICODE)) > self::MAX_PAYLOAD_BYTES) {
+            array_pop($matches);
+            $payload['matches'] = $matches;
+        }
+
+        return $payload;
     }
 
     /**

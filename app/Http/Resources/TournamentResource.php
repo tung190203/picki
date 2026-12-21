@@ -17,6 +17,7 @@ class TournamentResource extends JsonResource
     public function toArray(Request $request): array
     {
         $guard = app(EventEditGuardService::class);
+        $deleteBlockReason = $guard->deletionBlockReason($this->resource);
 
         return [
             'id' => $this->id,
@@ -73,8 +74,8 @@ class TournamentResource extends JsonResource
             // Quyền sửa / xoá: đã hoàn thành → khoá cả hai; đã thu tiền hoặc
             // đã nhập trận → chỉ sửa thông tin chung, không xoá.
             'can_edit' => !$guard->isUpdateLocked($this->resource),
-            'can_delete' => $guard->deletionBlockReason($this->resource) === null,
-            'delete_block_reason' => $guard->deletionBlockReason($this->resource),
+            'can_delete' => $deleteBlockReason === null,
+            'delete_block_reason' => $deleteBlockReason,
             'description' => $this->description,
             'created_by' => new UserResource($this->whenLoaded('createdBy')),
             'club' => $this->whenLoaded('club', function () {

@@ -425,7 +425,8 @@ class MiniTournamentController extends Controller
      */
     public function update(UpdateMiniTournamentRequest $request, $id)
     {
-        $miniTournament = MiniTournament::withFullRelations()->findOrFail($id);
+        $miniTournament = MiniTournament::with(['miniTournamentStaffs', 'staff', 'club', 'recurringSchedule'])
+            ->findOrFail($id);
         $data = $request->validated();
 
         $editScope = $data['edit_scope'] ?? 'this_occurrence';
@@ -633,7 +634,7 @@ class MiniTournamentController extends Controller
             Auth::user()->update(['latest_used_qr' => Auth::user()->latest_used_qr]);
         }
 
-        $miniTournament->loadFullRelations();
+        $miniTournament = MiniTournament::withFullRelations()->findOrFail($miniTournament->id);
 
         MiniTournamentUpdated::dispatch($miniTournament);
 

@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\Matches;
 use App\Models\TournamentType;
 use App\Services\TournamentScoringTypeInferrer;
+use App\Services\TournamentType\BracketService;
 use App\Traits\FormatsTeamMembers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -119,7 +120,7 @@ class MatchDetailResource extends JsonResource
 
         return [
             'id' => $this->id, // match cha
-            'name_of_match' => $this->name_of_match,
+            'name_of_match' => $this->formatNameOfMatch(),
             'round' => $roundNumber,
             'round_name' => $roundName,
 
@@ -219,5 +220,125 @@ class MatchDetailResource extends JsonResource
                         || ($user->total_matches_has_anchor ?? 0) >= 10;
                 }),
         ];
+    }
+
+    /**
+     * Format đầy đủ tên trận đấu theo chuẩn:
+     * "Giải <tên giải> - <Vòng> <STT trận> (trừ Chung kết / Tranh hạng Ba)"
+     *
+     * Ví dụ:
+     *  - Giải ABC - Bảng A Trận 1
+     *  - Giải ABC - Bảng B Trận 2
+     *  - Giải ABC - Tứ kết 1
+     *  - Giải ABC - Bán kết 2
+     *  - Giải ABC - Chung kết
+     *  - Giải ABC - Tranh hạng Ba
+     */
+    private function formatNameOfMatch(): ?string
+    {
+        $tournamentType = $this->tournamentType;
+        $tournamentName = trim((string) ($tournamentType?->tournament?->name ?? ''));
+        if ($tournamentName === '') {
+            return $this->name_of_match;
+        }
+
+        $prefix = preg_match('/^giải\s+/iu', $tournamentName)
+            ? $tournamentName
+            : "Giải {$tournamentName}";
+
+        // 1. Trận tranh hạng Ba
+        if ((bool) $this->is_third_place) {
+            return "{$prefix} - Tranh hạng Ba";
+        }
+
+        // 2. Trận vòng bảng (có group_id)
+        if ($this->group_id) {
+            $rawGroup = trim((string) ($this->group?->name ?? ''));
+            $groupLabel = $rawGroup !== ''
+                ? (preg_match('/^bảng\b/iu', $rawGroup) ? $rawGroup : "Bảng {$rawGroup}")
+                : 'Vòng bảng';
+
+            $siblingIds = Matches::where('tournament_type_id', $this->tournament_type_id)
+                ->where('group_id', $this->group_id)
+                ->where('is_bye', false)
+                ->where(fn ($q) => $q->whereNull('leg')->orWhere('leg', 1))
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $matchOrder = $this->resolveMatchOrder($siblingIds);
+
+            return "{$prefix} - {$groupLabel} Trận {$matchOrder}";
+        }
+
+        // 3. Trận vòng loại trực tiếp / Round Robin (không có group_id)
+        $roundSiblingIds = Matches::where('tournament_type_id', $this->tournament_type_id)
+            ->whereNull('group_id')
+            ->where('round', $this->round)
+            ->where('is_bye', false)
+            ->where(fn ($q) => $q->whereNull('is_third_place')->orWhere('is_third_place', false))
+            ->where(fn ($q) => $q->whereNull('leg')->orWhere('leg', 1))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $pairCount = max(1, count($roundSiblingIds));
+        $matchOrder = $this->resolveMatchOrder($roundSiblingIds);
+        $format = (int) ($tournamentType?->format ?? TournamentType::FORMAT_ELIMINATION);
+
+        if ($format === TournamentType::FORMAT_ROUND_ROBIN) {
+            return "{$prefix} - Vòng {$this->round} Trận {$matchOrder}";
+        }
+
+        // Trận Chung kết (1 cặp duy nhất trong vòng cuối)
+        if ($pairCount === 1) {
+            return "{$prefix} - Chung kết";
+        }
+
+        $roundLabel = app(BracketService::class)->getRoundName((int) $this->round, $pairCount, $format);
+
+        return "{$prefix} - {$roundLabel} {$matchOrder}";
+    }
+
+    /**
+     * Xác định STT (1-based) của trận hiện tại trong danh sách các trận cùng bảng / cùng vòng.
+     *
+     * @param  int[]  $siblingIds
+     */
+    private function resolveMatchOrder(array $siblingIds): int
+    {
+        $idx = array_search((int) $this->id, $siblingIds, true);
+        if ($idx !== false) {
+            return $idx + 1;
+        }
+
+        // Trường hợp trận là leg >= 2, tìm leg 1 của cùng cặp đấu
+        if ((int) ($this->leg ?? 1) > 1 && $this->home_team_id && $this->away_team_id) {
+            $leg1Id = Matches::where('tournament_type_id', $this->tournament_type_id)
+                ->where('round', $this->round)
+                ->where('group_id', $this->group_id)
+                ->where('leg', 1)
+                ->where(function ($q) {
+                    $q->where(function ($sub) {
+                        $sub->where('home_team_id', $this->home_team_id)
+                            ->where('away_team_id', $this->away_team_id);
+                    })->orWhere(function ($sub) {
+                        $sub->where('home_team_id', $this->away_team_id)
+                            ->where('away_team_id', $this->home_team_id);
+                    });
+                })
+                ->value('id');
+
+            if ($leg1Id !== null) {
+                $legIdx = array_search((int) $leg1Id, $siblingIds, true);
+                if ($legIdx !== false) {
+                    return $legIdx + 1;
+                }
+            }
+        }
+
+        return 1;
     }
 }

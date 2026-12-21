@@ -159,6 +159,7 @@ class DispatchBoardService
         // Tính thời điểm sân rảnh nếu đổi giữa chừng
         $courtFreeAt = [];
         $activeMap = $session->court_active_matches ?? [];
+        $activeMatchIds = array_values(array_filter(array_map('intval', array_values($activeMap))));
         $matchById = $matches->keyBy('id');
         for ($c = 1; $c <= $courtCount; $c++) {
             if ($fromScratch) {
@@ -204,6 +205,7 @@ class DispatchBoardService
         $courtConfigs = $this->resolveCourtConfigs($session, $ctx['tournaments']);
         $courtQueues = $session->court_queues ?? [];
         $activeMap = $session->court_active_matches ?? [];
+        $activeMatchIds = array_values(array_filter(array_map('intval', array_values($activeMap))));
 
         // Tìm tập các đội đang đánh (playing/paused) trên các sân để check sanSang(tran)
         $busyTeamCourt = $this->buildBusyTeamCourtMap($matches, $activeMap);
@@ -247,7 +249,7 @@ class DispatchBoardService
             foreach ($queueIds as $mId) {
                 /** @var Matches|null $qm */
                 $qm = $matchById->get((int) $mId);
-                if (!$qm || $this->resolveDispatchStatus($qm) !== 'waiting') {
+                if (!$qm || $this->resolveDispatchStatus($qm) !== 'waiting' || $this->isPendingConfirmation($qm, $activeMatchIds)) {
                     continue;
                 }
                 if ($filterTournamentId && (int) $qm->getAttribute('_dispatch_t_id') !== $filterTournamentId) {
@@ -296,13 +298,17 @@ class DispatchBoardService
             ];
         }
 
-        // Danh sách Chờ BTC chốt (pending_confirmation)
+        // Danh sách Chờ BTC chốt:
+        //  - Trận trọng tài gửi từ màn Điều phối (status = pending_confirmation)
+        //  - Hoặc trận đã nhập điểm / 1 bên xác nhận từ màn Lịch thi đấu thường nhưng chưa chốt
+        //    (và không phải trận đang đánh trực tiếp trên sân điều phối)
         $pendingConfirm = $matches
-            ->filter(fn (Matches $m) => $this->resolveDispatchStatus($m) === 'pending_confirmation')
-            ->sortBy('submitted_at')
+            ->filter(fn (Matches $m) => $this->isPendingConfirmation($m, $activeMatchIds))
+            ->sortBy(fn (Matches $m) => $m->submitted_at ?? $m->updated_at)
             ->values()
             ->map(function (Matches $m) {
                 [$scoreA, $scoreB] = $this->extractScore($m);
+                $submittedAt = $m->submitted_at ?? $m->updated_at;
 
                 return [
                     'match_id' => $m->id,
@@ -314,9 +320,10 @@ class DispatchBoardService
                     'score_a' => $scoreA,
                     'score_b' => $scoreB,
                     'note' => $m->dispatch_note,
-                    'submitted_by' => $m->submittedBy?->only(['id', 'full_name']),
-                    'submitted_at' => $m->submitted_at?->toISOString(),
-                    'waiting_minutes' => $m->submitted_at ? max(0, (int) now()->diffInMinutes($m->submitted_at)) : 0,
+                    'submitted_by' => $m->submittedBy?->only(['id', 'full_name'])
+                        ?? $m->referee?->only(['id', 'full_name']),
+                    'submitted_at' => $submittedAt?->toISOString(),
+                    'waiting_minutes' => $submittedAt ? max(0, (int) now()->diffInMinutes($submittedAt)) : 0,
                 ];
             });
 
@@ -495,6 +502,32 @@ class DispatchBoardService
         }
 
         return 'waiting';
+    }
+
+    /**
+     * Trận có đang chờ BTC chốt hay không (gom cả 2 nguồn):
+     *  1. Trọng tài gửi kết quả từ màn Điều phối (`status = pending_confirmation`).
+     *  2. Trọng tài / VĐV nhập điểm ở màn Lịch thi đấu hoặc màn Trọng tài thường
+     *     nhưng chưa được chốt (`status != completed`, có `results` hoặc 1 bên đã confirm,
+     *     và không phải trận đang đánh trực tiếp trên sân của phiên điều phối).
+     *
+     * @param  int[]  $activeMatchIds
+     */
+    public function isPendingConfirmation(Matches $m, array $activeMatchIds = []): bool
+    {
+        if (in_array($m->status, [Matches::STATUS_COMPLETED, Matches::STATUS_CANCELLED], true)) {
+            return false;
+        }
+        if ($m->status === Matches::STATUS_PENDING_CONFIRMATION) {
+            return true;
+        }
+        if (in_array((int) $m->id, $activeMatchIds, true)) {
+            return false;
+        }
+
+        return $m->results->isNotEmpty()
+            || (bool) $m->home_team_confirm
+            || (bool) $m->away_team_confirm;
     }
 
     /**

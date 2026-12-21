@@ -22,6 +22,11 @@ class TournamentAdvanced implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    /**
+     * Giới hạn an toàn dưới ngưỡng 10,240 bytes của Pusher (để trừ overhead envelope).
+     */
+    private const MAX_PAYLOAD_BYTES = 8500;
+
     public function __construct(public int $tournamentId, public Matches $triggerMatch) {}
 
     public function broadcastOn(): array
@@ -36,15 +41,32 @@ class TournamentAdvanced implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [
+        $matches = self::nextRounds(
+            $this->tournamentId,
+            (int) $this->triggerMatch->round,
+            $this->triggerMatch->tournament_type_id ? (int) $this->triggerMatch->tournament_type_id : null,
+        );
+
+        $truncated = false;
+        $payload = [
             'tournament_id' => $this->tournamentId,
             'trigger_match_id' => $this->triggerMatch->id,
-            'matches' => self::nextRounds($this->tournamentId, (int) $this->triggerMatch->round),
+            'truncated' => false,
+            'matches' => $matches,
         ];
+
+        // Đảm bảo payload không bao giờ vượt giới hạn 10KB của Pusher
+        while (!empty($matches) && strlen((string) json_encode($payload, JSON_UNESCAPED_UNICODE)) > self::MAX_PAYLOAD_BYTES) {
+            array_pop($matches);
+            $truncated = true;
+            $payload['matches'] = $matches;
+            $payload['truncated'] = true;
+        }
+
+        return $payload;
     }
 
     /**
-     /**
      * Các trận vòng sau đã có ít nhất MỘT đội (trận bán kết mới có 1 đội).
      *
      * Quét theo `round` thay vì lần theo `next_match_id` vì pool không gắn
@@ -57,13 +79,22 @@ class TournamentAdvanced implements ShouldBroadcastNow
      * Shape `team1`/`team2` cố ý giống hệt `LivescorePickerController::matches()`
      * để FE patch thay vì replace không mất field.
      */
-    public static function nextRounds(int $tournamentId, int $afterRound): array
+    public static function nextRounds(int $tournamentId, int $afterRound, ?int $tournamentTypeId = null): array
     {
-        return Matches::query()
-            ->whereHas('tournamentType', fn (Builder $q) => $q->where('tournament_id', $tournamentId))
+        $query = Matches::query()
             ->where('is_bye', 0)
             ->where('round', '>', $afterRound)
             ->whereNotNull('home_team_id')
+            ->orderBy('round')
+            ->orderBy('id');
+
+        if ($tournamentTypeId !== null) {
+            $query->where('tournament_type_id', $tournamentTypeId);
+        } else {
+            $query->whereHas('tournamentType', fn (Builder $q) => $q->where('tournament_id', $tournamentId));
+        }
+
+        return $query
             ->with([
                 'homeTeam:id,name',
                 'awayTeam:id,name',

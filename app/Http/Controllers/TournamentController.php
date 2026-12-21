@@ -235,7 +235,9 @@ class TournamentController extends Controller
                 'role' => TournamentStaff::ROLE_ORGANIZER,
             ]);
 
-            $this->tournamentService->calculateEndDate($tournament);
+            if (array_key_exists('start_date', $validated) || array_key_exists('duration', $validated)) {
+                $this->tournamentService->calculateEndDate($tournament);
+            }
 
             if (isset($validated['creator_join']) && $validated['creator_join'] != 0) {
                 $participantData = [
@@ -467,7 +469,9 @@ class TournamentController extends Controller
                 $this->syncParticipantsPaymentStatus($tournament, $isNowPaid);
             }
 
-            $this->tournamentService->calculateEndDate($tournament);
+            if (array_key_exists('start_date', $validated) || array_key_exists('duration', $validated)) {
+                $this->tournamentService->calculateEndDate($tournament);
+            }
 
             if ($newStatus == Tournament::CLOSED && $tournament->getOriginal('status') != Tournament::CLOSED) {
                 $this->updateParticipantsRatingStats($tournament);
@@ -503,7 +507,11 @@ class TournamentController extends Controller
         });
 
         $tournament = Tournament::withBasicRelations()->find($tournament->id);
-        $tournament->load(['sport', 'club', 'createdBy', 'participants']);
+        $tournament->load([
+            'participants.user.sports.sport',
+            'participants.user.sports.scores',
+            'participants.guarantor',
+        ]);
         TournamentUpdated::dispatch($tournament, $oldStatus !== $tournament->status ? ['status' => $oldStatus] : []);
 
         if ($isSuperAdmin && $oldStatus !== (int) $tournament->status) {
