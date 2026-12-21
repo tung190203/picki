@@ -26,6 +26,7 @@ class MiniTournamentResource extends JsonResource
             : collect();
 
         $guard = app(EventEditGuardService::class);
+        $deleteBlockReason = $guard->deletionBlockReason($model);
 
         if ($participants->isNotEmpty()) {
             app(MiniTournamentService::class)
@@ -126,8 +127,8 @@ class MiniTournamentResource extends JsonResource
             // Quyền sửa / xoá: đã hoàn thành → khoá cả hai; đã thu tiền hoặc
             // đã nhập trận → chỉ sửa thông tin chung, không xoá.
             'can_edit' => !$guard->isUpdateLocked($model),
-            'can_delete' => $guard->deletionBlockReason($model) === null,
-            'delete_block_reason' => $guard->deletionBlockReason($model),
+            'can_delete' => $deleteBlockReason === null,
+            'delete_block_reason' => $deleteBlockReason,
 
             // Invitation info for current user
             'has_invitation' => $hasInvitation,
@@ -137,7 +138,9 @@ class MiniTournamentResource extends JsonResource
                 return $this->buildStaffPayload();
             }),
             'participants' => MiniParticipantResource::collection($participants),
-            'matches' => $this->whenLoaded('matches', function () {
+            'matches' => $this->whenLoaded('matches', function () use ($model) {
+                $this->matches->each(fn ($m) => $m->setRelation('miniTournament', $model));
+
                 return MiniMatchResource::collection($this->matches);
             }),
             'all_users' => UserListResource::collection($this->all_users ?? collect()),
