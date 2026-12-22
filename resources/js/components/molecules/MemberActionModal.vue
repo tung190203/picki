@@ -47,7 +47,7 @@
                             </button>
 
                             <!-- Organizer actions: Confirm / Check-in / Báo vắng cho VĐV -->
-                            <template v-if="isOrganizer">
+                            <template v-if="isOrganizer && !props.isCompleted">
                                 <button v-if="!props.member?.is_confirmed" @click="handleAdminConfirm"
                                     class="w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition flex items-center justify-center gap-2 font-medium text-sm">
                                     <CheckBadgeIcon class="w-5 h-5" />
@@ -78,6 +78,12 @@
                                 Chụp ảnh tạm thời
                             </button>
 
+                            <button v-if="props.canRemove" @click="handleRemove"
+                                class="w-full py-2.5 px-4 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 transition flex items-center justify-center gap-2 font-medium text-sm">
+                                <TrashIcon class="w-5 h-5" />
+                                Xoá khỏi giải
+                            </button>
+
                             <!-- Set role trong kèo (admin / btc / trọng tài) -->
                             <div v-if="!props.member?.is_guest && canSetRole" class="pt-3 mt-1 border-t border-gray-100">
                                 <p class="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-2">
@@ -106,7 +112,7 @@
                             </template>
 
                             <!-- Participant actions: Tự check-in / Tự báo vắng (chỉ khi chính mình) -->
-                            <template v-if="isSelfParticipant">
+                            <template v-if="isSelfParticipant && !props.isCompleted">
                                 <button v-if="!props.member?.is_absent" @click="handleSelfCheckIn" :disabled="props.member?.checked_in_at"
                                     class="w-full py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2 font-medium text-sm"
                                     :class="props.member?.checked_in_at ? 'bg-green-500 text-white cursor-default' : 'bg-[#D72D36] text-white hover:bg-red-700'">
@@ -134,7 +140,7 @@
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue3-toastify'
 import {
-    XMarkIcon, UserIcon, CheckIcon, CheckBadgeIcon, XCircleIcon, CameraIcon, ShieldCheckIcon
+    XMarkIcon, UserIcon, CheckIcon, CheckBadgeIcon, XCircleIcon, CameraIcon, ShieldCheckIcon, TrashIcon
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -144,10 +150,12 @@ const props = defineProps({
     tournamentType: { type: String, default: 'tournament' },
     isCurrentUserOrganizer: { type: Boolean, default: false },
     isCurrentUserParticipant: { type: Boolean, default: false },
+    isCompleted: { type: Boolean, default: false },
+    canRemove: { type: Boolean, default: false },
     miniTournamentId: { type: [Number, String], default: null },
 })
 
-const emit = defineEmits(['update:modelValue', 'view-profile', 'check-in', 'absent', 'self-check-in', 'self-absent', 'admin-confirm', 'modify-avatar', 'set-role'])
+const emit = defineEmits(['update:modelValue', 'view-profile', 'check-in', 'absent', 'self-check-in', 'self-absent', 'admin-confirm', 'modify-avatar', 'set-role', 'remove'])
 
 const isOpen = computed({
     get: () => props.modelValue,
@@ -156,7 +164,7 @@ const isOpen = computed({
 
 const closeModal = () => (isOpen.value = false)
 
-const defaultAvatar = 'https://ui-avatars.com/api/?name=User&background=f3f4f6&color=374151&size=128'
+const defaultAvatar = '/images/default-avatar.png'
 
 const memberName = computed(() => {
     if (!props.member) return ''
@@ -281,6 +289,10 @@ const handleAdminConfirm = () => {
 
 const handleModifyAvatar = () => {
     emit('modify-avatar', props.member)
+}
+
+const handleRemove = () => {
+    emit('remove', props.member)
 }
 
 // === Set role (admin / btc / trọng tài) ===

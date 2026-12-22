@@ -379,6 +379,22 @@ export default {
             return allParticipants.value.length >= (mini.value?.max_players || 0)
         })
 
+        // Tổng số người tham gia đã xác nhận (không bị từ chối và không báo vắng)
+        const confirmedParticipantsCount = computed(() => {
+            if (!Array.isArray(mini.value?.participants)) return 0
+            return mini.value.participants.filter(
+                p => p.is_confirmed === true && !p.is_declined && !p.is_absent
+            ).length
+        })
+
+        // Kiểm tra kèo đã qua giờ bắt đầu chưa (dùng để ẩn nút Hủy bỏ)
+        const isPastStartTime = computed(() => {
+            if (!mini.value?.start_time) return false
+            const start = new Date(mini.value.start_time)
+            if (Number.isNaN(start.getTime())) return false
+            return Date.now() >= start.getTime()
+        })
+
         const isAutoSplitPaymentReady = computed(() => {
             if (!mini.value?.has_fee) return false
             if (!mini.value?.auto_split_fee) return true
@@ -1265,6 +1281,8 @@ export default {
             waitingConfirmationParticipants,
             unpaidParticipants,
             isGuestSectionFull,
+            confirmedParticipantsCount,
+            isPastStartTime,
             handlePaymentSubmitSuccess,
             handleAddGuestSuccess,
             getPaymentStatusBadgeClass,

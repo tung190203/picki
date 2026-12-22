@@ -64,7 +64,7 @@ class TournamentResource extends JsonResource
             'qr_code_url' => $this->qr_code_url,
             'is_private' => $this->is_private,
             'creator_join' => $this->creator_join,
-            'is_public_branch' => $this->is_public_branch,
+            'is_public_branch' => (bool) $this->is_public_branch,
             'is_own_score' => $this->is_own_score,
             'auto_approve' => $this->auto_approve,
             'status' => $this->status,
@@ -78,6 +78,7 @@ class TournamentResource extends JsonResource
             'delete_block_reason' => $deleteBlockReason,
             'description' => $this->description,
             'created_by' => new UserResource($this->whenLoaded('createdBy')),
+            'club_id' => $this->club_id,
             'club' => $this->whenLoaded('club', function () {
                 $club = $this->club;
 

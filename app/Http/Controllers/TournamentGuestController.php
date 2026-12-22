@@ -206,7 +206,7 @@ class TournamentGuestController extends Controller
             $guestUser->forceFill(['avatar_url' => $guestAvatarUrl])->saveQuietly();
         }
 
-        if ($guarantorUserId && $guarantorUserId !== Auth::id()) {
+        if ($guarantorUserId && (int) $guarantorUserId !== (int) Auth::id()) {
             $guarantor = User::find($guarantorUserId);
             if ($guarantor) {
                 $guarantor->notify(new TournamentGuestAddedNotification($tournament, $participant));
@@ -398,7 +398,7 @@ class TournamentGuestController extends Controller
             'is_pending_confirmation' => false,
         ]);
 
-        if ($participant->guarantor_user_id) {
+        if ($participant->guarantor_user_id && (int) $participant->guarantor_user_id !== (int) Auth::id()) {
             $guarantor = User::find($participant->guarantor_user_id);
             if ($guarantor) {
                 $guarantor->notify(new TournamentGuestAddedNotification($tournament, $participant));

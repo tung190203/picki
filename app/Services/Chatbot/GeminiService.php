@@ -42,7 +42,20 @@ class GeminiService
                   str_contains($lower, 'phát bóng') ||
                   str_contains($lower, 'nảy');
 
-        $isTournament = !$isRule && (
+        $isGuide = !$isRule && (
+            str_contains($lower, 'làm sao') ||
+            str_contains($lower, 'làm thế nào') ||
+            str_contains($lower, 'cách ') ||
+            str_contains($lower, 'hướng dẫn') ||
+            str_contains($lower, 'nhập điểm') ||
+            str_contains($lower, 'xác nhận') ||
+            str_contains($lower, 'tạo giải') ||
+            str_contains($lower, 'tạo kèo') ||
+            str_contains($lower, 'điều phối') ||
+            str_contains($lower, 'sử dụng')
+        );
+
+        $isTournament = !$isRule && !$isGuide && (
             str_contains($lower, 'giải đấu') ||
             str_contains($lower, 'tournament') ||
             str_contains($lower, 'tham gia giải') ||
@@ -52,7 +65,7 @@ class GeminiService
             (str_contains($lower, 'đấu') && !str_contains($lower, 'thi đấu'))
         );
 
-        $isCourt = !$isRule && (
+        $isCourt = !$isRule && !$isGuide && (
             str_contains($lower, 'sân') ||
             str_contains($lower, 'địa điểm') ||
             str_contains($lower, 'court') ||
@@ -66,6 +79,8 @@ class GeminiService
 
         if ($isRule) {
             $contextData = $this->getRulesContext($lower);
+        } elseif ($isGuide) {
+            $contextData = $this->getUsageGuideContext($lower);
         } elseif ($isTournament) {
             $tResult = $this->queryTournaments($message);
             $contextData = $tResult['context'];
@@ -83,13 +98,13 @@ class GeminiService
                 return [
                     'reply' => $aiResponse,
                     'cards' => $collectedCards,
-                    'suggestions' => $this->generateSuggestions($message, $isRule, $isTournament, $isCourt),
+                    'suggestions' => $this->generateSuggestions($message, $isRule, $isTournament, $isCourt, $isGuide),
                 ];
             }
         }
 
         // 4. Robust local fallback if API is unreachable
-        return $this->localFallbackResponse($message, $currentUser, $isRule, $isTournament, $isCourt, $collectedCards);
+        return $this->localFallbackResponse($message, $currentUser, $isRule, $isTournament, $isCourt, $collectedCards, $isGuide);
     }
 
     /**
@@ -363,6 +378,32 @@ class GeminiService
     }
 
     /**
+     * Picki web usage guide knowledge for how-to questions
+     */
+    public function getUsageGuideContext(string $lower): string
+    {
+        return "HƯỚNG DẪN SỬ DỤNG NỀN TẢNG PICKI TRÊN WEB:
+
+1. NHẬP ĐIỂM VÀ XÁC NHẬN KẾT QUẢ TRẬN ĐẤU TRONG GIẢI ĐẤU:
+- Bước 1: Mở trang chi tiết giải đấu từ mục Giải đấu, Tìm kiếm hoặc Hồ sơ cá nhân.
+- Bước 2: Vào tab Trận đấu / Sơ đồ thi đấu (Bracket) để chọn trận đấu cần nhập điểm.
+- Bước 3: Nhấn vào nút Nhập điểm / Cập nhật tỉ số trên thẻ trận đấu, nhập tỉ số từng set cho hai đội rồi nhấn Lưu.
+- Bước 4: Xác nhận kết quả: Nếu là Ban tổ chức (BTC) hoặc Trọng tài được phân công (cũng có thể thao tác trong mục Công cụ > Trọng tài), kết quả được xác nhận trực tiếp. Nếu là người chơi tự nhập, hệ thống sẽ gửi yêu cầu xác nhận cho đối thủ/BTC tại trang xác nhận trận đấu để hoàn tất và cập nhật bảng xếp hạng.
+
+2. TẠO GIẢI ĐẤU TRÊN WEB:
+- Chọn mục 'Tạo giải đấu' trên thanh menu trên cùng.
+- Điền đầy đủ thông tin: tên giải, thời gian, địa điểm/cụm sân, môn thể thao, thể thức thi đấu, số đội tối đa và lệ phí (nếu có), sau đó nhấn Tạo giải đấu.
+
+3. TẠO KÈO ĐẤU (MINI-TOURNAMENT) TRÊN WEB:
+- Chọn mục 'Tạo kèo đấu' trên thanh menu trên cùng.
+- Chọn sân chơi, thời gian bắt đầu, thời lượng, trình độ phù hợp, số người chơi và chế độ (công khai/riêng tư), sau đó nhấn Tạo kèo.
+
+4. ĐIỀU PHỐI SÂN VÀ TRỌNG TÀI / LIVESCORE:
+- BTC có thể mở trang chi tiết giải đấu > chọn Điều phối (Dispatch) hoặc Bảng sân (Court Board) để gán trận đấu vào từng sân và theo dõi tiến độ.
+- Vào mục 'Công cụ' trên thanh menu để sử dụng Bốc thăm chia bảng, Vòng quay ghép cặp, Chấm điểm trực tiếp (Livescore) và Giao diện Trọng tài.";
+    }
+
+    /**
      * Local fallback response when API key is missing or offline
      */
     public function localFallbackResponse(
@@ -371,7 +412,8 @@ class GeminiService
         bool $isRule,
         bool $isTournament,
         bool $isCourt,
-        array $cards = []
+        array $cards = [],
+        bool $isGuide = false
     ): array {
         $lower = mb_strtolower(trim($message), 'UTF-8');
 
@@ -387,6 +429,42 @@ class GeminiService
                 'reply' => $reply,
                 'cards' => [],
                 'suggestions' => ['Cách tính điểm đánh đôi', 'Lỗi chân vùng bếp', 'Tìm giải đấu sắp diễn ra'],
+            ];
+        }
+
+        // Priority 1.5: Picki web usage / how-to guide
+        if ($isGuide) {
+            if (str_contains($lower, 'nhập điểm') || str_contains($lower, 'xác nhận')) {
+                $reply = "Để nhập điểm và xác nhận kết quả trận đấu trong giải trên web Picki, bạn thực hiện theo các bước sau:\n\n" .
+                         "1. **Mở chi tiết giải đấu**: Truy cập giải đấu từ mục Giải đấu, Tìm kiếm hoặc Hồ sơ cá nhân.\n" .
+                         "2. **Chọn trận đấu**: Chuyển sang tab **Trận đấu** hoặc **Sơ đồ thi đấu (Bracket)** rồi chọn trận cần cập nhật.\n" .
+                         "3. **Nhập tỉ số**: Nhấn nút **Nhập điểm / Cập nhật tỉ số**, điền điểm số từng set của hai đội và nhấn **Lưu**.\n" .
+                         '4. **Xác nhận kết quả**: Ban tổ chức hoặc Trọng tài (trong mục **Công cụ > Trọng tài**) có thể xác nhận ngay. Nếu người chơi tự nhập điểm, hệ thống sẽ gửi yêu cầu xác nhận để đối thủ/BTC duyệt và cập nhật bảng xếp hạng.';
+            } elseif (str_contains($lower, 'tạo giải')) {
+                $reply = "Để tạo giải đấu mới trên web Picki:\n\n" .
+                         "1. Nhấn **Tạo giải đấu** trên thanh menu chính.\n" .
+                         "2. Điền tên giải, thời gian, địa điểm/cụm sân, thể thức thi đấu, số lượng đội và lệ phí (nếu có).\n" .
+                         '3. Nhấn **Tạo giải đấu** để lưu và mở đăng ký cho người chơi.';
+            } elseif (str_contains($lower, 'tạo kèo')) {
+                $reply = "Để tạo kèo đấu trên web Picki:\n\n" .
+                         "1. Nhấn **Tạo kèo đấu** trên thanh menu chính.\n" .
+                         "2. Chọn cụm sân, thời gian bắt đầu, trình độ phù hợp và số người chơi tối đa.\n" .
+                         '3. Nhấn **Tạo kèo** để chia sẻ cho bạn bè hoặc cộng đồng tham gia.';
+            } elseif (str_contains($lower, 'điều phối')) {
+                $reply = "Để điều phối sân đấu trong giải trên web Picki:\n\n" .
+                         "1. Mở trang chi tiết giải đấu mà bạn là Ban tổ chức.\n" .
+                         '2. Chọn mục **Điều phối** hoặc **Bảng sân** để phân bổ trận đấu vào từng sân, cập nhật trạng thái thi đấu và hiển thị màn hình TV trực tiếp.';
+            } else {
+                $reply = "Mình là Trợ lý AI của Picki. Bạn có thể thao tác nhanh các tính năng trên web như sau:\n\n" .
+                         "- **Nhập điểm trận đấu**: Vào chi tiết giải đấu > tab Trận đấu / Sơ đồ > chọn trận > Nhập điểm & xác nhận.\n" .
+                         "- **Tạo kèo / Tạo giải đấu**: Chọn trực tiếp trên thanh menu chính.\n" .
+                         '- **Điều phối & Trọng tài**: Sử dụng trong chi tiết giải đấu hoặc mục **Công cụ** trên menu.';
+            }
+
+            return [
+                'reply' => $reply,
+                'cards' => [],
+                'suggestions' => ['Cách tạo giải đấu trên web', 'Cách điều phối sân đấu', 'Tìm giải đấu sắp diễn ra'],
             ];
         }
 
@@ -460,14 +538,14 @@ class GeminiService
             ? "Tên người dùng: {$currentUser['name']}. Xưng hô: gọi người dùng là 'bạn {$currentUser['name']}' hoặc 'bạn'."
             : "Xưng hô: Gọi người dùng là 'bạn'.";
 
-        $prompt = "Bạn là nhân viên tư vấn hỗ trợ của nền tảng Pickleball Picki tại Việt Nam.
+        $prompt = "Bạn là Trợ lý AI của nền tảng Pickleball Picki tại Việt Nam.
 {$userGreetingInfo}
 
 QUY TẮC XƯNG HÔ VÀ PHONG CÁCH (BẮT BUỘC TUÂN THỦ 100%):
-1. Tự xưng là 'mình' hoặc 'Picki'. TUYỆT ĐỐI KHÔNG xưng là 'tôi', 'AI', 'bot' hay 'mô hình ngôn ngữ'.
+1. Tự xưng là 'mình' hoặc 'Trợ lý AI của Picki'. Không xưng là 'tôi'.
 2. Luôn gọi người dùng là 'bạn' (hoặc 'bạn + tên'). 
 3. TUYỆT ĐỐI NGHIÊM CẤM dùng từ 'Khách' hay 'quý khách' để gọi người dùng. Không bao giờ được dùng các câu như 'Chào Khách', 'giúp gì cho Khách', 'Khách có cần...'.
-4. Giọng điệu: Thân thiện, tôn trọng, tự nhiên như nhân viên chăm sóc khách hàng người thật tại Việt Nam.
+4. Giọng điệu: Thân thiện, tôn trọng, rõ ràng và hữu ích như một Trợ lý AI chuyên nghiệp của Picki tại Việt Nam.
 5. TUYỆT ĐỐI KHÔNG sử dụng bất kỳ biểu tượng cảm xúc (emoji/icon) nào trong câu trả lời.
 
 GIỚI HẠN PHẠM VI TRẢ LỜI (BẮT BUỘC NGHIÊM NGẶT):
@@ -494,10 +572,13 @@ Hãy đáp lại tự nhiên, ngắn gọn:
     /**
      * Generate smart suggestions
      */
-    protected function generateSuggestions(string $msg, bool $isRule, bool $isTournament, bool $isCourt): array
+    protected function generateSuggestions(string $msg, bool $isRule, bool $isTournament, bool $isCourt, bool $isGuide = false): array
     {
         if ($isRule) {
             return ['Cách tính điểm đánh đôi', 'Lỗi vùng bếp (Kitchen)', 'Tìm giải đấu sắp diễn ra'];
+        }
+        if ($isGuide) {
+            return ['Cách nhập điểm trận đấu', 'Cách tạo giải đấu trên web', 'Tìm giải đấu sắp diễn ra'];
         }
         if ($isTournament) {
             return ['Tìm sân bóng pickleball', 'Luật thi đấu pickleball'];

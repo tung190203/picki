@@ -165,13 +165,21 @@ class SearchV2Controller extends Controller
                 $isMiniTournament = $tab === SearchFilterConfig::TAB_MATCH;
                 $endColumn = $isMiniTournament ? 'end_time' : 'end_date';
                 $startColumn = $isMiniTournament ? 'start_time' : 'start_date';
+                $hasKeyword = !empty(trim((string) ($params['keyword'] ?? '')));
 
-                // Only open tournaments
-                $query = $query
-                    ->where(function ($q) use ($endColumn) {
-                        $q->whereRaw("COALESCE({$endColumn}, DATE_ADD(NOW(), INTERVAL 1 YEAR)) >= NOW()");
-                    })
-                    ->orderBy($startColumn, 'asc');
+                if ($tab === SearchFilterConfig::TAB_TOURNAMENT && $hasKeyword) {
+                    // When searching tournaments by keyword, include past/completed tournaments too
+                    $query = $query
+                        ->orderByRaw("CASE WHEN COALESCE({$endColumn}, DATE_ADD(NOW(), INTERVAL 1 YEAR)) >= NOW() THEN 0 ELSE 1 END")
+                        ->orderByDesc($startColumn);
+                } else {
+                    // Only open tournaments
+                    $query = $query
+                        ->where(function ($q) use ($endColumn) {
+                            $q->whereRaw("COALESCE({$endColumn}, DATE_ADD(NOW(), INTERVAL 1 YEAR)) >= NOW()");
+                        })
+                        ->orderBy($startColumn, 'asc');
+                }
             }
 
             if ($subTab === 'mine' && $isTournamentTab) {

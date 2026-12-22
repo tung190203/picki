@@ -16,9 +16,12 @@
         <!-- Search -->
         <div class="flex items-center w-full lg:w-72 bg-[#EDEEF2] rounded-md px-3 py-2">
             <MagnifyingGlassIcon
+                @click="handleHeaderSearch"
                 class="w-5 h-5 text-gray-700 mr-2 cursor-pointer"
             />
             <input
+                v-model="headerSearchQuery"
+                @keyup.enter="handleHeaderSearch"
                 type="text"
                 placeholder="Tìm kiếm"
                 class="bg-transparent flex-1 text-sm text-gray-700 placeholder-gray-400 focus:outline-none"
@@ -34,7 +37,7 @@
                     Trang chủ
                 </RouterLink>
 
-                <RouterLink class="whitespace-nowrap" to="/friends" :class="linkClass('/friends')">
+                <RouterLink class="whitespace-nowrap" to="/clubs" :class="linkClass('/clubs')">
                     <UsersIcon class="w-5 h-5" />
                     Cộng đồng
                 </RouterLink>
@@ -138,7 +141,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import {
     HomeIcon,
     UsersIcon,
@@ -158,6 +161,15 @@ const userStore = useUserStore();
 const { getUser } = storeToRefs(userStore);
 const { getRole } = storeToRefs(userStore);
 const defaultAvatar = "/images/default-avatar.png";
+const headerSearchQuery = ref("");
+
+const handleHeaderSearch = () => {
+    const q = headerSearchQuery.value.trim();
+    router.push({
+        path: '/map',
+        query: q ? { q } : {},
+    });
+};
 
 const toggleQuickTheme = () => {
     setThemeMode(isDark.value ? 'light' : 'dark');

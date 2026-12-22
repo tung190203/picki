@@ -284,14 +284,11 @@ const filteredUsers = computed(() => {
     const invitedSet = new Set(
         (props.invitedUserIds || []).map(id => Number(id))
     );
-    const q = (localSearchQuery.value || '').toLowerCase();
     const list = props.data?.result || [];
-    return list
-        .map(u => ({ ...u, invited: u.invited || invitedSet.has(Number(u.id)) }))
-        .filter(u => {
-            const name = (u.name || u.full_name || '').toString().toLowerCase();
-            return name.includes(q);
-        });
+    return list.map(u => ({
+        ...u,
+        invited: u.invited || invitedSet.has(Number(u.id))
+    }));
 });
 
 const onSearch = () => emit('update:searchQuery', localSearchQuery.value)

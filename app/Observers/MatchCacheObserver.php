@@ -187,6 +187,13 @@ class MatchCacheObserver
             return;
         }
 
+        if ($tournament->status !== Tournament::OPEN) {
+            // Chỉ tự động đóng giải đang công bố (OPEN = 2) → CLOSED (3).
+            // Không đổi trạng thái giải đang DRAFT (1 — chưa công bố) để tránh
+            // UI hiểu nhầm đã công bố / hiển thị "Huỷ công bố".
+            return;
+        }
+
         $tournamentTypes = $tournament->tournamentTypes;
         if ($tournamentTypes->isEmpty()) {
             return;
@@ -280,6 +287,12 @@ class MatchCacheObserver
             // → giờ đã đủ điều kiện ghi star.
             $this->recordMiniAchievementIfComplete($miniTournament, $match->id);
 
+            return;
+        }
+
+        if ($miniTournament->status !== MiniTournament::STATUS_OPEN) {
+            // Chỉ tự động đóng kèo đang công bố (STATUS_OPEN = 2) → STATUS_CLOSED (3).
+            // Không đổi trạng thái kèo đang STATUS_DRAFT (1) hoặc STATUS_CANCELLED (4).
             return;
         }
 
@@ -390,7 +403,9 @@ class MatchCacheObserver
                 ]);
             }
 
-            $tournament->update(['status' => Tournament::OPEN]);
+            if ($tournament->status === Tournament::CLOSED) {
+                $tournament->update(['status' => Tournament::OPEN]);
+            }
         }
     }
 

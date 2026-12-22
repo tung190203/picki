@@ -24,6 +24,8 @@ class ListTournamentResource extends JsonResource
             'start_date' => $this->start_date,
             'end_date' => $this->end_date,
             'status' => $this->status,
+            'is_private' => (bool) $this->is_private,
+            'is_public' => !(bool) $this->is_private,
             'competition_location' => new CompetitionLocationResource($this->whenLoaded('competitionLocation')),
             'description' => $this->description,
             'created_by' => $this->whenLoaded('createdBy', function () {
@@ -40,8 +42,8 @@ class ListTournamentResource extends JsonResource
                     'name' => $this->club->name,
                 ];
             }),
-            'is_joined' => $participants && auth()->check()
-                ? ($participants->contains('user_id', auth()->id()) ?? false)
+            'is_joined' => $this->relationLoaded('participants') && auth()->check()
+                ? ($this->participants->contains('user_id', auth()->id()) ?? false)
                 : false,
             'zalo_link' => $this->zalo_link,
             'max_players' => $this->max_player ?? $this->max_team ?? null,

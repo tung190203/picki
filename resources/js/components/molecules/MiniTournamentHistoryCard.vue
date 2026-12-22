@@ -43,10 +43,16 @@
         </span>
         <!-- Rating indicator -->
         <span
-          v-if="miniTournament.sport?.id"
+          v-if="miniTournament.sport?.id && isRated"
           class="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-600"
         >
           Thi đấu có tính rating
+        </span>
+        <span
+          v-else-if="miniTournament.sport?.id"
+          class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-500"
+        >
+          Giao lưu (không tính rating)
         </span>
         <!-- Creator badge -->
         <span
@@ -110,8 +116,7 @@
               <MinusCircleIcon v-else-if="ratingChange < 0" class="w-3.5 h-3.5 inline text-red-500" />
               <span :class="ratingChange > 0 ? 'text-green-500 font-semibold' : ratingChange < 0 ? 'text-red-500 font-semibold' : 'text-gray-400'">
                 {{ ratingChange > 0 ? '+' : '' }}{{ ratingChange }}
-              </span>
-              <span class="text-gray-400 ml-0.5">điểm</span>
+              </span>{{ ' ' }}<span class="text-gray-400 ml-0.5">điểm</span>
             </span>
           </div>
         </div>
@@ -140,6 +145,23 @@ const props = defineProps({
 defineEmits(['click']);
 
 const defaultAvatar = '/images/default-avatar.png';
+
+const hasGuest = computed(() => {
+  if (typeof props.miniTournament.has_guest === 'boolean') {
+    return props.miniTournament.has_guest;
+  }
+  const participants = props.miniTournament.participants || [];
+  return participants.some(p => Boolean(p?.is_guest) && Boolean(p?.is_confirmed));
+});
+
+const isRated = computed(() => {
+  if (typeof props.miniTournament.is_rated === 'boolean') {
+    return props.miniTournament.is_rated;
+  }
+  const mode = props.miniTournament.play_mode;
+  const isCasual = mode === 'casual' || mode === 1;
+  return !hasGuest.value && !isCasual;
+});
 
 const locationName = computed(() => {
   return props.miniTournament.competition_location?.name
@@ -198,8 +220,10 @@ const statusBadgeClass = computed(() => {
 const ratingChange = computed(() => {
   const stats = props.miniTournament.stats;
   if (!stats) return null;
-  if (stats.rating_after !== null && stats.rating_before !== null) {
-    return stats.rating_after - stats.rating_before;
+  const before = stats.rating_before;
+  const after = stats.rating_after;
+  if (before != null && after != null && !Number.isNaN(Number(before)) && !Number.isNaN(Number(after))) {
+    return Number((Number(after) - Number(before)).toFixed(2));
   }
   return null;
 });

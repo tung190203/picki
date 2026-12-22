@@ -59,7 +59,7 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2">
+                            <div v-if="mini.play_mode_text || mini.format_text" class="flex items-center gap-2">
                                 <CircleStackIcon class="w-6 h-6" />
                                 <span class="text-gray-800">
                                     {{ [mini.play_mode_text, mini.format_text].filter(Boolean).join(' • ') }}
@@ -116,6 +116,40 @@
                                     <p class="text-sm text-gray-500">Giới tính áp dụng</p>
                                 </div>
                             </div>
+
+                            <div
+                                class="border rounded p-3 flex items-center gap-3 hover:shadow-md transition cursor-pointer">
+                                <UsersIcon class="w-6 h-6 text-red-600 shrink-0" />
+                                <div>
+                                    <p class="font-medium text-gray-800">
+                                        Số người: {{ confirmedParticipantsCount }}/{{ mini.max_players || '∞' }}
+                                    </p>
+                                    <p class="text-sm text-gray-500">Người tham gia</p>
+                                </div>
+                            </div>
+
+                            <div
+                                class="border rounded p-3 flex items-center gap-3 hover:shadow-md transition cursor-pointer">
+                                <ClipboardDocumentCheckIcon class="w-6 h-6 text-red-600 shrink-0" />
+                                <div>
+                                    <p class="font-medium text-gray-800">
+                                        <template v-if="mini.apply_rule">
+                                            {{ mini.set_number || 1 }} set • {{ mini.base_points || 11 }} điểm
+                                        </template>
+                                        <template v-else>
+                                            Không áp dụng luật
+                                        </template>
+                                    </p>
+                                    <p class="text-sm text-gray-500">
+                                        <template v-if="mini.apply_rule">
+                                            Cách biệt {{ mini.points_difference || 1 }} điểm • Tối đa {{ mini.max_points || mini.base_points || 11 }} điểm
+                                        </template>
+                                        <template v-else>
+                                            Luật thi đấu
+                                        </template>
+                                    </p>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Notes -->
@@ -146,7 +180,8 @@
 
                         <!-- Buttons -->
                         <div class="flex flex-wrap gap-3" v-if="isCreator">
-                            <button @click="publicMiniTournament"
+                            <button v-if="!mini?.is_completed && Number(mini?.status) !== 3 && Number(mini?.status) !== 4"
+                                    @click="publicMiniTournament"
                                     class="flex items-center justify-center gap-2 bg-[#D72D36] hover:bg-white text-white hover:text-[#D72D36] border hover:border-[#D72D36] font-medium px-6 py-2 rounded-md transition">
                                 {{ mini?.status == 1 ? 'Công bố kèo đấu' : 'Huỷ công bố' }}
                             </button>
@@ -161,7 +196,7 @@
                                 <PencilIcon class="w-4 h-4" />
                             </button>
 
-                            <button v-if="mini?.allow_cancellation" @click="confirmRemoval" :disabled="mini.can_delete === false"
+                            <button v-if="mini?.allow_cancellation && !isPastStartTime && !mini?.is_completed && Number(mini?.status) !== 3 && Number(mini?.status) !== 4" @click="confirmRemoval" :disabled="mini.can_delete === false"
                                     :title="mini.can_delete === false ? (mini.delete_block_reason || 'Không thể xoá kèo đấu này.') : ''"
                                     :class="mini.can_delete === false
                                     ? 'bg-gray-100 text-gray-400 cursor-not-allowed'

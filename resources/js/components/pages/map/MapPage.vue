@@ -52,7 +52,7 @@
                                 ]"
                             >
                                 {{ opt.label }}
-                                <span v-if="opt.badge" :class="[
+                                <span v-if="opt.badge && opt.badge !== opt.label" :class="[
                                     'ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold',
                                     subTab === opt.value ? 'bg-white/20 text-white' : 'bg-red-50 text-[#D72D36]'
                                 ]">
@@ -76,7 +76,7 @@
                             </template>
                             <template v-else-if="activeTab === 'mini-tournament' || activeTab === 'tournament'">
                                 <MatchListItem v-for="(match, index) in displayedListData" :key="match.id ?? index"
-                                    :match="match" :selected="selectedMatches?.value" @select="focusItemAuto" :defaultImage="defaultImage"/>
+                                    :match="match" :selected="selectedMatches" @select="handleMatchListSelect" :defaultImage="defaultImage"/>
                             </template>
                             <template v-else-if="activeTab === 'user'">
                                 <!-- User Suggest mode: 3 groups (played_together, same_club, nearby) -->
@@ -1373,7 +1373,7 @@
 
 <script setup>
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { FunnelIcon, MagnifyingGlassIcon, XMarkIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/vue/24/outline';
 import Toggle from '@/components/atoms/Toggle.vue';
@@ -1408,6 +1408,7 @@ import { orderedSections as orderedClubSections } from '@/composables/useClubGro
 import { sectionsFromGroups as sectionsFromUserGroups, orderedSections } from '@/composables/useUserGrouping.js';
 import * as ClubService from '@/service/club.js';
 
+const route = useRoute();
 const router = useRouter();
 const { toHourMinute } = useTimeFormat();
 const { initMap, clearAllMarkers, addCourtMarkers, addUserMarkers, addMiniTournamentMarkers, addTournamentMarkers, addClubMarkers, focusItem } = useMap();
@@ -1431,14 +1432,14 @@ const SUB_TAB_OPTIONS = {
     'mini-tournament': [
         { value: 'all', label: 'Tất cả', badge: null },
         { value: 'mine', label: 'Của tôi', badge: null },
-        { value: 'today', label: 'Hôm nay', badge: 'Hôm nay' },
+        { value: 'today', label: 'Hôm nay', badge: null },
         { value: 'this_week', label: 'Tuần này', badge: null },
         { value: 'this_month', label: 'Tháng này', badge: null },
     ],
     tournament: [
         { value: 'all', label: 'Tất cả', badge: null },
         { value: 'mine', label: 'Của tôi', badge: null },
-        { value: 'today', label: 'Hôm nay', badge: 'Hôm nay' },
+        { value: 'today', label: 'Hôm nay', badge: null },
         { value: 'this_week', label: 'Tuần này', badge: null },
         { value: 'this_month', label: 'Tháng này', badge: null },
     ],
@@ -1479,7 +1480,7 @@ const sports = ref([]);
 const selectedSportId = ref(null);
 const isFilterModalOpen = ref(false);
 const spinning = ref(false);
-const searchKeyword = ref(''); // unified keyword for all tabs
+const searchKeyword = ref(String(route.query.q || route.query.keyword || '')); // unified keyword for all tabs
 const lat = ref(null);
 const lng = ref(null);
 const radiusKm = ref(null); // km value when nearby is selected
@@ -2274,6 +2275,7 @@ const selectedMap = {
     court: selectedCourt,
     user: selectedUser,
     'mini-tournament': selectedMatches,
+    tournament: selectedMatches,
     club: selectedClubItem,
 }
 
@@ -2285,6 +2287,16 @@ const focusItemAuto = (item) => {
     const itemId = item.id
     selectedRef.value = itemId
     focusItem(itemId)
+}
+
+const handleMatchListSelect = (item) => {
+    focusItemAuto(item)
+    if (activeTab.value === 'tournament' || item?.type === 'tournament') {
+        const tournamentId = item?.original_id ?? (item?.id != null ? String(item.id).replace(/^tour_/, '') : null)
+        if (tournamentId) {
+            router.push({ name: 'tournament-detail', params: { id: tournamentId } })
+        }
+    }
 }
 
 const getUserRating = (user) => {
@@ -2503,6 +2515,16 @@ const resetUserSuggest = () => {
         nearby: [],
     };
 };
+
+watch(
+    () => route.query.q || route.query.keyword,
+    (newQuery) => {
+        const q = String(newQuery || '');
+        if (q !== searchKeyword.value) {
+            searchKeyword.value = q;
+        }
+    }
+);
 
 watch(searchKeyword, () => {
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer);

@@ -335,7 +335,7 @@ class ParticipantController extends Controller
                 'is_pending_confirmation' => false,
             ]);
 
-            if ($participant->guarantor_user_id) {
+            if ($participant->guarantor_user_id && (int) $participant->guarantor_user_id !== (int) Auth::id()) {
                 User::find($participant->guarantor_user_id)?->notify(
                     new TournamentGuestAddedNotification($participant->tournament, $participant)
                 );

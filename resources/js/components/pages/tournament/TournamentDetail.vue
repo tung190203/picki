@@ -70,7 +70,7 @@
                     <CalendarDaysIcon class="w-5 h-5 shrink-0" />
                     <div>
                       <p class="text-gray-900 font-medium">{{ formatEventDate(tournament.start_date) }}</p>
-                      <p class="text-gray-500 text-sm">{{ tournament.duration }} phút</p>
+                      <p class="text-gray-500 text-sm">{{ formatDuration(tournament.duration) }}</p>
                     </div>
                   </div>
                   <a href="#" class="text-blue-600 text-sm font-medium hover:underline">Thêm vào
@@ -90,12 +90,26 @@
                   <a href="#" class="text-blue-600 text-sm font-medium hover:underline whitespace-nowrap">Hiển thị
                     trên bản đồ</a>
                 </div>
+
+                <div v-if="tournament.club?.name" class="flex items-start justify-between gap-2">
+                  <div class="flex gap-2">
+                    <UserMultiple class="w-5 h-5 shrink-0 text-gray-700" />
+                    <div>
+                      <p class="text-gray-900 font-medium">{{ tournament.club.name }}</p>
+                      <p class="text-gray-500 text-sm">CLB tổ chức</p>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <div class="border rounded p-3 flex items-center gap-3 hover:shadow-md transition cursor-pointer">
                   <UsersIcon class="w-6 h-6 text-red-600" />
-                  <div>
+                  <div v-if="tournament.player_per_team === 1">
+                    <p class="font-medium text-gray-800">{{ tournament.max_team }} người</p>
+                    <p class="text-sm text-gray-500">Đánh đơn</p>
+                  </div>
+                  <div v-else>
                     <p class="font-medium text-gray-800">{{ tournament.max_team }} Đội</p>
                     <p class="text-sm text-gray-500">{{ tournament.player_per_team }} thành viên mỗi đội</p>
                   </div>
@@ -126,7 +140,9 @@
                         : 'Không giới hạn'
                       }}
                     </p>
-                    <p class="text-sm text-gray-500">Trung bình điểm DUPR</p>
+                    <p class="text-sm text-gray-500">
+                      {{ tournament.enable_dupr ? 'Trung bình điểm DUPR' : (tournament.enable_vndupr ? 'Trung bình điểm PICKI' : 'Trình độ trung bình') }}
+                    </p>
                   </div>
                 </div>
                 <div class="border rounded p-3 flex items-center gap-3 hover:shadow-md transition cursor-pointer">
@@ -179,7 +195,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap gap-3" v-if="isCreator">
-                <button @click="publicTournament"
+                <button v-if="canTogglePublish" @click="publicTournament"
                   class="flex items-center justify-center gap-2 bg-[#D72D36] hover:bg-white text-white hover:text-[#D72D36] border hover:border-[#D72D36] font-medium px-6 py-2 rounded-md transition">
                   {{ tournament?.status == 1 ? 'Công bố giải' : 'Huỷ công bố' }}
                 </button>
@@ -196,10 +212,10 @@
                 <button @click="confirmRemoval" :disabled="tournament.can_delete === false"
                   :title="tournament.can_delete === false ? (tournament.delete_block_reason || 'Không thể xoá kèo/giải này.') : ''"
                   :class="tournament.can_delete === false
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : 'bg-gray-100 hover:bg-gray-200 text-gray-900'"
-                  class="flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-md transition">
-                  Hủy bỏ
+                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
+                    : 'bg-white border border-red-300 text-red-600 hover:bg-red-50'"
+                  class="flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-md transition ml-auto">
+                  Xóa giải
                   <XCircleIcon class="w-5 h-5" />
                 </button>
               </div>
@@ -583,7 +599,9 @@
                 </template>
 
                 <template v-else>
-                  <FormatType :data="tournament" @update:config="handleConfigUpdate" @submit="handleFormSubmit"
+                  <FormatType :data="tournament" :teams-count="listTeams.length"
+                    :participants-count="allParticipants.length"
+                    @update:config="handleConfigUpdate" @submit="handleFormSubmit"
                     @back="showFormatType = false" />
                 </template>
 
@@ -605,7 +623,7 @@
                       {{ displayFormat.description }}
                     </p>
                     <p class="text-xs underline text-[#4392E0] cursor-pointer" @click="confirmChangeType"
-                      v-if="isCreator">Thay đổi thể thức</p>
+                      v-if="isCreator && !tournament.is_completed">Thay đổi thể thức</p>
                   </div>
                 </div>
                 <div v-if="tournament?.tournament_types?.[0]?.format === FORMAT_MIXED"
@@ -690,12 +708,12 @@
                       <p class="font-bold text-base text-[#111827]">{{ formatMatchCount(type.total_matches_per_team) }}</p>
                       <p class="text-xs text-gray-500">Số trận đấu mỗi đội</p>
                     </div>
-                    <div
+                    <div v-if="type.format != 3"
                       class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1.5 items-center justify-center text-center">
                       <p class="font-bold text-base text-[#111827]">{{ JSON.parse(type.format_specific_config[0]?.has_third_place_match || 'false') ? 1 : 0 }}</p>
                       <p class="text-xs text-gray-500">Trận tranh hạng ba</p>
                     </div>
-                    <div
+                    <div v-if="type.format != 2"
                       class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
                       <div class="space-y-0.5 leading-snug">
                         <p class="font-semibold text-[12.5px] text-[#111827]" v-for="(rank, rIdx) in type.format_specific_config[0]?.ranking" :key="rank">
@@ -704,7 +722,7 @@
                       </div>
                       <p class="text-xs text-gray-500 mt-1">Cách tính xếp hạng</p>
                     </div>
-                    <div
+                    <div v-if="type.format == 1"
                       class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
                       <div class="space-y-0.5 leading-snug">
                         <p class="font-semibold text-[13px] text-[#111827]">H2H thắng</p>
@@ -752,7 +770,7 @@
                       <div
                         class="w-full min-h-[116px] bg-[#FFF5F5] hover:shadow-md transition rounded-lg p-3.5 flex flex-col gap-1 items-center justify-center text-center">
                         <p class="font-bold text-base text-[#111827]">
-                          {{ (type.match_rules?.[0]?.winning_rule ?? 1) === 2 ? 'Cách biệt 2 điểm' : 'Chạm mốc là thắng' }}
+                          {{ (type.match_rules?.[0]?.winning_rule ?? 2) === 2 ? 'Cách biệt 2 điểm' : 'Chạm mốc là thắng' }}
                         </p>
                         <p class="text-xs text-gray-500 mt-0.5">Quy tắc thắng mốc cuối</p>
                       </div>
@@ -822,7 +840,7 @@
                 </template>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 my-4 pb-4">
-                  <div>
+                  <div v-if="tournament?.tournament_types?.[0]?.format != 2">
                     <p class="text-sm font-semibold uppercase">Giá trị điểm</p>
                     <ul class="mt-4 space-y-3">
                       <li class="flex justify-between items-center">
@@ -873,7 +891,7 @@
       <ShareAction :buttons="[
         { label: 'Gửi link', icon: LinkIcon, onClick: copyLink },
         { label: 'Quét mã QR', icon: QrCodeIcon, onClick: showQRCode },
-        isCreator ? { label: 'Mời nhóm', icon: UserMultiple, onClick: () => openInviteModalDefault() } : null,
+        isCreator ? { label: 'Mời VĐV', icon: UserMultiple, onClick: () => openInviteModalDefault() } : null,
         { label: 'Yêu cầu xác nhận KQ', icon: ClipboardDocumentCheckIcon }
       ].filter(Boolean)" :subtitle="'Hãy chia sẻ thông tin tới bạn bè để cùng tham gia giải đấu'" />
     </div>
@@ -920,12 +938,15 @@
       tournament-type="tournament"
       :is-current-user-organizer="isScorer"
       :is-current-user-participant="isCurrentUserParticipant"
+      :is-completed="Boolean(tournament?.is_completed)"
+      :can-remove="isCreator"
       @view-profile="handleMemberViewProfile"
       @check-in="handleMemberCheckIn"
       @absent="handleMemberAbsent"
       @self-check-in="handleMemberSelfCheckIn"
       @self-absent="handleMemberSelfAbsent"
       @admin-confirm="handleMemberAdminConfirm"
+      @remove="handleMemberRemove"
     />
     <AddTournamentGuestModal
       v-model:isOpen="showAddGuestModal"
@@ -1663,6 +1684,13 @@ async function handleMemberAdminConfirm(member) {
   }
 }
 
+async function handleMemberRemove(member) {
+  const participantId = member?.participant_id ?? member?.id
+  if (!participantId) return
+  showMemberActionModal.value = false
+  await handleRemoveUser(participantId)
+}
+
 function confirmUser() {
   confirm(selectedUser.value.id)
 }
@@ -1913,14 +1941,48 @@ const showQRCode = () => {
   showQRCodeModal.value = true;
 }
 
+function formatDuration(minutes) {
+  const mins = Number(minutes);
+  if (!mins || Number.isNaN(mins) || mins <= 0) return '';
+  if (mins >= 1440) {
+    const days = Math.floor(mins / 1440);
+    const remHours = Math.floor((mins % 1440) / 60);
+    return remHours > 0 ? `${days} ngày ${remHours} giờ` : `${days} ngày`;
+  }
+  if (mins >= 60) {
+    const hours = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return remMins > 0 ? `${hours} giờ ${remMins} phút` : `${hours} giờ`;
+  }
+  return `${mins} phút`;
+}
+
+const canTogglePublish = computed(() => {
+  if (!tournament.value || !tournament.value.id) return false;
+  if (tournament.value.status == 1) return true;
+  if (tournament.value.is_completed) return false;
+  if (tournament.value.status == 3 || tournament.value.status == 4) return false;
+  if (tournament.value.start_date) {
+    const start = new Date(tournament.value.start_date);
+    if (!Number.isNaN(start.getTime()) && start <= new Date()) {
+      return false;
+    }
+  }
+  const hasPlayedMatch = (ranks.value?.rankings || []).some(r => (r.played || 0) > 0)
+    || (ranks.value?.group_rankings || []).some(g => (g.rankings || []).some(r => (r.played || 0) > 0));
+  if (hasPlayedMatch) return false;
+  return true;
+});
+
 function getRankingLabel(value) {
   const map = {
     1: "Thắng / Hòa / Thua",
     2: "% Thắng",
     3: isMlpTournament.value ? "Số game thắng" : "Số hiệp thắng",
-    4: isMlpTournament.value ? "Hiệu số điểm" : "Số điểm thắng",
+    4: "Hiệu số điểm",
     5: "Đối đầu",
     6: "Bốc thăm",
+    7: "Tổng điểm ghi được",
   };
   return map[value] || "-";
 }
@@ -1976,12 +2038,14 @@ const FORMAT_ELIMINATION = 2;
 const FORMAT_ROUND_ROBIN = 3;
 
 const totalMatches = computed(() => {
-  const numLegs = parseInt(tournament.value?.tournament_types?.[0]?.num_legs) || 1;
-  const teams = parseInt(tournament.value?.max_team) || 0;
   const tournamentType = tournament.value?.tournament_types?.[0];
+  const currentFormat = tournamentType?.format;
+  const numLegs = currentFormat === FORMAT_ELIMINATION ? 1 : (parseInt(tournamentType?.num_legs) || 1);
+  const teams = listTeams.value.length > 0
+    ? listTeams.value.length
+    : (tournamentType?.total_teams ?? parseInt(tournament.value?.max_team) ?? 0);
 
   if (!teams || teams < 2) return 0;
-  let currentFormat = tournamentType?.format;
 
   let matches = 0;
   switch (currentFormat) {
@@ -1989,7 +2053,7 @@ const totalMatches = computed(() => {
       matches = (teams * (teams - 1) / 2);
       return Math.floor(matches * numLegs);
     case FORMAT_ELIMINATION:
-      const hasThirdDirect = JSON.parse(tournamentType?.format_specific_config?.[0]?.has_third_place_match || 'false');
+      const hasThirdDirect = JSON.parse(tournamentType?.format_specific_config?.[0]?.has_third_place_match || 'false') && teams >= 4;
       matches = teams - 1 + (hasThirdDirect ? 1 : 0);
       return Math.floor(matches * numLegs);
     case FORMAT_MIXED:
@@ -2010,8 +2074,8 @@ const totalMatches = computed(() => {
       const qualifiedTeams = numAdvancingTeamsPerGroup * numGroups;
       let knockoutMatches = 0;
       if (qualifiedTeams >= 2) {
-        const hasThirdDirect = JSON.parse(tournamentType?.format_specific_config?.[0]?.has_third_place_match || 'false');
-        knockoutMatches = qualifiedTeams - 1 + (hasThirdDirect ? 1 : 0);
+        const hasThirdMixed = JSON.parse(tournamentType?.format_specific_config?.[0]?.has_third_place_match || 'false') && qualifiedTeams >= 4;
+        knockoutMatches = qualifiedTeams - 1 + (hasThirdMixed ? 1 : 0);
       }
       const totalKnockoutMatches = knockoutMatches * numLegs;
 
@@ -2080,6 +2144,7 @@ const confirmRemoval = () => {
 };
 
 const confirmChangeType = () => {
+  if (tournament.value?.is_completed) return;
   showDeleteTournamentTypeModal.value = true;
 };
 

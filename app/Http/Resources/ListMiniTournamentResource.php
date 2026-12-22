@@ -18,6 +18,20 @@ class ListMiniTournamentResource extends JsonResource
     {
         $participants = $this->relationLoaded('participants') ? $this->participants : collect();
 
+        if ($this->relationLoaded('participants')) {
+            $hasGuest = $participants->contains(
+                fn ($p) => (bool) $p->is_guest && (bool) $p->is_confirmed && $p->declined_at === null
+            );
+        } else {
+            $hasGuest = $this->participants()
+                ->where('is_guest', true)
+                ->where('is_confirmed', true)
+                ->whereNull('declined_at')
+                ->exists();
+        }
+        $isCasual = in_array($this->play_mode, [MiniTournament::PLAY_MODE_CASUAL, 'casual'], true);
+        $isRated = !$hasGuest && !$isCasual;
+
         $posterUrl = $this->poster;
         if ($posterUrl && !str_starts_with($posterUrl, 'http')) {
             $posterUrl = asset('storage/' . ltrim($posterUrl, '/'));
@@ -46,6 +60,8 @@ class ListMiniTournamentResource extends JsonResource
             'gender_text' => $this->gender_text,
             'max_players' => $this->max_players,
             'play_mode' => $this->play_mode,
+            'has_guest' => $hasGuest,
+            'is_rated' => $isRated,
             'format' => $this->format,
             'match_format' => $this->match_format ?: null,
             'session_status' => $this->session_status,

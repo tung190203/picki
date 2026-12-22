@@ -325,8 +325,11 @@ class ClubService
 
     public function deleteClub(Club $club, int $userId): void
     {
-        if (!$club->canManage($userId)) {
-            throw new BusinessException('Chỉ admin/manager/secretary mới có quyền xóa CLB');
+        if (!User::isAppAdmin($userId)) {
+            throw new BusinessException(
+                'Chỉ quản trị viên hệ thống mới có thể xoá CLB. Vui lòng gửi đề nghị xoá CLB.',
+                403
+            );
         }
 
         DB::transaction(function () use ($club, $userId) {

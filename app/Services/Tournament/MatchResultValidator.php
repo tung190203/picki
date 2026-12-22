@@ -17,6 +17,7 @@ class MatchResultValidator
     {
         $pointsToWinSet = $rules['points_to_win_set'] ?? 11;
         $winningRule = $rules['winning_rule'] ?? 2;
+        $maxPoints = (int) ($rules['max_points'] ?? 0);
         $homeTeamId = $match->home_team_id;
         $awayTeamId = $match->away_team_id;
 
@@ -45,7 +46,8 @@ class MatchResultValidator
                 (int) $pointsToWinSet,
                 (int) $homeTeamId,
                 (int) $awayTeamId,
-                (int) $winningRule
+                (int) $winningRule,
+                $maxPoints
             );
 
             if ($validation['error']) {
@@ -61,7 +63,7 @@ class MatchResultValidator
     }
 
     /**
-     * Validate tỉ số của 1 set theo luật điểm thắng và cách biệt tối thiểu.
+     * Validate tỉ số của 1 set theo luật điểm thắng, điểm tối đa và cách biệt tối thiểu.
      *
      * @return array{error: bool, message?: string, winner?: int}
      */
@@ -72,7 +74,8 @@ class MatchResultValidator
         int $pointsToWinSet,
         int $homeTeamId,
         int $awayTeamId,
-        int $winningRule
+        int $winningRule,
+        int $maxPoints = 0
     ): array {
         if ($scoreA < 0 || $scoreB < 0) {
             return ['error' => true, 'message' => "Set {$setNumber}: Điểm số không hợp lệ"];
@@ -90,8 +93,17 @@ class MatchResultValidator
             ];
         }
 
+        if ($maxPoints > 0 && $winningScore > $maxPoints) {
+            return [
+                'error' => true,
+                'message' => "Set {$setNumber}: Điểm số không được vượt quá điểm tối đa ({$maxPoints}) (hiện tại: {$scoreA} - {$scoreB})",
+            ];
+        }
+
+        // Khi chạm điểm trần (cap), cho phép thắng cách biệt 1 điểm ngay cả khi winning_rule = 2
+        $effectiveWinningRule = ($maxPoints > 0 && $winningScore === $maxPoints) ? 1 : $winningRule;
         $scoreDiff = abs($scoreA - $scoreB);
-        if ($scoreDiff < $winningRule) {
+        if ($scoreDiff < $effectiveWinningRule) {
             return [
                 'error' => true,
                 'message' => "Set {$setNumber}: Điểm cách biệt phải lớn hơn hoặc bằng {$winningRule}",
