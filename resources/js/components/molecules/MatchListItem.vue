@@ -136,6 +136,10 @@
                   v-if="match.is_completed"
                   class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-slate-200 whitespace-nowrap"
                 >Đã kết thúc</span>
+                <span
+                  v-else-if="isUpcoming"
+                  class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 whitespace-nowrap"
+                >Sắp diễn ra</span>
               </div>
               <div
                 class="flex items-center gap-1 mt-1 text-xs text-blue-500 dark:text-sky-400 font-medium"
@@ -321,6 +325,13 @@ const firstOrganizer = computed(() => {
     return props.match.tournamentStaff[0]
   }
   return null
+})
+
+const isUpcoming = computed(() => {
+  if (props.match?.is_completed) return false
+  const start = props.match?.starts_at || props.match?.start_time
+  if (!start) return false
+  return dayjs(start).isAfter(dayjs())
 })
 
 const formatDateText = (date) => {

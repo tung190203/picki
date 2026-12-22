@@ -308,6 +308,8 @@ class TournamentTypeController extends Controller
                 'Tự động tạo lịch thi đấu thành công'
             );
         } catch (BusinessException $e) {
+            DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();
@@ -606,6 +608,8 @@ class TournamentTypeController extends Controller
 
             return ResponseHelper::success(new TournamentTypeResource($tournamentType->fresh()), 'Cập nhật thể thức thành công');
         } catch (BusinessException $e) {
+            DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();
@@ -645,15 +649,27 @@ class TournamentTypeController extends Controller
 
     protected function generateMatchesForType(TournamentType $type, bool $onlyPoolStage = false)
     {
+        $allTeams = $type->tournament->teams()
+            ->with(['members', 'guestMembers'])
+            ->get();
+
+        $populatedTeams = $allTeams
+            ->filter(fn ($team) => $team->members->isNotEmpty() || $team->guestMembers->isNotEmpty())
+            ->values();
+
+        $teams = ($populatedTeams->isNotEmpty() || $type->tournament->participants()->exists())
+            ? $populatedTeams
+            : $allTeams->values();
+
+        if ($teams->count() < 2) {
+            throw new BusinessException('Cần ít nhất 2 đội có thành viên để tạo lịch thi đấu.', 422);
+        }
+
         // Chỉ xóa pool stage nếu flag được set và format là MIXED, giữ nguyên knockout
         if ($onlyPoolStage && $type->format === TournamentType::FORMAT_MIXED) {
             $type->matches()->where('round', 1)->delete();
         } else {
             $type->matches()->delete();
-        }
-        $teams = $type->tournament->teams()->with('members')->get();
-        if (count($teams) < 2) {
-            return;
         }
 
         $config = $type->format_specific_config ?? [];
@@ -2136,6 +2152,7 @@ class TournamentTypeController extends Controller
                             'home_score' => $details['home_score_calculated'],
                             'away_score' => $details['away_score_calculated'],
                             'status' => $leg->status,
+                            'live_status' => $leg->live_status,
                             'scheduled_at' => $leg->scheduled_at,
                             'is_completed' => $leg->status === 'completed',
                             'referee' => $leg->leg == 1
@@ -2159,8 +2176,10 @@ class TournamentTypeController extends Controller
                             'home' => $homeTotal,
                             'away' => $awayTotal,
                         ],
+                        'display_score' => $this->computeMatchDisplayScore($legs, $baseHomeId, $baseAwayId),
+                        'live_status' => $this->resolveMatchLiveStatus($legs),
                         'winner_team_id' => $homeTotal > $awayTotal ? $baseHomeId : ($awayTotal > $homeTotal ? $baseAwayId : null),
-                        'status' => $legs->every(fn ($l) => $l->status === 'completed') ? 'completed' : 'pending',
+                        'status' => $this->resolveMatchStatus($legs),
                     ];
                 })->values(),
             ];
@@ -2172,6 +2191,65 @@ class TournamentTypeController extends Controller
             'bracket' => $rounds, // Dùng key 'bracket' để FE dùng chung logic map
             'is_completed' => $type->tournament->is_completed,
         ]);
+    }
+
+    private function computeMatchDisplayScore($legs, $baseHomeId, $baseAwayId): array
+    {
+        $allSets = [];
+        foreach ($legs as $leg) {
+            $grouped = $leg->results->groupBy('set_number')->sortKeys();
+            foreach ($grouped as $setGroup) {
+                $homeEntry = $setGroup->firstWhere('team_id', $baseHomeId);
+                $awayEntry = $setGroup->firstWhere('team_id', $baseAwayId);
+                $allSets[] = [
+                    'home' => (int) ($homeEntry?->score ?? 0),
+                    'away' => (int) ($awayEntry?->score ?? 0),
+                ];
+            }
+        }
+
+        if (empty($allSets)) {
+            return ['home' => 0, 'away' => 0];
+        }
+
+        if (count($allSets) === 1) {
+            return [
+                'home' => $allSets[0]['home'],
+                'away' => $allSets[0]['away'],
+            ];
+        }
+
+        $homeWins = 0;
+        $awayWins = 0;
+        foreach ($allSets as $s) {
+            if ($s['home'] > $s['away']) {
+                $homeWins++;
+            } elseif ($s['away'] > $s['home']) {
+                $awayWins++;
+            }
+        }
+
+        return ['home' => $homeWins, 'away' => $awayWins];
+    }
+
+    private function resolveMatchLiveStatus($legs): ?string
+    {
+        $activeStatuses = ['playing', 'timeout', 'between_sets', 'paused'];
+        $activeLeg = $legs->first(fn ($l) => in_array($l->live_status, $activeStatuses, true));
+
+        return $activeLeg ? $activeLeg->live_status : ($legs->first()?->live_status ?? null);
+    }
+
+    private function resolveMatchStatus($legs): string
+    {
+        if ($legs->every(fn ($l) => $l->status === 'completed')) {
+            return 'completed';
+        }
+        if ($legs->contains(fn ($l) => $l->status === 'pending_confirmation')) {
+            return 'pending_confirmation';
+        }
+
+        return 'pending';
     }
 
     // Hàm bổ trợ tính set thắng
@@ -2316,6 +2394,7 @@ class TournamentTypeController extends Controller
                                 'home_score' => $details['home_score_calculated'],
                                 'away_score' => $details['away_score_calculated'],
                                 'status' => $leg->status,
+                                'live_status' => $leg->live_status,
                                 'scheduled_at' => $leg->scheduled_at,
                                 'is_completed' => $leg->status === 'completed',
                                 'referee' => $leg->leg == 1
@@ -2339,6 +2418,9 @@ class TournamentTypeController extends Controller
                                 'home' => $homeTotal,
                                 'away' => $awayTotal,
                             ],
+                            'display_score' => $this->computeMatchDisplayScore($matchGroup, $homeTeamId, $awayTeamId),
+                            'live_status' => $this->resolveMatchLiveStatus($matchGroup),
+                            'status' => $this->resolveMatchStatus($matchGroup),
                             'winner_team_id' => $this->determineWinner($homeTotal, $awayTotal, $homeTeamId, $awayTeamId, $first, $matchGroup, $nextMatchesById),
                             'next_match_id' => $first->next_match_id,
                             'next_position' => $first->next_position,
@@ -2485,6 +2567,7 @@ class TournamentTypeController extends Controller
                             'home_score' => $details['home_score_calculated'],
                             'away_score' => $details['away_score_calculated'],
                             'status' => $leg->status,
+                            'live_status' => $leg->live_status,
                             'scheduled_at' => $leg->scheduled_at,
                             'is_completed' => $leg->status === 'completed',
                             'referee' => $leg->leg == 1
@@ -2505,9 +2588,11 @@ class TournamentTypeController extends Controller
                             'home' => $homeTotal,
                             'away' => $awayTotal,
                         ],
+                        'display_score' => $this->computeMatchDisplayScore($matchGroup, $homeTeamId, $awayTeamId),
+                        'live_status' => $this->resolveMatchLiveStatus($matchGroup),
                         'winner_team_id' => $homeTotal > $awayTotal ? $homeTeamId :
                             ($awayTotal > $homeTotal ? $awayTeamId : null),
-                        'status' => $matchGroup->every(fn ($l) => $l->status === 'completed') ? 'completed' : 'pending',
+                        'status' => $this->resolveMatchStatus($matchGroup),
                     ];
                 })->values(),
                 'standings' => $standingsFinal,
@@ -2675,6 +2760,7 @@ class TournamentTypeController extends Controller
                             'home_score' => $details['home_score_calculated'],
                             'away_score' => $details['away_score_calculated'],
                             'status' => $leg->status,
+                            'live_status' => $leg->live_status,
                             'scheduled_at' => $leg->scheduled_at,
                             'is_completed' => $leg->status === 'completed',
                             'referee' => $leg->leg == 1
@@ -2697,8 +2783,10 @@ class TournamentTypeController extends Controller
                             'home' => $homeTotal,
                             'away' => $awayTotal,
                         ],
+                        'display_score' => $this->computeMatchDisplayScore($matchGroup, $homeTeamId, $awayTeamId),
+                        'live_status' => $this->resolveMatchLiveStatus($matchGroup),
                         'winner_team_id' => $this->determineWinner($homeTotal, $awayTotal, $homeTeamId, $awayTeamId, $first, $matchGroup, $knockoutNextMatchesById),
-                        'status' => $matchGroup->every(fn ($l) => $l->status === 'completed') ? 'completed' : 'pending',
+                        'status' => $this->resolveMatchStatus($matchGroup),
                     ];
                 })->values(),
             ];
@@ -4257,6 +4345,8 @@ class TournamentTypeController extends Controller
                 'Chia lại cặp đấu thành công.'
             );
         } catch (BusinessException $e) {
+            DB::rollBack();
+
             return ResponseHelper::error($e->getMessage(), $e->getHttpCode());
         } catch (Throwable $e) {
             DB::rollBack();

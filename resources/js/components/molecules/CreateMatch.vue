@@ -33,13 +33,13 @@
                                             <span class="text-sm sm:text-base text-gray-700">Sân số</span>
                                         </div>
                                         <div class="flex items-center gap-1.5 sm:gap-2">
-                                            <button @click="decrementCourt"
+                                            <button v-if="!isCompleted" @click="decrementCourt"
                                                 class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-gray-800 text-white rounded hover:bg-gray-700 transition-colors flex-shrink-0">
                                                 <span class="text-base sm:text-lg">−</span>
                                             </button>
-                                            <input v-model.number="courtNumber" type="text"
-                                                class="w-12 sm:w-16 text-center border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base" />
-                                            <button @click="incrementCourt"
+                                            <input v-model.number="courtNumber" type="text" :disabled="isCompleted"
+                                                class="w-12 sm:w-16 text-center border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base disabled:bg-gray-100 disabled:text-gray-600" />
+                                            <button v-if="!isCompleted" @click="incrementCourt"
                                                 class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-gray-800 text-white rounded hover:bg-gray-700 transition-colors flex-shrink-0">
                                                 <span class="text-base sm:text-lg">+</span>
                                             </button>
@@ -103,6 +103,13 @@
                                     </div>
                                 </div>
 
+                                <!-- Trạng thái đã chốt (TT-04/N33) -->
+                                <div v-if="isCompleted"
+                                    class="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-800">
+                                    <CheckBadgeIcon class="w-5 h-5 text-green-600 flex-shrink-0" />
+                                    <span>{{ confirmedSummaryText }}</span>
+                                </div>
+
                                 <!-- MLP 4 GAME + DREAMBREAKER SCORING -->
                                 <MlpScoreInput
                                     v-if="isMlp && currentLeg.id"
@@ -116,7 +123,7 @@
                                 <MatchScoreInput v-else-if="!isRally"
                                     v-model="scores"
                                     label="Kết quả"
-                                    :can-edit="true"
+                                    :can-edit="!isCompleted"
                                     :match-id="currentLeg.id"
                                     match-type="tournament"
                                     :live-score="liveScore"
@@ -132,7 +139,7 @@
                                     :members-per-stage="Math.min(playerPerTeam, 2)"
                                     :home-members="data.home_team?.members || []"
                                     :away-members="data.away_team?.members || []"
-                                    :can-edit="true"
+                                    :can-edit="!isCompleted"
                                 />
 
                                 <button v-if="isRally && currentLeg.id"
@@ -196,24 +203,24 @@
                                 </button>
                             </template>
                             <template v-else>
-                                <button @click="saveMatch" :disabled="isSaving"
+                                <button v-if="!isCompleted && !(isCreator || isReferee)" @click="saveMatch" :disabled="isSaving"
                                     class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-red-500 text-white rounded font-medium hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
-                                    {{ isSaving && !canConfirmMatch ? 'Đang lưu...' : 'Lưu' }}
+                                    {{ isSaving ? 'Đang lưu...' : 'Lưu' }}
                                 </button>
                                 <button v-if="isCreator || isReferee" @click="confirmMatchResult"
-                                    :disabled="isSaving || !canConfirmMatch || currentLeg.status === 'completed'"
+                                    :disabled="isSaving || !canConfirmMatch || isCompleted"
                                     class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 sm:px-12 py-2.5 sm:py-3 bg-green-500 text-white rounded font-medium hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base">
-                                    <template v-if="currentLeg.status === 'completed'">
+                                    <template v-if="isCompleted">
                                         <CheckBadgeIcon class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
                                         <span>Đã xác nhận</span>
                                     </template>
                                     <template v-else>
-                                        {{ isSaving ? 'Đang xác nhận...' : 'Xác nhận' }}
+                                        {{ isSaving ? 'Đang xác nhận...' : 'Xác nhận kết quả' }}
                                     </template>
                                 </button>
                                 <button @click="closeModal" :disabled="isSaving"
                                     class="w-full sm:w-auto px-6 sm:px-12 py-2.5 sm:py-3 bg-gray-200 text-gray-700 rounded font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 text-sm sm:text-base">
-                                    Hủy
+                                    {{ isCompleted ? 'Đóng' : 'Hủy' }}
                                 </button>
                             </template>
                         </div>
@@ -398,6 +405,28 @@ const selectedLegIndex = ref(0)
 
 const currentLeg = computed(() => {
     return props.data.legs?.[selectedLegIndex.value] || props.data
+})
+
+const isCompleted = computed(() => currentLeg.value?.status === 'completed')
+
+const confirmedSummaryText = computed(() => {
+    const leg = currentLeg.value || {}
+    const confirmedAt = leg.confirmed_at || props.data?.confirmed_at
+    const confirmedByName = leg.confirmed_by?.name || props.data?.confirmed_by?.name
+    let timePart = ''
+    if (confirmedAt) {
+        const d = new Date(confirmedAt)
+        if (!Number.isNaN(d.getTime())) {
+            const hh = String(d.getHours()).padStart(2, '0')
+            const mm = String(d.getMinutes()).padStart(2, '0')
+            const dd = String(d.getDate()).padStart(2, '0')
+            const mo = String(d.getMonth() + 1).padStart(2, '0')
+            const yyyy = d.getFullYear()
+            timePart = ` lúc ${hh}:${mm} ${dd}/${mo}/${yyyy}`
+        }
+    }
+    const byPart = confirmedByName ? `, bởi ${confirmedByName}` : ''
+    return `Đã chốt kết quả${timePart}${byPart}`
 })
 
 /* ===================== COURT ===================== */
@@ -845,6 +874,19 @@ const confirmMatchResult = async () => {
     if (isSaving.value || !canConfirmMatch.value) return
     try {
         isSaving.value = true
+        // Always persist current unsaved court & scores first (for both side-out and rally)
+        // so confirmResults uses the latest values currently in the form.
+        try {
+            const payload = {
+                court: courtNumber.value,
+                results: formatResultsForAPI()
+            }
+            await MatchesServices.updateMatches(currentLeg.value.id, payload)
+        } catch (saveErr) {
+            toast.error(saveErr.response?.data?.message || 'Lỗi khi lưu điểm trước khi xác nhận')
+            return
+        }
+
         // ponytail: rally stages live in a separate table — persist them first,
         // otherwise confirm can mark a match done with stale/empty stages.
         if (isRally.value && rallyStageData.value.length > 0) {

@@ -80,7 +80,7 @@
                     </div>
 
                     <div class="flex items-center gap-2 mt-3">
-                        <p class="text-[#3E414C] font-semibold text-2xl">{{ user.full_name ?? 'Không rõ' }}</p>
+                        <p class="text-[#3E414C] dark:text-slate-100 font-semibold text-2xl">{{ user.full_name ?? 'Không rõ' }}</p>
 
                         <!-- Badge display -->
                         <div 
@@ -144,7 +144,7 @@
                         </span>
                     </div>
 
-                    <div class="text-sm text-[#6B6F80] mt-1 flex items-center gap-2">
+                    <div class="text-sm text-[#6B6F80] dark:text-slate-300 mt-1 flex items-center gap-2">
                         <div class="flex items-center gap-1">
                             <component :is="maleIcon" class="w-5 h-5" v-if="user.gender === 1"/>
                             <component :is="femaleIcon" class="w-5 h-5" v-else-if="user.gender === 2"/>
@@ -178,7 +178,7 @@
             <!-- Sports -->
             <section>
                 <div class="flex items-center justify-between mb-4 mx-10">
-                    <h2 class="text-xl font-semibold text-gray-800">Môn thể thao</h2>
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-slate-100">Môn thể thao</h2>
                     <div
                         v-if="isOwner"
                         class="text-sm font-medium text-[#4392E0] cursor-pointer hover:underline"
@@ -192,7 +192,7 @@
                         v-for="(item, index) in mappedSports" :key="index"
                         :icon="item.sport_icon || '/images/basketball.png'"
                         :title="item.sport_name"
-                        :subtitle="item.dupr == 0 ? 'PICKI ' + item.vndupr : 'DUPR ' + item.dupr"
+                        :subtitle="item.dupr == 0 ? 'PICKI ' + formatVndupr(item.vndupr) : 'DUPR ' + formatVndupr(item.dupr)"
                         :selfScore="item.selfScore"
                         :dupr="item.dupr"
                         :vndupr="item.vndupr"
@@ -204,10 +204,10 @@
 
             <!-- Picki Score & Ranking (from Figma) -->
             <section>
-                <div class="bg-white rounded-[8px] shadow-[0_0_2px_rgba(0,0,0,0.12)] p-4 mx-10 mb-6">
+                <div class="bg-white dark:bg-[#1E293B] rounded-[8px] shadow-[0_0_2px_rgba(0,0,0,0.12)] p-4 mx-10 mb-6">
                     <div class="flex items-center justify-between gap-6">
                         <div class="flex items-baseline gap-2">
-                            <p class="text-[44px] leading-[48px] font-bold tracking-[-0.5px] text-[#3E414C]">
+                            <p class="text-[44px] leading-[48px] font-bold tracking-[-0.5px] text-[#3E414C] dark:text-slate-100">
                                 {{ formatVndupr(pickiScore) }}
                             </p>
                             <span
@@ -218,13 +218,13 @@
                             </span>
                         </div>
                         <div class="text-right shrink-0">
-                            <p class="text-[12px] leading-[16px] tracking-[-0.25px] text-[#6B6F80]">Xếp hạng</p>
-                            <p class="text-[16px] leading-[20px] font-bold tracking-[-0.25px] text-[#3E414C] mt-[2px]">
-                                {{ user.vn_rank || '—' }} <span class="font-normal text-[#6B6F80]">Toàn quốc</span>
+                            <p class="text-[12px] leading-[16px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-400">Xếp hạng</p>
+                            <p class="text-[16px] leading-[20px] font-bold tracking-[-0.25px] text-[#3E414C] dark:text-slate-100 mt-[2px]">
+                                {{ user.vn_rank || '—' }} <span class="font-normal text-[#6B6F80] dark:text-slate-400">Toàn quốc</span>
                             </p>
                         </div>
                     </div>
-                    <div class="mt-2 flex items-center gap-1 text-[14px] leading-[18px] tracking-[-0.25px] text-[#6B6F80]">
+                    <div class="mt-2 flex items-center gap-1 text-[14px] leading-[18px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-300">
                         <span>Điểm trình Picki</span>
                         <span>·</span>
                         <span>
@@ -238,31 +238,31 @@
             <section>
                 <div class="mx-10 mb-10">
                     <div class="flex items-center justify-between mb-2">
-                        <h2 class="text-[16px] font-semibold leading-[20px] tracking-[-0.25px] text-[#6B6F80]">Kết nối</h2>
+                        <h2 class="text-[16px] font-semibold leading-[20px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-300">Kết nối</h2>
                         <button class="text-[12px] font-normal leading-[16px] text-[#4392E0] hover:underline">
                             Xem tất cả
                         </button>
                     </div>
-                    <div class="bg-white rounded-[8px] shadow-[0_0_2px_rgba(0,0,0,0.12)] flex items-stretch overflow-hidden">
+                    <div class="bg-white dark:bg-[#1E293B] rounded-[8px] shadow-[0_0_2px_rgba(0,0,0,0.12)] flex items-stretch overflow-hidden">
                         <div class="flex-1 flex flex-col items-center justify-center py-3 px-2 text-center">
-                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C]">
+                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C] dark:text-slate-100">
                                 {{ formatNumber(user.friends_count) }}
                             </p>
-                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80]">Bạn bè</p>
+                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-400">Bạn bè</p>
                         </div>
-                        <div class="w-px bg-[#EDEEF2]"></div>
+                        <div class="w-px bg-[#EDEEF2] dark:bg-slate-700"></div>
                         <div class="flex-1 flex flex-col items-center justify-center py-3 px-2 text-center">
-                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C]">
+                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C] dark:text-slate-100">
                                 {{ formatNumber(user.followers_count) }}
                             </p>
-                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80]">Người theo dõi</p>
+                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-400">Người theo dõi</p>
                         </div>
-                        <div class="w-px bg-[#EDEEF2]"></div>
+                        <div class="w-px bg-[#EDEEF2] dark:bg-slate-700"></div>
                         <div class="flex-1 flex flex-col items-center justify-center py-3 px-2 text-center">
-                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C]">
+                            <p class="text-[20px] font-bold leading-[24px] tracking-[-0.5px] text-[#3E414C] dark:text-slate-100">
                                 {{ formatNumber(user.following_count) }}
                             </p>
-                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80]">Đang theo dõi</p>
+                            <p class="text-[12px] font-semibold leading-[18px] tracking-[-0.25px] text-[#6B6F80] dark:text-slate-400">Đang theo dõi</p>
                         </div>
                     </div>
                 </div>
@@ -271,7 +271,7 @@
             <!-- Match History -->
             <section>
                 <div class="flex items-center justify-start mb-4 mx-10">
-                    <h2 class="text-xl font-semibold text-gray-800">Lịch sử đấu</h2>
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-slate-100">Lịch sử đấu</h2>
                 </div>
 
                 <div class="mx-10 mb-10">
@@ -285,7 +285,7 @@
             <!-- Clubs -->
             <section>
                 <div class="flex items-center justify-start mb-4 mx-10">
-                    <h2 class="text-xl font-semibold text-gray-800">Cộng đồng</h2>
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-slate-100">Cộng đồng</h2>
                     <div
                         v-if="isOwner"
                         class="flex items-center text-sm text-gray-600 dark:text-slate-300 ml-4 cursor-pointer hover:text-gray-900 dark:hover:text-white bg-white dark:bg-[#1E293B] border border-gray-100 dark:border-slate-700/60 p-1.5 rounded-full shadow-sm transition">
@@ -314,7 +314,7 @@
             <!-- Badges Section -->
             <section>
                 <div class="flex items-center justify-start mb-4 mx-10">
-                    <h2 class="text-xl font-semibold text-gray-800">Bộ sưu tập huy hiệu</h2>
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-slate-100">Bộ sưu tập huy hiệu</h2>
                 </div>
                 <div class="mx-10 mb-10">
                     <BadgeSection v-if="user.id" :userId="user.id" :isOwner="isOwner" @update="fetchDetailUser(id)" />
@@ -499,11 +499,8 @@ const formatNumber = (n) => {
 };
 
 const formatVndupr = (n) => {
-    if (n == null) return '—';
-    return Number(n).toLocaleString('vi-VN', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 3,
-    });
+    if (n == null || Number.isNaN(Number(n))) return '—';
+    return Number(n).toFixed(2);
 };
 
 const toggleCard = (index) => {

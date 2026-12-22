@@ -24,8 +24,12 @@
                             </button>
                         </div>
                         <div class="flex-1 space-y-2">
-                            <input v-model="tournamentName" type="text" placeholder="Tên giải đấu (bắt buộc)"
-                                class="w-full px-3 py-2 border-b border-[#DCDEE6] focus:outline-none focus:border-[#D72D36] placeholder:text-sm placeholder:text-[#9EA2B3] bg-transparent font-bold text-[16px]" />
+                            <div>
+                                <input v-model="tournamentName" type="text" placeholder="Tên giải đấu (bắt buộc)"
+                                    class="w-full px-3 py-2 border-b focus:outline-none focus:border-[#D72D36] placeholder:text-sm placeholder:text-[#9EA2B3] bg-transparent font-bold text-[16px]"
+                                    :class="formErrors.name ? 'border-red-500' : 'border-[#DCDEE6]'" />
+                                <p v-if="formErrors.name" class="text-xs text-red-500 mt-1">{{ formErrors.name }}</p>
+                            </div>
                             <input v-model="tournamentNote" type="text" placeholder="Ghi chú: trình độ, lưu ý sân...."
                                 class="w-full px-3 py-1 focus:outline-none placeholder:text-[12px] placeholder:text-[#9EA2B3] bg-transparent text-[12px]" />
                         </div>
@@ -39,28 +43,32 @@
                     </div>
                     <div class="space-y-4">
                         <!-- Ngày giờ bắt đầu -->
-                        <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative" @click.stop>
-                            <button @click="toggleOpenDate"
-                                class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
-                                <div class="flex items-center">
-                                    <div class="w-9 h-9 flex items-center justify-center">
-                                        <CalendarDaysIcon class="w-5 h-5 text-gray-700" />
+                        <div>
+                            <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative border"
+                                :class="formErrors.date ? 'border-red-500' : 'border-transparent'" @click.stop>
+                                <button @click="toggleOpenDate"
+                                    class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
+                                    <div class="flex items-center">
+                                        <div class="w-9 h-9 flex items-center justify-center">
+                                            <CalendarDaysIcon class="w-5 h-5 text-gray-700" />
+                                        </div>
+                                        <span class="text-sm"
+                                            :class="{ 'text-[#BBBFCC]': !formattedDate, 'text-gray-900 font-medium': formattedDate }">
+                                            {{ formattedDate || 'Ngày & Giờ bắt đầu' }}
+                                        </span>
                                     </div>
-                                    <span class="text-sm"
-                                        :class="{ 'text-[#BBBFCC]': !formattedDate, 'text-gray-900 font-medium': formattedDate }">
-                                        {{ formattedDate || 'Ngày & Giờ bắt đầu' }}
-                                    </span>
-                                </div>
-                                <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
-                                    :class="{ 'rotate-180': openDate }" />
-                            </button>
+                                    <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
+                                        :class="{ 'rotate-180': openDate }" />
+                                </button>
 
-                            <Transition name="fade">
-                                <div v-if="openDate"
-                                    class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
-                                    <VueDatePicker v-model="date" :locale="vi" inline auto-apply enable-time-picker />
-                                </div>
-                            </Transition>
+                                <Transition name="fade">
+                                    <div v-if="openDate"
+                                        class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
+                                        <VueDatePicker v-model="date" :locale="vi" :start-time="defaultStartTime" inline auto-apply enable-time-picker />
+                                    </div>
+                                </Transition>
+                            </div>
+                            <p v-if="formErrors.date" class="text-xs text-red-500 mt-1">{{ formErrors.date }}</p>
                         </div>
 
                         <!-- Thời lượng -->
@@ -94,27 +102,31 @@
                         </div>
 
                         <!-- Địa điểm -->
-                        <div class="relative flex items-center" @click.stop>
-                            <MapPinIcon class="w-5 h-5 text-gray-700 absolute top-1/2 left-4 -translate-y-1/2" />
-                            <input v-model="locationKeyword" @input="fetchCompetitionLocations(locationKeyword)"
-                                @focus="isLocationDropdownOpen = competitionLocations.length > 0 || locationKeyword.length >= 2"
-                                @blur="closeLocationDropdownSoon" type="text"
-                                placeholder="Địa điểm thi đấu"
-                                class="w-full pl-11 pr-4 py-2 my-1 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]" />
+                        <div>
+                            <div class="relative flex items-center" @click.stop>
+                                <MapPinIcon class="w-5 h-5 text-gray-700 absolute top-1/2 left-4 -translate-y-1/2" />
+                                <input v-model="locationKeyword" @input="fetchCompetitionLocations(locationKeyword)"
+                                    @focus="isLocationDropdownOpen = competitionLocations.length > 0 || locationKeyword.length >= 2"
+                                    @blur="closeLocationDropdownSoon" type="text"
+                                    placeholder="Địa điểm thi đấu (bắt buộc)"
+                                    class="w-full pl-11 pr-4 py-2 my-1 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]"
+                                    :class="formErrors.location ? 'border-red-500' : 'border-transparent'" />
 
-                            <div v-if="isLocationDropdownOpen"
-                                class="absolute left-0 right-0 top-full mt-2 bg-white border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                                <button v-for="location in competitionLocations" :key="location.id"
-                                    @mousedown.prevent="selectLocation(location)"
-                                    class="px-4 py-2 w-full text-sm text-left hover:bg-gray-100 first:rounded-t-lg last:rounded-b-lg block whitespace-nowrap"
-                                    :class="{ 'bg-gray-50 font-medium': selectedLocation && selectedLocation.id === location.id }">
-                                    {{ location.name }}
-                                    <p v-if="location.address" class="text-xs text-gray-500 truncate">{{
-                                        location.address }}</p>
-                                </button>
-                                <p v-if="!competitionLocations.length && locationKeyword.length >= 2"
-                                    class="p-4 text-gray-500 text-sm">Không tìm thấy địa điểm nào.</p>
+                                <div v-if="isLocationDropdownOpen"
+                                    class="absolute left-0 right-0 top-full mt-2 bg-white border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                                    <button v-for="location in competitionLocations" :key="location.id"
+                                        @mousedown.prevent="selectLocation(location)"
+                                        class="px-4 py-2 w-full text-sm text-left hover:bg-gray-100 first:rounded-t-lg last:rounded-b-lg block whitespace-nowrap"
+                                        :class="{ 'bg-gray-50 font-medium': selectedLocation && selectedLocation.id === location.id }">
+                                        {{ location.name }}
+                                        <p v-if="location.address" class="text-xs text-gray-500 truncate">{{
+                                            location.address }}</p>
+                                    </button>
+                                    <p v-if="!competitionLocations.length && locationKeyword.length >= 2"
+                                        class="p-4 text-gray-500 text-sm">Không tìm thấy địa điểm nào.</p>
+                                </div>
                             </div>
+                            <p v-if="formErrors.location" class="text-xs text-red-500 mt-1">{{ formErrors.location }}</p>
                         </div>
                     </div>
                 </div>
@@ -142,7 +154,7 @@
                             <Transition name="fade">
                                 <div v-if="openRegistrationOpenAt"
                                     class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
-                                    <VueDatePicker v-model="registrationOpenAt" :locale="vi" inline auto-apply enable-time-picker />
+                                    <VueDatePicker v-model="registrationOpenAt" :locale="vi" :start-time="defaultStartTime" inline auto-apply enable-time-picker />
                                 </div>
                             </Transition>
                         </div>
@@ -166,7 +178,7 @@
                             <Transition name="fade">
                                 <div v-if="openEarlyDeadline"
                                     class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
-                                    <VueDatePicker v-model="earlyRegistrationDeadline" :locale="vi" inline auto-apply enable-time-picker />
+                                    <VueDatePicker v-model="earlyRegistrationDeadline" :locale="vi" :start-time="defaultStartTime" inline auto-apply enable-time-picker />
                                 </div>
                             </Transition>
                         </div>
@@ -190,7 +202,7 @@
                             <Transition name="fade">
                                 <div v-if="openClosedDeadline"
                                     class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
-                                    <VueDatePicker v-model="registrationClosedAt" :locale="vi" inline auto-apply enable-time-picker />
+                                    <VueDatePicker v-model="registrationClosedAt" :locale="vi" :start-time="defaultStartTime" inline auto-apply enable-time-picker />
                                 </div>
                             </Transition>
                         </div>
@@ -457,7 +469,9 @@
                                 </p>
                                 <input v-model="feeAmount" type="number" min="0" step="10000"
                                     placeholder="Nhập số tiền VNĐ"
-                                    class="w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]" />
+                                    class="w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]"
+                                    :class="formErrors.fee_amount ? 'border-red-500' : ''" />
+                                <p v-if="formErrors.fee_amount" class="text-xs text-red-500 mt-1">{{ formErrors.fee_amount }}</p>
                             </div>
 
                             <!-- QR Code Upload -->
@@ -497,6 +511,7 @@
                                         Dùng mã QR đã lưu trước đó
                                     </button>
                                 </div>
+                                <p v-if="formErrors.qr_code_url" class="text-xs text-red-500 mt-1">{{ formErrors.qr_code_url }}</p>
                             </div>
 
                             <!-- Ghi chú thanh toán -->
@@ -856,8 +871,37 @@ const teamCount = ref(8)
 const playerPerTeam = ref(2)
 const maxPlayer = ref(32)
 
-const duprEnabled = ref(true)
-const vnduprEnabled = ref(true)
+const duprEnabled = ref(false)
+const vnduprEnabled = ref(false)
+const formErrors = ref({})
+
+const defaultStartTime = computed(() => {
+    const now = new Date()
+    const mins = now.getMinutes()
+    const roundedMinutes = mins === 0 ? 0 : (mins <= 30 ? 30 : 0)
+    const hours = mins > 30 ? (now.getHours() + 1) % 24 : now.getHours()
+    return { hours, minutes: roundedMinutes }
+})
+
+const clearFieldError = (field) => {
+    if (formErrors.value[field]) {
+        const next = { ...formErrors.value }
+        delete next[field]
+        formErrors.value = next
+    }
+}
+
+watch(tournamentName, () => clearFieldError('name'))
+watch(date, () => clearFieldError('date'))
+watch(selectedLocation, () => clearFieldError('location'))
+watch(locationKeyword, (val) => {
+    if (selectedLocation.value && val !== selectedLocation.value.name) {
+        selectedLocation.value = null
+    }
+    clearFieldError('location')
+})
+watch(feeAmount, () => clearFieldError('fee_amount'))
+watch([qrCodeFile, qrCodePreview, useCachedQr], () => clearFieldError('qr_code_url'))
 const minLevel = ref('Không giới hạn')
 const maxLevel = ref('Không giới hạn')
 const ageGroup = ref(1)
@@ -1288,17 +1332,41 @@ const fetchCompetitionLocations = async (keyword) => {
 // Submit
 // =================================================================================
 const handleSubmit = async () => {
-    if (!date.value) {
-        toast.error('Vui lòng chọn ngày & giờ bắt đầu giải đấu')
-        return
+    const errors = {}
+
+    if (!tournamentName.value || !tournamentName.value.trim()) {
+        errors.name = 'Vui lòng nhập tên giải đấu'
     }
 
-    const now = new Date()
-    now.setHours(0, 0, 0, 0)
-    const selectedDate = new Date(date.value)
-    selectedDate.setHours(0, 0, 0, 0)
-    if (selectedDate < now) {
-        toast.error('Ngày bắt đầu phải là ngày hiện tại hoặc trong tương lai')
+    if (!date.value) {
+        errors.date = 'Vui lòng chọn ngày & giờ bắt đầu giải đấu'
+    } else if (!isEditMode.value) {
+        const now = new Date()
+        now.setHours(0, 0, 0, 0)
+        const selectedDate = new Date(date.value)
+        selectedDate.setHours(0, 0, 0, 0)
+        if (selectedDate < now) {
+            errors.date = 'Ngày bắt đầu phải là ngày hiện tại hoặc trong tương lai'
+        }
+    }
+
+    if (!selectedLocation.value || !selectedLocation.value.id) {
+        errors.location = 'Vui lòng chọn địa điểm thi đấu'
+    }
+
+    if (hasFee.value) {
+        if (!feeAmount.value || Number(feeAmount.value) <= 0) {
+            errors.fee_amount = 'Vui lòng nhập số tiền phí hợp lệ'
+        }
+        if (!qrCodeFile.value && !qrCodeImage.value && !useCachedQr.value && !qrCodePreview.value) {
+            errors.qr_code_url = 'Vui lòng tải lên mã QR thanh toán'
+        }
+    }
+
+    formErrors.value = errors
+
+    if (Object.keys(errors).length > 0) {
+        toast.error('Vui lòng kiểm tra và điền đầy đủ các thông tin bắt buộc')
         return
     }
 
@@ -1439,8 +1507,8 @@ const prefillForm = (data) => {
     if (data.registration_closed_at) registrationClosedAt.value = new Date(data.registration_closed_at)
     if (data.duration) duration.value = data.duration
 
-    duprEnabled.value = data.enable_dupr ?? true
-    vnduprEnabled.value = data.enable_vndupr ?? true
+    duprEnabled.value = Boolean(data.enable_dupr)
+    vnduprEnabled.value = Boolean(data.enable_vndupr)
 
     minLevel.value = parseLevel(data.min_level, 'Không giới hạn')
     maxLevel.value = parseLevel(data.max_level, 'Không giới hạn')
@@ -1467,11 +1535,11 @@ const prefillForm = (data) => {
 
     isPrivate.value = !!data.is_private
     autoApprove.value = !!data.auto_approve
-    isPublicBranch.value = !!data.is_public_branch
+    isPublicBranch.value = Boolean(data.is_public_branch)
     isOwnScore.value = !!data.is_own_score
     creatorJoin.value = !!data.creator_join
 
-    selectedClubId.value = data.club_id || null
+    selectedClubId.value = data.club_id ?? data.club?.id ?? null
 }
 
 const detailTournament = async (id) => {

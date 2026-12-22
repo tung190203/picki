@@ -291,7 +291,7 @@ class GuestController extends Controller
         );
 
         // Gửi thông báo cho người bảo lãnh (nếu có)
-        if ($guarantorUserId && $guarantorUserId !== auth()->id()) {
+        if ($guarantorUserId && (int) $guarantorUserId !== (int) auth()->id()) {
             $guarantor = User::find($guarantorUserId);
             if ($guarantor) {
                 $guarantor->notify(new GuestAddedNotification($miniTournament, $participant));

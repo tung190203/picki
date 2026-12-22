@@ -5,6 +5,12 @@
             <h1 class="text-lg font-semibold">{{ data.name }}</h1>
         </div>
 
+        <div v-if="hasNoParticipants"
+            class="mx-4 mt-3 p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-sm flex items-start gap-2.5">
+            <span class="font-semibold">⚠️</span>
+            <span>Chưa có VĐV tham gia giải đấu. Vui lòng thêm VĐV và chia đội trước khi thiết lập thể thức.</span>
+        </div>
+
         <div class="bg-white px-4 pt-4">
             <div class="grid grid-cols-3 gap-3 mb-4">
                 <button v-for="tab in tabs" :key="tab.id" @click="activeTab = tab.id" :class="[
@@ -18,24 +24,26 @@
                 </button>
             </div>
 
-            <div class="flex gap-2 pb-4">
-                <button :class="[
-                    'px-4 py-2 rounded-md text-sm font-medium',
-                    format === '1' ? 'bg-[#D72D36] text-white' : 'bg-gray-100 text-gray-700'
-                ]" @click="format = '1'">
-                    1 Lượt
-                </button>
-                <button :class="[
-                    'px-4 py-2 rounded-md text-sm font-medium',
-                    format === '2' ? 'bg-[#D72D36] text-white' : 'bg-gray-100 text-gray-700'
-                ]" @click="format = '2'">
-                    2 Lượt (lượt đi / lượt về)
-                </button>
-            </div>
-            <div class="pb-2">
-                <p class="text-[#6B6F80] text-xs">Mỗi đội sẽ đấu với đội khác {{ format }} lần</p>
-                <p class="text-[#4392E0] text-xs cursor-pointer">Tìm hiểu thêm về các thể thức thi đấu</p>
-            </div>
+            <template v-if="activeTab !== 'direct'">
+                <div class="flex gap-2 pb-4">
+                    <button :class="[
+                        'px-4 py-2 rounded-md text-sm font-medium',
+                        format === '1' ? 'bg-[#D72D36] text-white' : 'bg-gray-100 text-gray-700'
+                    ]" @click="format = '1'">
+                        1 Lượt
+                    </button>
+                    <button :class="[
+                        'px-4 py-2 rounded-md text-sm font-medium',
+                        format === '2' ? 'bg-[#D72D36] text-white' : 'bg-gray-100 text-gray-700'
+                    ]" @click="format = '2'">
+                        2 Lượt (lượt đi / lượt về)
+                    </button>
+                </div>
+                <div class="pb-2">
+                    <p class="text-[#6B6F80] text-xs">Mỗi đội sẽ đấu với đội khác {{ format }} lần</p>
+                    <p class="text-[#4392E0] text-xs cursor-pointer">Tìm hiểu thêm về các thể thức thi đấu</p>
+                </div>
+            </template>
         </div>
 
         <div class="py-4 space-y-6">
@@ -153,9 +161,12 @@
                             </div>
                         </div>
 
-                        <Toggle label="Tranh hạng ba"
-                            description="Thêm trận tranh hạng ba cho đội chơi thua vòng bán kết"
-                            :value="thirdPlaceMatch" @update="thirdPlaceMatch = $event" />
+                        <div :class="!canHaveThirdPlace ? 'opacity-50 pointer-events-none' : ''">
+                            <Toggle label="Tranh hạng ba"
+                                :description="canHaveThirdPlace ? 'Thêm trận tranh hạng ba cho đội chơi thua vòng bán kết' : 'Cần tối thiểu 4 đội vào vòng loại trực tiếp để có trận tranh hạng ba'"
+                                :value="canHaveThirdPlace ? thirdPlaceMatch : false"
+                                @update="val => { if (canHaveThirdPlace) thirdPlaceMatch = val }" />
+                        </div>
                         <Toggle label="Chọn đội vào vòng trong (nếu thiếu)"
                             description="Đội thua có thành tích tốt nhất trên BXH" :value="selectBestLosers"
                             @update="selectBestLosers = $event" />
@@ -258,7 +269,7 @@
                     <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
-                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
+                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đã nhập"
                             :is-open="openSettingId === 'serve'" @click="toggleDropdown('serve')" />
                         <div v-if="openSettingId === 'serve'"
                             class="absolute right-0 top-24 -translate-y-1/2 z-20 w-auto min-w-[200px] p-2 bg-white border border-gray-200 rounded-lg shadow-2xl transition-all duration-300">
@@ -300,37 +311,13 @@
                     </template>
                 </Section>
 
-                <Section title="Cách tính xếp hạng">
-                    <template v-for="(method, index) in displayCalculationMethods" :key="`ranking-${index}`">
-                        <div class="relative">
-                            <SettingItem :label="`Ưu tiên ${index + 1}`" :value="method.value"
-                                :subtitle="method.subtitle" :is-open="openSettingId === `ranking-${index}`"
-                                @click="toggleDropdown(`ranking-${index}`)" />
-                            <div v-if="openSettingId === `ranking-${index}`"
-                                class="absolute right-0 top-44 -translate-y-1/2 z-20 w-auto p-2 bg-white border border-gray-200 rounded-lg shadow-2xl transition-all duration-300">
-                                <div class="space-y-1">
-                                    <button v-for="(option, id) in RANKING_RULES_MAP" :key="id"
-                                        @click="!isRankingRuleDisabled(index, id) && selectRankingRule(`ranking-${index}`, index, id)"
-                                        class="w-full block text-left px-3 py-2 text-sm rounded-lg transition-colors"
-                                        :class="[
-                                            calculationMethods[index] === parseInt(id)
-                                                ? 'font-semibold bg-red-50 text-[#D72D36]'
-                                                : isRankingRuleDisabled(index, id)
-                                                    ? 'opacity-40 cursor-not-allowed'
-                                                    : 'hover:bg-gray-100'
-                                        ]" :disabled="isRankingRuleDisabled(index, id)">
-                                        {{ option.label }}
-                                    </button>
-
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-                </Section>
-
                 <div class="space-y-3 bg-white rounded-lg px-4">
-                    <Toggle label="Tranh hạng ba" description="Thêm trận tranh hạng ba cho đội chơi thua vòng bán kết"
-                        :value="thirdPlaceMatch" @update="thirdPlaceMatch = $event" />
+                    <div :class="!canHaveThirdPlace ? 'opacity-50 pointer-events-none' : ''">
+                        <Toggle label="Tranh hạng ba"
+                            :description="canHaveThirdPlace ? 'Thêm trận tranh hạng ba cho đội chơi thua vòng bán kết' : 'Cần tối thiểu 4 đội để có trận tranh hạng ba'"
+                            :value="canHaveThirdPlace ? thirdPlaceMatch : false"
+                            @update="val => { if (canHaveThirdPlace) thirdPlaceMatch = val }" />
+                    </div>
                     <Toggle label="Chọn đội vào vòng trong (nếu thiếu)"
                         description="Đội thua có thành tích tốt nhất trên BXH" :value="selectBestLosers"
                         @update="selectBestLosers = $event" />
@@ -422,7 +409,7 @@
                     <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
-                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
+                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đã nhập"
                             :is-open="openSettingId === 'serve'" @click="toggleDropdown('serve')" />
                         <div v-if="openSettingId === 'serve'"
                             class="absolute right-0 top-24 -translate-y-1/2 z-20 w-auto min-w-[200px] p-2 bg-white border border-gray-200 rounded-lg shadow-2xl transition-all duration-300">
@@ -557,7 +544,7 @@
                     <div v-if="!isRally && !isMlp" class="relative">
                         <SettingItem label="Điểm đổi sân"
                             :value="serveChangeInterval > 0 ? `${serveChangeInterval} Điểm` : 'Không có'"
-                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đạp nhập"
+                            subtitle="Hệ thống sẽ tự động đổi sân ở set cuối dựa trên điểm đã nhập"
                             :is-open="openSettingId === 'serve'" @click="toggleDropdown('serve')" />
                         <div v-if="openSettingId === 'serve'"
                             class="absolute right-0 top-24 -translate-y-1/2 z-20 w-auto min-w-[200px] p-2 bg-white border border-gray-200 rounded-lg shadow-2xl transition-all duration-300">
@@ -607,17 +594,17 @@
                 </div>
                 <div class="text-sm text-gray-600">
                     <div>Số Đội</div>
-                    <div class="font-semibold text-gray-900">{{ data.max_team ?? 0 }}</div>
+                    <div class="font-semibold text-gray-900">{{ totalTeams }}</div>
                 </div>
                 <button @click="handleSubmit"
-                    :disabled="!!singleGroupValidationError"
+                    :disabled="!!singleGroupValidationError || hasNoParticipants || totalTeams < 2"
                     :class="[
                         'px-11 py-2 rounded font-medium transition-colors',
-                        singleGroupValidationError
+                        (singleGroupValidationError || hasNoParticipants || totalTeams < 2)
                             ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                             : 'bg-[#D72D36] text-white hover:bg-red-600'
                     ]">
-                    Kiểm tra
+                    Lưu thể thức
                 </button>
             </div>
         </div>
@@ -652,6 +639,14 @@ const props = defineProps({
     data: {
         type: Object,
         required: true
+    },
+    teamsCount: {
+        type: Number,
+        default: null
+    },
+    participantsCount: {
+        type: Number,
+        default: null
     }
 });
 const emit = defineEmits(['update:config', 'submit']);
@@ -667,9 +662,10 @@ const RANKING_RULES_MAP = {
     1: { label: 'Thắng / Hòa / Thua', subtitle: 'Thắng=3đ, Hòa=1đ, Thua=0đ', value: 'Thắng / Hòa / Thua' },
     2: { label: '% Thắng', subtitle: '', value: '% Thắng' },
     3: { label: 'Số hiệp thắng', subtitle: '', value: 'Số hiệp thắng' },
-    4: { label: 'Số điểm thắng', subtitle: '', value: 'Số điểm thắng' },
+    4: { label: 'Hiệu số điểm', subtitle: 'Tổng điểm ghi được trừ điểm bị ghi', value: 'Hiệu số điểm' },
     5: { label: 'Đối đầu', subtitle: '', value: 'Đối đầu' },
-    6: { label: 'Bốc thăm', subtitle: '', value: 'Bốc thăm' }
+    6: { label: 'Bốc thăm', subtitle: '', value: 'Bốc thăm' },
+    7: { label: 'Tổng điểm ghi được', subtitle: '', value: 'Tổng điểm ghi được' }
 };
 
 const winningRuleOptions = [
@@ -720,7 +716,7 @@ watch(tables, (newVal) => {
 const matchNotes = ref('');
 const setsPerMatch = ref(1);
 const pointsToWinSet = ref(11);
-const winningRule = ref(1);
+const winningRule = ref(2);
 const maxPoints = ref(11);
 const serveChangeInterval = ref(0);
 const seedingRules = ref([1, 2, 3]);
@@ -864,9 +860,57 @@ const isGroupsUniform = computed(() => {
 const FORMAT_MIXED = 1;
 const FORMAT_ELIMINATION = 2;
 const FORMAT_ROUND_ROBIN = 3;
-const totalTeams = computed(() => props.data.max_team ?? 0);
+
+const effectiveParticipantsCount = computed(() => {
+    if (props.participantsCount !== null && props.participantsCount !== undefined) {
+        return props.participantsCount;
+    }
+    return props.data?.tournament_participants?.length ?? 0;
+});
+
+const hasNoParticipants = computed(() => {
+    return effectiveParticipantsCount.value === 0 && (props.teamsCount === null || props.teamsCount === 0);
+});
+
+const totalTeams = computed(() => {
+    if (props.teamsCount !== null && props.teamsCount > 0) {
+        return props.teamsCount;
+    }
+    if (hasNoParticipants.value) {
+        return 0;
+    }
+    if (effectiveParticipantsCount.value > 0) {
+        const perTeam = Math.max(1, Number(props.data?.player_per_team) || 1);
+        return Math.floor(effectiveParticipantsCount.value / perTeam);
+    }
+    return props.data.max_team ?? 0;
+});
+
+const canHaveThirdPlace = computed(() => {
+    if (activeTab.value === 'direct') {
+        return totalTeams.value >= 4;
+    }
+    if (activeTab.value === 'mixed') {
+        const qualified = (parseInt(teamsToKnockout.value) || 0) * (parseInt(tables.value) || 0);
+        return qualified >= 4;
+    }
+    return false;
+});
+
+watch(canHaveThirdPlace, (val) => {
+    if (!val) {
+        thirdPlaceMatch.value = false;
+    }
+}, { immediate: true });
+
+watch(activeTab, (tab) => {
+    if (tab === 'direct') {
+        format.value = '1';
+    }
+});
+
 const totalMatches = computed(() => {
-    const numLegs = parseInt(format.value);
+    const numLegs = activeTab.value === 'direct' ? 1 : parseInt(format.value);
     const teams = totalTeams.value;
 
     if (!teams || teams < 2) {
@@ -890,7 +934,7 @@ const totalMatches = computed(() => {
             return Math.floor(matches * numLegs);
 
         case FORMAT_ELIMINATION:
-            const hasThirdDirect = thirdPlaceMatch.value;
+            const hasThirdDirect = thirdPlaceMatch.value && teams >= 4;
             matches = teams - 1;
             if (hasThirdDirect) {
                 matches += 1;
@@ -918,7 +962,7 @@ const totalMatches = computed(() => {
 
             let knockoutMatches = 0;
             if (qualifiedTeams >= 2) {
-                const hasThirdMixed = thirdPlaceMatch.value;
+                const hasThirdMixed = thirdPlaceMatch.value && qualifiedTeams >= 4;
                 knockoutMatches = qualifiedTeams - 1;
 
                 if (hasThirdMixed) {
@@ -964,7 +1008,7 @@ const tournamentConfigJson = computed(() => {
 
     const baseConfig = {
         format: activeTab.value === 'mixed' ? 1 : (activeTab.value === 'direct' ? 2 : 3),
-        num_legs: parseInt(format.value),
+        num_legs: activeTab.value === 'direct' ? 1 : parseInt(format.value),
         scoring_type: isMlp.value ? 'mlp' : (isRally.value ? 'rally' : 'side_out'),
 
         match_rules: [matchRules],
@@ -979,11 +1023,11 @@ const tournamentConfigJson = computed(() => {
     if (activeTab.value === 'mixed' || activeTab.value === 'direct') {
         specificConfig = {
             seeding_rules: seedingRules.value,
-            ranking: calculationMethods.value,
-            has_third_place_match: thirdPlaceMatch.value,
+            has_third_place_match: canHaveThirdPlace.value ? thirdPlaceMatch.value : false,
             advanced_to_next_round: selectBestLosers.value,
         };
         if (activeTab.value === 'mixed') {
+            specificConfig.ranking = calculationMethods.value;
             specificConfig.pool_stage = {
                 number_competing_teams: tables.value,
                 num_advancing_teams: teamsToKnockout.value

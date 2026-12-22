@@ -54,7 +54,7 @@
                         </span>
                     </RouterLink>
 
-                    <RouterLink to="/friends" :class="mobileLinkClass('/friends')" @click="handleMobileLinkClick">
+                    <RouterLink to="/clubs" :class="mobileLinkClass('/clubs')" @click="handleMobileLinkClick">
                         <UsersIcon class="w-5 h-5 flex-shrink-0" />
                         <span
                             class="font-medium whitespace-nowrap overflow-hidden transition-all duration-300"
@@ -64,7 +64,7 @@
                                     : 'opacity-0 ml-0 max-w-0'
                             "
                         >
-                            Bạn bè
+                            Cộng đồng
                         </span>
                     </RouterLink>
 

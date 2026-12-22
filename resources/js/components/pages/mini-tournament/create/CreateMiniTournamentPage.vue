@@ -23,8 +23,14 @@
                             </button>
                         </div>
                         <div class="flex-1 space-y-2">
-                            <input v-model="tournamentName" type="text" placeholder="Tên kèo đấu (bắt buộc)"
-                                class="w-full px-3 py-2 border-b border-[#DCDEE6] focus:outline-none focus:border-[#D72D36] placeholder:text-sm placeholder:text-[#9EA2B3] bg-transparent font-bold text-[16px]" />
+                            <div>
+                                <input v-model="tournamentName" @input="clearFieldError('name')" type="text" placeholder="Tên kèo đấu (bắt buộc)"
+                                    :class="[
+                                        'w-full px-3 py-2 border-b focus:outline-none focus:border-[#D72D36] placeholder:text-sm placeholder:text-[#9EA2B3] bg-transparent font-bold text-[16px]',
+                                        formErrors.name ? 'border-red-500' : 'border-[#DCDEE6]'
+                                    ]" />
+                                <p v-if="formErrors.name" class="text-xs text-red-500 mt-1 px-3">{{ formErrors.name }}</p>
+                            </div>
                             <input v-model="tournamentNote" type="text" placeholder="Ghi chú: trình độ, lưu ý sân...."
                                 class="w-full px-3 py-1 focus:outline-none placeholder:text-[12px] placeholder:text-[#9EA2B3] bg-transparent text-[12px]" />
                         </div>
@@ -121,57 +127,74 @@
                         <h3 class="font-bold text-[#838799] text-[14px] uppercase tracking-wide">Thời gian</h3>
                     </div>
                     <div class="space-y-4">
-                        <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative" @click.stop>
-                            <button @click="toggleOpenDate"
-                                class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
-                                <div class="flex items-center">
-                                    <div class="w-9 h-9 flex items-center justify-center">
-                                        <CalendarDaysIcon class="w-5 h-5 text-gray-700" />
+                        <div>
+                            <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative border"
+                                :class="formErrors.date ? 'border-red-500' : 'border-transparent'" @click.stop>
+                                <button @click="toggleOpenDate"
+                                    class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
+                                    <div class="flex items-center">
+                                        <div class="w-9 h-9 flex items-center justify-center">
+                                            <CalendarDaysIcon class="w-5 h-5 text-gray-700" />
+                                        </div>
+                                        <span class="text-sm"
+                                            :class="{ 'text-[#BBBFCC]': !formattedDate, 'text-gray-900 font-medium': formattedDate }">
+                                            {{ formattedDate || 'Ngày & Giờ' }}
+                                        </span>
                                     </div>
-                                    <span class="text-sm"
-                                        :class="{ 'text-[#BBBFCC]': !formattedDate, 'text-gray-900 font-medium': formattedDate }">
-                                        {{ formattedDate || 'Ngày & Giờ' }}
-                                    </span>
-                                </div>
-                                <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
-                                    :class="{ 'rotate-180': openDate }" />
-                            </button>
+                                    <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
+                                        :class="{ 'rotate-180': openDate }" />
+                                </button>
 
-                            <Transition name="fade">
-                                <div v-if="openDate"
-                                    class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
-                                    <VueDatePicker v-model="date" :locale="vi" inline auto-apply enable-time-picker />
-                                </div>
-                            </Transition>
+                                <Transition name="fade">
+                                    <div v-if="openDate"
+                                        class="absolute top-full left-0 right-0 mt-2 p-4 z-50 bg-white rounded-lg shadow-lg">
+                                        <VueDatePicker
+                                            v-model="date"
+                                            locale="vi"
+                                            :format-locale="vi"
+                                            :day-names="['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']"
+                                            :start-time="defaultStartTime"
+                                            inline
+                                            auto-apply
+                                            enable-time-picker
+                                        />
+                                    </div>
+                                </Transition>
+                            </div>
+                            <p v-if="formErrors.date" class="text-xs text-red-500 mt-1">{{ formErrors.date }}</p>
                         </div>
 
-                        <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative" @click.stop>
-                            <button @click="toggleOpenTime"
-                                class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
-                                <div class="flex items-center">
-                                    <div class="w-9 h-9 flex items-center justify-center">
-                                        <ClockIcon class="w-5 h-5 text-gray-700" />
+                        <div>
+                            <div class="bg-[#EDEEF2] rounded-[4px] overflow-visible relative border"
+                                :class="formErrors.duration ? 'border-red-500' : 'border-transparent'" @click.stop>
+                                <button @click="toggleOpenTime"
+                                    class="w-full flex items-center justify-between rounded-[4px] px-2 py-1 hover:bg-gray-200 transition-colors">
+                                    <div class="flex items-center">
+                                        <div class="w-9 h-9 flex items-center justify-center">
+                                            <ClockIcon class="w-5 h-5 text-gray-700" />
+                                        </div>
+                                        <span class="text-sm"
+                                            :class="{ 'text-[#BBBFCC]': !selectedDuration, 'text-gray-900 font-medium': selectedDuration }">
+                                            {{ selectedDuration || 'Thời lượng' }}
+                                        </span>
                                     </div>
-                                    <span class="text-sm"
-                                        :class="{ 'text-[#BBBFCC]': !selectedDuration, 'text-gray-900 font-medium': selectedDuration }">
-                                        {{ selectedDuration || 'Thời lượng' }}
-                                    </span>
-                                </div>
-                                <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
-                                    :class="{ 'rotate-180': openTime }" />
-                            </button>
+                                    <ChevronDownIcon class="w-5 h-5 transition-transform text-gray-700"
+                                        :class="{ 'rotate-180': openTime }" />
+                                </button>
 
-                            <Transition name="fade">
-                                <div v-if="openTime"
-                                    class="absolute top-full left-0 right-0 mt-2 p-2 z-40 bg-white rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                                    <button v-for="option in durationOptions" :key="option.value"
-                                        @click="selectDuration(option)"
-                                        class="px-4 py-2 w-full text-sm text-left hover:bg-gray-100 rounded block whitespace-nowrap"
-                                        :class="{ 'bg-gray-50 font-medium': durationMinutes === option.value }">
-                                        {{ option.label }}
-                                    </button>
-                                </div>
-                            </Transition>
+                                <Transition name="fade">
+                                    <div v-if="openTime"
+                                        class="absolute top-full left-0 right-0 mt-2 p-2 z-40 bg-white rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                        <button v-for="option in durationOptions" :key="option.value"
+                                            @click="selectDuration(option)"
+                                            class="px-4 py-2 w-full text-sm text-left hover:bg-gray-100 rounded block whitespace-nowrap"
+                                            :class="{ 'bg-gray-50 font-medium': durationMinutes === option.value }">
+                                            {{ option.label }}
+                                        </button>
+                                    </div>
+                                </Transition>
+                            </div>
+                            <p v-if="formErrors.duration" class="text-xs text-red-500 mt-1">{{ formErrors.duration }}</p>
                         </div>
 
                         <div class="relative flex items-center" @click.stop>
@@ -344,7 +367,11 @@
                                     </label>
                                     <input id="fee-amount-input" v-model="formattedFeeAmount" @input="handleFeeInput"
                                         type="text" inputmode="numeric" placeholder="Nhập số tiền…"
-                                        class="w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]" />
+                                        :class="[
+                                            'w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]',
+                                            formErrors.fee_amount ? 'border-red-500' : ''
+                                        ]" />
+                                    <p v-if="formErrors.fee_amount" class="text-xs text-red-500 mt-1">{{ formErrors.fee_amount }}</p>
                                 </div>
 
                                 <!-- Ghi chú -->
@@ -389,11 +416,12 @@
 
                                         <button type="button"
                                             v-if="user.latest_used_qr"
-                                            @click="useCachedQr = true; qrCodePreview = user.latest_used_qr"
+                                            @click="useCachedQr = true; qrCodePreview = user.latest_used_qr; clearFieldError('qr_code')"
                                             class="w-full py-2 px-4 bg-green-50 border border-green-300 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors text-sm text-green-700 font-medium">
                                             Dùng mã QR đã lưu trước đó
                                         </button>
                                     </div>
+                                    <p v-if="formErrors.qr_code" class="text-xs text-red-500 mt-1">{{ formErrors.qr_code }}</p>
                                 </div>
 
                                 <!-- Cảnh báo khi chọn chia tự động -->
@@ -451,9 +479,13 @@
                         </div>
                         <div>
                             <p class="text-sm text-gray-600 font-medium block mb-1">Số điện thoại chính <span class="text-red-500">*</span></p>
-                            <input v-model="mainPhone" type="tel"
+                            <input v-model="mainPhone" @input="clearFieldError('main_phone')" type="tel"
                                 placeholder="0909 xxx xxx"
-                                class="w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]" />
+                                :class="[
+                                    'w-full px-3 py-2 border rounded focus:outline-none placeholder:text-sm placeholder:text-[#BBBFCC] bg-[#EDEEF2]',
+                                    formErrors.main_phone ? 'border-red-500' : ''
+                                ]" />
+                            <p v-if="formErrors.main_phone" class="text-xs text-red-500 mt-1">{{ formErrors.main_phone }}</p>
                         </div>
                         <div>
                             <p class="text-sm text-gray-600 font-medium block mb-1">Số điện thoại phụ</p>
@@ -558,7 +590,7 @@
                         </div>
 
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-700">Tôi tham gia giải đấu</span>
+                            <span class="text-gray-700">Tôi tham gia kèo đấu</span>
                             <Toggle v-model="creatorJoin" />
                         </div>
                     </div>
@@ -940,6 +972,33 @@ const openRepeat = ref(false)
 const isLevelModalOpen = ref(false)
 const isRulesModalOpen = ref(false)
 const date = ref(null)
+const getRoundedStartTime = () => {
+    const now = new Date()
+    const mins = now.getMinutes()
+    let hours = now.getHours()
+    let roundedMins = 0
+    if (mins === 0) {
+        roundedMins = 0
+    } else if (mins <= 30) {
+        roundedMins = 30
+    } else {
+        roundedMins = 0
+        hours = (hours + 1) % 24
+    }
+    return { hours, minutes: roundedMins }
+}
+const defaultStartTime = ref(getRoundedStartTime())
+const formErrors = ref({})
+const clearFieldError = (field) => {
+    if (formErrors.value[field]) {
+        const next = { ...formErrors.value }
+        delete next[field]
+        formErrors.value = next
+    }
+}
+watch(date, (val) => {
+    if (val) clearFieldError('date')
+})
 const durationMinutes = ref(null)
 const selectedDuration = ref('')
 // Số người chơi tối đa (bao gồm cả bạn), mặc định 4
@@ -1037,7 +1096,7 @@ const selectedClubId = ref(null)
 // Luật thi đấu
 const setNumber = ref(1)
 const gamesPerSet = ref(11)
-const pointsDifference = ref(2)
+const pointsDifference = ref(1)
 const maxPoints = ref(11)
 const applyRule = ref(true)
 
@@ -1050,7 +1109,7 @@ const rulesCardSubtitle = computed(() => {
 const openSet = ref(false)
 const openWinRule = ref(false)
 const winRuleLabel = computed(() => {
-    return winRuleOptions.find(r => r.value === pointsDifference.value)?.label || 'Cách biệt 2 điểm'
+    return winRuleOptions.find(r => r.value === pointsDifference.value)?.label || 'Cách biệt 1 điểm'
 })
 
 const RR_FORMATS = [MATCH_FORMAT.PARTNER_ROTATION, MATCH_FORMAT.MIXED_GENDER, MATCH_FORMAT.RANK_PAIRING]
@@ -1143,7 +1202,7 @@ const initialStates = {
     tournamentName: '', tournamentNote: '', selectedPlayMode: 1, selectedFormat: 2, selectedMatchFormat: 'standard', selectedSportId: 1,
     minLevel: 'Không giới hạn', maxLevel: 'Không giới hạn',
     locationKeyword: '', selectedLocation: null, competitionLocations: [],
-    setNumber: 1, gamesPerSet: 11, pointsDifference: 2, maxPoints: 11,
+    setNumber: 1, gamesPerSet: 11, pointsDifference: 1, maxPoints: 11,
     genderPolicy: 3, isRepeated: false, repeatUnit: 'Tuần', recurringWeekDays: [], lockCancellation: 1,
     allowCancellation: true, autoApprove: true, allowParticipantAddFriends: true,
     selectedClubId: null,
@@ -1199,6 +1258,7 @@ const resetFormState = () => {
     posterFile.value = null;
     // Đảm bảo chọn lại môn thể thao đầu tiên (Pickleball id=1)
     selectedSportId.value = 1;
+    formErrors.value = {};
     // Đóng tất cả dropdown UI
     closeOtherDropdowns(null);
 };
@@ -1233,6 +1293,9 @@ const handleClickOutside = (event) => {
 const toggleOpenDate = () => {
     const currentState = openDate.value
     closeOtherDropdowns(openDate)
+    if (!currentState) {
+        defaultStartTime.value = getRoundedStartTime()
+    }
     openDate.value = !currentState
 }
 
@@ -1302,6 +1365,7 @@ const handleQrCodeUpload = (event) => {
 
     qrCodeFile.value = file
     useCachedQr.value = false
+    clearFieldError('qr_code')
     const reader = new FileReader()
     reader.onload = (e) => {
         qrCodePreview.value = e.target.result
@@ -1600,6 +1664,7 @@ const selectDuration = (option) => {
     durationMinutes.value = option.value
     selectedDuration.value = option.label
     openTime.value = false
+    clearFieldError('duration')
 }
 
 const handleFeeInput = (event) => {
@@ -1607,6 +1672,7 @@ const handleFeeInput = (event) => {
     feeAmount.value = value ? Number.parseInt(value) : 0
     if (value) {
         formattedFeeAmount.value = Number.parseInt(value).toLocaleString('vi-VN')
+        clearFieldError('fee_amount')
     } else {
         formattedFeeAmount.value = ''
     }
@@ -1881,15 +1947,66 @@ const getCancellationDuration = () => {
     return minutesMap[lockCancellation.value] || null
 }
 
+const validateForm = () => {
+    const errors = {}
+
+    if (!tournamentName.value || !tournamentName.value.trim()) {
+        errors.name = 'Vui lòng nhập tên kèo đấu.'
+    }
+    if (!date.value) {
+        errors.date = 'Vui lòng chọn ngày & giờ bắt đầu.'
+    }
+    if (!durationMinutes.value) {
+        errors.duration = 'Vui lòng chọn thời lượng.'
+    }
+    if (!mainPhone.value || !mainPhone.value.trim()) {
+        errors.main_phone = 'Vui lòng nhập số điện thoại chính.'
+    } else if (!/^[0-9+\-\s()]+$/.test(mainPhone.value.trim())) {
+        errors.main_phone = 'Số điện thoại không hợp lệ.'
+    }
+    if (hasFee.value) {
+        if (!feeAmount.value || feeAmount.value <= 0) {
+            errors.fee_amount = 'Vui lòng nhập số tiền tham gia.'
+        }
+        if (!useClubFund.value && !qrCodeFile.value && !qrCodeImage.value && !useCachedQr.value) {
+            errors.qr_code = 'Vui lòng tải ảnh mã QR thanh toán hoặc chọn mã QR đã lưu.'
+        }
+    }
+
+    formErrors.value = errors
+    if (Object.keys(errors).length > 0) {
+        toast.error('Vui lòng điền đầy đủ các thông tin bắt buộc.')
+        return false
+    }
+    return true
+}
+
+const applyServerValidationErrors = (error) => {
+    const serverErrors = error?.response?.data?.errors
+    if (!serverErrors || typeof serverErrors !== 'object') return
+    const next = { ...formErrors.value }
+    const fieldMap = {
+        name: 'name',
+        start_time: 'date',
+        duration: 'duration',
+        main_phone: 'main_phone',
+        fee_amount: 'fee_amount',
+        qr_code_url: 'qr_code',
+    }
+    Object.entries(serverErrors).forEach(([key, messages]) => {
+        const mappedKey = fieldMap[key]
+        if (mappedKey && Array.isArray(messages) && messages.length) {
+            next[mappedKey] = messages[0]
+        }
+    })
+    formErrors.value = next
+}
+
 const handleSubmit = async () => {
     if (isSubmitting.value) return
+    if (!validateForm()) return
     isSubmitting.value = true
     try {
-        // Nếu kèo có thu phí và KHÔNG dùng quỹ chi CLB thì cần có QR
-        if (hasFee.value && !useClubFund.value && !qrCodeFile.value && !qrCodeImage.value && !useCachedQr.value) {
-            toast.error('Vui lòng tải ảnh mã QR thanh toán hoặc chọn mã QR đã lưu.')
-            return
-        }
         let startTime = null;
         if (date.value) {
             const d = new Date(date.value);
@@ -2022,6 +2139,7 @@ const updateMiniTournament = async (id, data) => {
         }, 1000)
     } catch (error) {
         console.error('Error updating mini tournament:', error)
+        applyServerValidationErrors(error)
         toast.error(getApiErrorMessage(error, 'Cập nhật kèo đấu thất bại.'))
     }
 }
@@ -2043,6 +2161,7 @@ const createMiniTournament = async (data) => {
         }
     } catch (error) {
         console.error('Error creating mini tournament:', error)
+        applyServerValidationErrors(error)
         toast.error(getApiErrorMessage(error, 'Tạo kèo đấu thất bại.'))
     }
 }
@@ -2199,7 +2318,7 @@ const prefillForm = (data) => {
     // Luật thi đấu
     setNumber.value = data?.set_number || 1;
     gamesPerSet.value = data?.base_points || 11;
-    pointsDifference.value = data?.points_difference || 2;
+    pointsDifference.value = data?.points_difference || 1;
     maxPoints.value = data?.max_points || 11;
     applyRule.value = data?.apply_rule !== undefined ? !!data.apply_rule : true;
 
@@ -2264,11 +2383,11 @@ const getFormatName = (formatId) => {
 
 const getSportIcon = (sportId) => {
     const icons = {
-        1: '🏸', // Cầu lông
+        1: '🏓', // Pickleball
         2: '🎾', // Tennis
         3: '🏓', // Bóng bàn
     }
-    return icons[sportId] || '🏸'
+    return icons[sportId] || '🏓'
 }
 
 const getFormatIcon = (formatId) => {

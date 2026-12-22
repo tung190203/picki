@@ -101,11 +101,17 @@
                                 <ArrowRightOnRectangleIcon class="w-4 h-4 sm:w-5 sm:h-5 text-[#D72D36]" />
                                 <span class="font-medium text-[#D72D36]">Rời CLB</span>
                             </button>
-                            <button v-if="hasAnyRole(['admin'])"
+                            <button v-if="isAppAdmin"
                                 class="w-full flex items-center space-x-3 px-3 py-2 sm:px-4 sm:py-3 text-sm sm:text-base hover:bg-[#FBEAEA] transition-colors"
                                 @click="deleteClub">
                                 <TrashIcon class="w-4 h-4 sm:w-5 sm:h-5 text-[#D72D36]" />
                                 <span class="font-medium text-[#D72D36]">Xoá CLB</span>
+                            </button>
+                            <button v-else-if="hasAnyRole(['admin'])"
+                                class="w-full flex items-center space-x-3 px-3 py-2 sm:px-4 sm:py-3 text-sm sm:text-base hover:bg-[#FBEAEA] transition-colors"
+                                @click="openRequestDeleteClub">
+                                <TrashIcon class="w-4 h-4 sm:w-5 sm:h-5 text-[#D72D36]" />
+                                <span class="font-medium text-[#D72D36]">Đề nghị xoá CLB</span>
                             </button>
                         </div>
                         <div v-if="isChangeClubOpen"
@@ -182,6 +188,12 @@
                                 class="w-full flex items-center space-x-3 px-3 py-2 sm:px-4 sm:py-3 text-sm sm:text-base hover:bg-gray-100 transition-colors" @click="handleReportClub">
                                 <InformationCircleIcon class="w-4 h-4 sm:w-5 sm:h-5 text-gray-500" />
                                 <span class="font-medium">Báo cáo CLB</span>
+                            </button>
+                            <button v-if="isAppAdmin"
+                                class="w-full flex items-center space-x-3 px-3 py-2 sm:px-4 sm:py-3 text-sm sm:text-base hover:bg-[#FBEAEA] transition-colors"
+                                @click="deleteClub">
+                                <TrashIcon class="w-4 h-4 sm:w-5 sm:h-5 text-[#D72D36]" />
+                                <span class="font-medium text-[#D72D36]">Xoá CLB</span>
                             </button>
                             <div class="h-px bg-gray-100 my-1 mx-2"></div>
                             <button class="w-full flex items-center space-x-3 px-3 py-2 sm:px-4 sm:py-3 text-sm sm:text-base transition-colors rounded-lg"
@@ -484,6 +496,10 @@
                 message="Bạn có chắc chắn muốn xoá câu lạc bộ này? Thao tác này không thể hoàn tác."
                 confirmButtonText="Xoá ngay" @confirm="confirmDeleteClub" />
 
+            <DeleteConfirmationModal v-model="isRequestDeleteModalOpen" title="Đề nghị xoá câu lạc bộ"
+                message="Chỉ quản trị viên hệ thống mới có thể xoá CLB. Bạn muốn gửi đề nghị xoá CLB này tới quản trị viên hệ thống?"
+                confirmButtonText="Gửi đề nghị" @confirm="confirmRequestDeleteClub" />
+
             <ClubTransferModal v-model="isTransferModalOpen" :club-id="clubId" :is-submitting="isSubmittingTransfer"
                 @confirm="handleTransferConfirm" />
 
@@ -778,7 +794,12 @@ const countdownText = computed(() => {
 
 const isReportModalOpen = ref(false)
 const isReportingClub = ref(false)
+const isRequestDeleteModalOpen = ref(false)
 const isPromotionModalOpen = ref(false)
+
+const isAppAdmin = computed(() => {
+    return getUser.value?.role === 'admin' || Boolean(getUser.value?.is_super_admin)
+})
 
 const currentUserMember = computed(() => {
     return club.value?.members?.find(member => member.user_id === getUser.value.id) || null
@@ -954,6 +975,8 @@ watch(
         isPinModalOpen.value,
         isDetailModalOpen.value,
         isReportModalOpen.value,
+        isDeleteModalOpen.value,
+        isRequestDeleteModalOpen.value,
     ],
     (values) => {
         if (values.some(v => v)) {
@@ -1116,6 +1139,14 @@ const getNotificationType = async () => {
 }
 
 const handleEditActivity = (activity) => {
+    if (activity?.itemType === 'tournament') {
+        router.push({ name: 'edit-tournament', params: { id: activity.id } })
+        return
+    }
+    if (activity?.itemType === 'mini_tournament') {
+        router.push({ name: 'edit-mini-tournament', params: { id: activity.id } })
+        return
+    }
     router.push({
         name: 'club-activity-edit',
         params: { id: clubId.value, activityId: activity.id }
@@ -1161,9 +1192,27 @@ const goToContentDetail = (rawItem, data) => {
     }
 }
 
+const formatActivityTime = (start, end) => {
+    if (!start) return ''
+    const startObj = dayjs(start)
+    if (!startObj.isValid()) return ''
+    if (!end) return startObj.format('HH:mm')
+    const endObj = dayjs(end)
+    if (!endObj.isValid() || startObj.isSame(endObj)) {
+        return startObj.format('HH:mm')
+    }
+    if (!startObj.isSame(endObj, 'day')) {
+        return `${startObj.format('DD/MM HH:mm')} - ${endObj.format('DD/MM HH:mm')}`
+    }
+    const startHm = startObj.format('HH:mm')
+    const endHm = endObj.format('HH:mm')
+    return startHm === endHm ? startHm : `${startHm} - ${endHm}`
+}
+
 const formatActivity = (rawItem, data) => {
     const item = data || rawItem
     const itemType = rawItem?.type || item.type || 'activity'
+    const isTournamentItem = itemType === 'tournament' || itemType === 'mini_tournament'
     const userId = getUser.value?.id
 
     const startTime = item.start_time || item.start_date || item.starts_at
@@ -1177,7 +1226,7 @@ const formatActivity = (rawItem, data) => {
     const isRegistered = !!userParticipant
 
     let registrationStatus = 'none'
-    if (userParticipant) {
+    if (!isTournamentItem && userParticipant) {
         if (userParticipant.status === 'pending') {
             registrationStatus = 'pending'
         } else if (userParticipant.status === 'attended') {
@@ -1195,24 +1244,28 @@ const formatActivity = (rawItem, data) => {
         type = 'primary' // Blue (registered/pending)
     }
 
+    const isPrivate = item.is_private === true || item.is_public === false
+
     // Determine status badge (colors) - ActivityScheduleCard & ActivitySmallCard
-    let status = item.is_public !== false ? 'open' : 'private'
+    let status = isPrivate ? 'private' : 'open'
     if (isCancelled) status = 'cancelled'
     else if (isCompleted) status = 'completed'
 
     // Determine statusText (label) - ActivitySmallCard & updated ActivityScheduleCard
-    let statusText = item.status_text || (item.is_public !== false ? 'Công khai' : 'Nội bộ')
+    let statusText = isPrivate ? 'Riêng tư' : (item.status_text || 'Công khai')
     if (isCancelled) statusText = 'Đã hủy'
     else if (isCompleted) statusText = 'Hoàn tất'
 
     // Determine button text
-    let buttonText = 'Đăng ký'
+    let buttonText = isTournamentItem ? 'Xem chi tiết' : 'Đăng ký'
     if (isCompleted) {
         buttonText = isCancelled ? 'Đã hủy' : 'Đã xong'
-    } else if (registrationStatus === 'attended') {
-        buttonText = 'Đã check-in'
-    } else if (isRegistered) {
-        buttonText = registrationStatus === 'pending' ? 'Đang chờ duyệt' : 'Check-in ngay'
+    } else if (!isTournamentItem) {
+        if (registrationStatus === 'attended') {
+            buttonText = 'Đã check-in'
+        } else if (isRegistered) {
+            buttonText = registrationStatus === 'pending' ? 'Đang chờ duyệt' : 'Check-in ngay'
+        }
     }
 
     const currentCount = item.participants_count ?? item.current_participants_count ?? item.registered_count ?? (participantsList.length > 0 ? participantsList.length : 0)
@@ -1228,7 +1281,7 @@ const formatActivity = (rawItem, data) => {
         title,
         day: startTime ? getVietnameseDay(startTime) : '',
         date: startTime ? dayjs(startTime).format('DD') : '',
-        time: startTime ? `${dayjs(startTime).format('HH:mm')}${endTime && endTime !== startTime ? ' - ' + dayjs(endTime).format('HH:mm') : ''}` : '',
+        time: formatActivityTime(startTime, endTime),
         participants: `${currentCount}/${maxCount}`,
         status,
         statusText,
@@ -1544,7 +1597,26 @@ const confirmPinNotification = async () => {
 }
 
 const deleteClub = () => {
+    closeMenu()
     isDeleteModalOpen.value = true
+}
+
+const openRequestDeleteClub = () => {
+    closeMenu()
+    isRequestDeleteModalOpen.value = true
+}
+
+const confirmRequestDeleteClub = async () => {
+    try {
+        await ClubService.reportClub(clubId.value, {
+            reason_type: 'other',
+            reason: 'Đề nghị xoá CLB từ quản trị viên CLB',
+        })
+        toast.success('Đã gửi đề nghị xoá câu lạc bộ tới quản trị viên hệ thống')
+        isRequestDeleteModalOpen.value = false
+    } catch (error) {
+        toast.error(error.response?.data?.message || 'Không thể gửi đề nghị xoá câu lạc bộ')
+    }
 }
 
 const is_joined = computed(() => {
@@ -1922,6 +1994,14 @@ const refreshActivityData = async () => {
 }
 
 const handleRegisterActivity = async (activity) => {
+    if (activity?.itemType === 'tournament') {
+        router.push({ name: 'tournament-detail', params: { id: activity.id } })
+        return
+    }
+    if (activity?.itemType === 'mini_tournament') {
+        router.push({ name: 'mini-tournament-detail', params: { id: activity.id } })
+        return
+    }
     try {
         await ClubService.joinActivityRequest(clubId.value, activity.id)
         toast.success('Đã gửi yêu cầu tham gia thành công')

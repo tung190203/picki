@@ -123,10 +123,12 @@ class MatchesController extends Controller
         }
 
         if ($hasResults) {
-            // Validate cơ bản: mỗi set phải có đủ 2 đội
+            $rulesConfig = $match->tournamentType?->getMatchRuleConfig() ?? [];
+            $maxPoints = (int) ($rulesConfig['max_points'] ?? 0);
+
+            // Validate cơ bản: mỗi set phải có đủ 2 đội và điểm số hợp lệ
             $sets = collect($validated['results'])->groupBy('set_number');
-            $keepIds = [];
-            $maxSetNumber = 0;
+            $validatedSets = [];
 
             foreach ($sets as $setNumber => $setResults) {
                 // chỉ xử lý khi có đủ 2 đội trong set
@@ -148,7 +150,29 @@ class MatchesController extends Controller
                     return ResponseHelper::error("Điểm số không hợp lệ trong set $setNumber.", 400);
                 }
 
-                $maxSetNumber = max($maxSetNumber, (int) $setNumber);
+                // Kiểm tra giới hạn điểm tối đa theo luật thi đấu (max_points)
+                if ($maxPoints > 0 && ($A > $maxPoints || $B > $maxPoints)) {
+                    return ResponseHelper::error("Điểm số set $setNumber không được vượt quá điểm tối đa ($maxPoints).", 422);
+                }
+
+                $validatedSets[(int) $setNumber] = [
+                    'homeEntry' => $homeEntry,
+                    'awayEntry' => $awayEntry,
+                    'A' => $A,
+                    'B' => $B,
+                ];
+            }
+
+            $keepIds = [];
+            $maxSetNumber = 0;
+
+            foreach ($validatedSets as $setNumber => $setData) {
+                $homeEntry = $setData['homeEntry'];
+                $awayEntry = $setData['awayEntry'];
+                $A = $setData['A'];
+                $B = $setData['B'];
+
+                $maxSetNumber = max($maxSetNumber, $setNumber);
 
                 // Lưu kết quả (won_match tạm thời = false, sẽ tính lại khi confirm)
                 // Ghi CẢ `score` (legacy) và `team_score`/`opponent_score` (màn chiếu livescore)
@@ -1265,7 +1289,9 @@ class MatchesController extends Controller
             'results',
             'tournamentType.tournament',
             'homeTeam.members',
+            'homeTeam.guestMembers',
             'awayTeam.members',
+            'awayTeam.guestMembers',
         ])->findOrFail($matchId);
 
         $tournament = $match->tournamentType->tournament->load('staff');
@@ -1288,6 +1314,29 @@ class MatchesController extends Controller
 
         if ($match->status === Matches::STATUS_COMPLETED) {
             return ResponseHelper::error('Kết quả trận đấu đã được xác nhận trước đó', 400);
+        }
+
+        if (!$match->is_bye) {
+            if (!$match->homeTeam || !$match->awayTeam) {
+                return ResponseHelper::error('Không thể xác nhận kết quả trận đấu chưa đủ 2 đội.', 422);
+            }
+
+            $homeHasMembers = $match->homeTeam->members->isNotEmpty()
+                || $match->homeTeam->guestMembers->isNotEmpty();
+            $awayHasMembers = $match->awayTeam->members->isNotEmpty()
+                || $match->awayTeam->guestMembers->isNotEmpty();
+
+            if (!$homeHasMembers || !$awayHasMembers) {
+                $tournamentHasPopulatedTeams = $homeHasMembers
+                    || $awayHasMembers
+                    || $tournament->teams()->where(function ($q) {
+                        $q->whereHas('members')->orWhereHas('guestMembers');
+                    })->exists();
+
+                if ($tournamentHasPopulatedTeams) {
+                    return ResponseHelper::error('Không thể xác nhận kết quả trận đấu có đội trống.', 422);
+                }
+            }
         }
 
         if ($match->isClaimedByAnotherReferee(Auth::id())) {
@@ -1598,6 +1647,8 @@ class MatchesController extends Controller
         // `status`/`is_finished`).
         $match->live_status = Matches::LIVE_STATUS_FINISHED;
         $match->finished_at = now();
+        $match->confirmed_at = $match->confirmed_at ?? now();
+        $match->confirmed_by = $match->confirmed_by ?? Auth::id();
         $match->save();
         // `match_version` tăng ở confirmResult (nơi save lần cuối) để tránh
         // tăng 2 lần do processMatchCompletionBig save trước đó.

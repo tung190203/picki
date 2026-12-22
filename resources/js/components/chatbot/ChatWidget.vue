@@ -73,7 +73,7 @@
             <div class="flex-1 space-y-2">
               <div class="bg-white dark:bg-[#1E293B] border border-gray-200 dark:border-[#233148] rounded-2xl rounded-tl-sm p-3 shadow-2xs text-gray-700 dark:text-slate-200 leading-relaxed">
                 <p class="font-semibold text-gray-900 dark:text-[#F8FAFC] mb-1">Xin chào bạn!</p>
-                <p class="mb-2">Mình là nhân viên hỗ trợ của Picki. Bạn có thể hỏi mình thông tin về:</p>
+                <p class="mb-2">Mình là Trợ lý AI của Picki. Bạn có thể hỏi mình thông tin về:</p>
                 <ul class="space-y-1 list-none pl-0 text-gray-600 dark:text-slate-300 text-xs">
                   <li class="flex items-center gap-1.5">• Giải đấu và lịch thi đấu</li>
                   <li class="flex items-center gap-1.5">• Địa chỉ cụm sân và liên hệ đặt sân</li>
