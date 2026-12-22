@@ -96,10 +96,13 @@ class DispatchBoardService
                 $shortCode = "{$groupLetter}{$orderInGroup}";
             } else {
                 $groupIdx = 0;
-                $stageRank = $this->resolveKnockoutStageRank($m, $matches);
-                $groupOrderCounter["ko_{$tId}_{$stageRank}"] = ($groupOrderCounter["ko_{$tId}_{$stageRank}"] ?? 0) + 1;
-                $orderInGroup = $groupOrderCounter["ko_{$tId}_{$stageRank}"];
-                $shortCode = $this->formatKnockoutShortCode($stageRank, $orderInGroup, (bool) $m->is_third_place);
+                [$stageRank, $totalKoRounds] = $this->resolveKnockoutStageInfo($m, $matches);
+                $counterKey = $m->is_third_place
+                    ? "ko_{$tId}_{$stageRank}_third"
+                    : "ko_{$tId}_{$stageRank}";
+                $groupOrderCounter[$counterKey] = ($groupOrderCounter[$counterKey] ?? 0) + 1;
+                $orderInGroup = $groupOrderCounter[$counterKey];
+                $shortCode = $this->formatKnockoutShortCode($stageRank, $totalKoRounds, $orderInGroup, (bool) $m->is_third_place);
             }
 
             $fullCode = $meta['prefix'] !== '' ? "{$meta['prefix']}-{$shortCode}" : $shortCode;
@@ -815,31 +818,50 @@ class DispatchBoardService
         return chr(ord('A') + ($idx % 26));
     }
 
-    protected function resolveKnockoutStageRank(Matches $m, Collection $allMatches): int
+    /**
+     * @return array{0: int, 1: int} [stageRank (1-based), totalKoRounds]
+     */
+    protected function resolveKnockoutStageInfo(Matches $m, Collection $allMatches): array
     {
         $koRounds = $allMatches
             ->where('tournament_type_id', $m->tournament_type_id)
             ->whereNull('group_id')
+            ->where('is_third_place', false)
             ->pluck('round')
             ->unique()
             ->sort()
             ->values();
 
-        $pos = $koRounds->search($m->round);
-
-        return $pos === false ? 1 : ((int) $pos + 1);
-    }
-
-    protected function formatKnockoutShortCode(int $stageRank, int $order, bool $isThirdPlace): string
-    {
-        if ($isThirdPlace) {
-            return 'H3';
+        if ($koRounds->isEmpty()) {
+            $koRounds = $allMatches
+                ->where('tournament_type_id', $m->tournament_type_id)
+                ->whereNull('group_id')
+                ->pluck('round')
+                ->unique()
+                ->sort()
+                ->values();
         }
 
-        return match ($stageRank) {
-            1 => "TK{$order}",
-            2 => "BK{$order}",
-            default => $order === 1 ? 'CK' : "V{$stageRank}-{$order}",
+        $total = max(1, $koRounds->count());
+        $pos = $koRounds->search($m->round);
+        $stageRank = $pos === false ? $total : ((int) $pos + 1);
+
+        return [$stageRank, $total];
+    }
+
+    protected function formatKnockoutShortCode(int $stageRank, int $totalKoRounds, int $order, bool $isThirdPlace): string
+    {
+        if ($isThirdPlace) {
+            return 'Tranh hạng 3';
+        }
+
+        $roundsFromFinal = max(0, $totalKoRounds - $stageRank);
+
+        return match ($roundsFromFinal) {
+            0 => $order === 1 ? 'Chung kết' : "Chung kết {$order}",
+            1 => "Bán kết {$order}",
+            2 => "Tứ kết {$order}",
+            default => 'Vòng 1/' . (2 ** $roundsFromFinal) . " - {$order}",
         };
     }
 }
