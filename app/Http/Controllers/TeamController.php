@@ -495,15 +495,16 @@ class TeamController extends Controller
         //     return ResponseHelper::error('Không thể tự động chia lại đội khi giải đấu đã có loại hình thi đấu', 400);
         // }
 
-        $maxPlayers = $tournament->player_per_team ?? 1;
-        $maxTeams = $tournament->max_team ?? 1;
+        $maxPlayers = max(1, (int) ($tournament->player_per_team ?? 1));
+        $maxTeams = max(1, (int) ($tournament->max_team ?? 1));
+        $teamsToCreate = min($maxTeams, (int) ceil($participants->count() / $maxPlayers));
 
         // Xóa các team cũ trước khi phân lại
         Team::where('tournament_id', $tournamentId)->delete();
 
-        // Tạo đủ số team theo max_team
+        // Chỉ tạo đúng số team cần thiết cho số người chơi hiện có, không để lại đội trống
         $teams = [];
-        for ($i = 0; $i < $maxTeams; $i++) {
+        for ($i = 0; $i < $teamsToCreate; $i++) {
             $teams[] = Team::create([
                 'name' => 'Đội số ' . ($i + 1),
                 'tournament_id' => $tournamentId,
@@ -512,7 +513,7 @@ class TeamController extends Controller
 
         // Gán người lần lượt từ Đội 1 → Đội 2 → ...
         $teamIndex = 0;
-        $teamMemberCount = array_fill(0, $maxTeams, 0);
+        $teamMemberCount = array_fill(0, $teamsToCreate, 0);
 
         foreach ($participants as $participant) {
             // Guest cũng là 1 User thật trong bảng users (TournamentGuestController::store
@@ -528,7 +529,7 @@ class TeamController extends Controller
             // nếu đội hiện tại đã full thì chuyển sang đội tiếp theo
             if ($teamMemberCount[$teamIndex] >= $maxPlayers) {
                 $teamIndex++;
-                if ($teamIndex >= $maxTeams) {
+                if ($teamIndex >= $teamsToCreate) {
                     break;
                 }
             }

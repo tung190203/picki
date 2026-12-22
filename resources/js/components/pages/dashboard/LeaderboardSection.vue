@@ -390,8 +390,8 @@ const getInitial = (item) => {
 };
 
 const getScore = (item) => {
-  const score = item.vndupr_score || item.max_score;
-  if (score == null) return "-";
+  const score = item.vndupr_score ?? item.max_score;
+  if (score == null || Number.isNaN(Number(score))) return "-";
   return Number(score).toFixed(2);
 };
 

@@ -45,6 +45,7 @@ class StoreTournamentRequest extends FormRequest
             'player_per_team' => 'nullable|integer|min:1|max:50|required_if:participant,team',
             'max_player' => 'nullable|integer|required_if:participant,user',
             'is_private' => 'nullable|boolean',
+            'is_public_branch' => ['nullable', 'boolean'],
             'auto_approve' => 'nullable|boolean',
             'description' => 'nullable|string',
             'club_id' => 'nullable|exists:clubs,id',
@@ -221,7 +222,7 @@ class StoreTournamentRequest extends FormRequest
         $this->merge($nullableNormalized);
 
         $boolKeys = [
-            'enable_dupr', 'enable_vndupr', 'is_private', 'auto_approve',
+            'enable_dupr', 'enable_vndupr', 'is_private', 'is_public_branch', 'auto_approve',
             'has_financial_management', 'has_fee', 'auto_split_fee', 'use_cached_qr',
         ];
 

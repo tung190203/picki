@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Http\Resources\Club\ClubFundCollectionResource;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Services\EventEditGuardService;
@@ -45,6 +46,22 @@ class MiniTournamentResource extends JsonResource
 
         $currentUserId = $request->user()?->id;
 
+        if ($model instanceof Model && $model->relationLoaded('participants')) {
+            $hasGuest = $participants->contains(
+                fn ($p) => (bool) $p->is_guest && (bool) $p->is_confirmed && $p->declined_at === null
+            );
+        } elseif ($model instanceof Model && method_exists($model, 'participants')) {
+            $hasGuest = $model->participants()
+                ->where('is_guest', true)
+                ->where('is_confirmed', true)
+                ->whereNull('declined_at')
+                ->exists();
+        } else {
+            $hasGuest = false;
+        }
+        $isCasual = in_array($this->play_mode, [MiniTournament::PLAY_MODE_CASUAL, 'casual'], true);
+        $isRated = !$hasGuest && !$isCasual;
+
         // Tính has_invitation: user hiện tại có lời mời đang chờ (is_invited=true, is_confirmed=false, chưa declined)
         $hasInvitation = false;
         $invitedBy = null;
@@ -76,7 +93,21 @@ class MiniTournamentResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'play_mode' => $this->play_mode,
+            'play_mode_text' => match ($this->play_mode) {
+                MiniTournament::PLAY_MODE_CASUAL, 'casual' => 'Giải trí',
+                MiniTournament::PLAY_MODE_COMPETITION, 'competition' => 'Thi đấu',
+                MiniTournament::PLAY_MODE_PRACTICE, 'practice' => 'Luyện tập',
+                default => null,
+            },
             'format' => $this->format,
+            'format_text' => match ($this->format) {
+                MiniTournament::FORMAT_SINGLE, 'single' => 'Đánh đơn',
+                MiniTournament::FORMAT_DOUBLE, 'double' => 'Đánh đôi',
+                MiniTournament::FORMAT_MENS_DOUBLES, 'mens_doubles' => 'Đánh đôi nam',
+                MiniTournament::FORMAT_WOMENS_DOUBLES, 'womens_doubles' => 'Đánh đôi nữ',
+                MiniTournament::FORMAT_MIXED, 'mixed' => 'Đánh đôi nam nữ',
+                default => null,
+            },
             'club' => ($this->whenLoaded('club') && $this->club && $this->club->is_public !== false)
                 ? new ClubResource($this->club)
                 : null,
@@ -108,6 +139,8 @@ class MiniTournamentResource extends JsonResource
             // Rating
             'min_rating' => $this->min_rating,
             'max_rating' => $this->max_rating,
+            'has_guest' => $hasGuest,
+            'is_rated' => $isRated,
 
             // Gender (replaced gender_policy)
             'gender' => $this->gender,

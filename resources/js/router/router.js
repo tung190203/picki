@@ -572,6 +572,10 @@ export const route = [
     component: ForbiddenPage,
   },
   {
+    path: '/community',
+    redirect: '/clubs'
+  },
+  {
     path: '/club',
     redirect: '/clubs'
   },

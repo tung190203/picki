@@ -15,20 +15,23 @@
     >
         <div
             :class="matchHeaderContentClass"
-            class="flex justify-between items-center text-xs font-medium px-4 py-2 rounded-tl-lg rounded-tr-lg"
+            class="flex justify-between items-center text-xs font-medium px-4 py-2 rounded-tl-lg rounded-tr-lg min-h-[32px]"
         >
-            <span class="uppercase"
-                >SÂN {{ match.legs?.[0]?.court || match.court || 1 }}</span
-            >
+            <span v-if="courtLabel" class="uppercase">{{ courtLabel }}</span>
+            <span v-else></span>
             <div class="flex items-center gap-2">
                 <span
                     v-if="hasAnyLegInProgress"
-                    class="text-white font-bold text-xs flex items-center"
+                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-600 text-white font-bold text-[11px]"
                 >
-                    <VideoCameraIcon class="w-4 h-4 mr-1" />
-                    Trực tiếp
+                    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                    Đang đấu
                 </span>
-                <span class="text-xs text-gray-500 dark:text-slate-400" v-else>
+                <span
+                    v-else-if="formattedTime"
+                    class="text-xs"
+                    :class="match.status === 'completed' || hasAnyLegStarted ? 'text-white/90' : 'text-gray-500 dark:text-slate-300'"
+                >
                     {{ formattedTime }}
                 </span>
             </div>
@@ -89,7 +92,7 @@
                         {{ lastStage.cumulative_score_a ?? '--' }}
                     </template>
                     <template v-else>
-                        {{ match.aggregate_score?.home ?? match.home_score ?? 0 }}
+                        {{ displayScore.home }}
                     </template>
                 </span>
             </div>
@@ -146,7 +149,7 @@
                         {{ lastStage.cumulative_score_b ?? '--' }}
                     </template>
                     <template v-else>
-                        {{ match.aggregate_score?.away ?? match.away_score ?? 0 }}
+                        {{ displayScore.away }}
                     </template>
                 </span>
             </div>
@@ -156,7 +159,6 @@
 
 <script setup>
 import { computed } from 'vue';
-import { VideoCameraIcon } from '@heroicons/vue/24/solid';
 import { useMatchRallyDisplay } from '@/composables/useRallyScoringDisplay.js'
 
 const props = defineProps({
@@ -195,12 +197,101 @@ const emit = defineEmits(['match-click', 'drag-start', 'drag-end', 'drag-over', 
 // Rally Scoring display
 const { rallyStages, hasRallyData, lastStage, lastCompletedStage, rallyHomeScore, rallyAwayScore, rallyHomeWinner, rallyAwayWinner } = useMatchRallyDisplay(computed(() => props.match))
 
+const LIVE_ACTIVE_STATUSES = ['playing', 'timeout', 'between_sets', 'paused'];
+
+const courtLabel = computed(() => {
+    const leg0 = props.match.legs?.[0];
+    const courtName = leg0?.court_name || props.match.court_name;
+    if (courtName) return courtName;
+    const court = leg0?.court ?? props.match.court;
+    if (court !== null && court !== undefined && court !== '') {
+        return `SÂN ${court}`;
+    }
+    return '';
+});
+
+const displayScore = computed(() => {
+    if (
+        props.match.display_score &&
+        props.match.display_score.home !== undefined &&
+        props.match.display_score.away !== undefined
+    ) {
+        return {
+            home: props.match.display_score.home,
+            away: props.match.display_score.away,
+        };
+    }
+
+    const homeTeamId = props.match.home_team?.id;
+    const awayTeamId = props.match.away_team?.id;
+
+    const allSets = [];
+    if (Array.isArray(props.match.legs) && props.match.legs.length > 0) {
+        for (const leg of props.match.legs) {
+            const setsObj = leg?.sets;
+            if (setsObj && typeof setsObj === 'object') {
+                const entries = Array.isArray(setsObj) ? setsObj : Object.values(setsObj);
+                for (const setArr of entries) {
+                    if (!Array.isArray(setArr) || setArr.length === 0) continue;
+                    const homeEntry = setArr.find((s) => Number(s.team_id) === Number(homeTeamId));
+                    const awayEntry = setArr.find((s) => Number(s.team_id) === Number(awayTeamId));
+                    if (homeEntry || awayEntry) {
+                        allSets.push({
+                            home: Number(homeEntry?.score ?? 0),
+                            away: Number(awayEntry?.score ?? 0),
+                        });
+                    }
+                }
+            }
+        }
+    } else if (Array.isArray(props.match.results) && props.match.results.length > 0) {
+        const grouped = new Map();
+        for (const r of props.match.results) {
+            const setNum = r.set_number || 1;
+            if (!grouped.has(setNum)) grouped.set(setNum, []);
+            grouped.get(setNum).push(r);
+        }
+        for (const setArr of grouped.values()) {
+            const homeEntry = setArr.find((s) => Number(s.team_id) === Number(homeTeamId));
+            const awayEntry = setArr.find((s) => Number(s.team_id) === Number(awayTeamId));
+            allSets.push({
+                home: Number(homeEntry?.score ?? 0),
+                away: Number(awayEntry?.score ?? 0),
+            });
+        }
+    }
+
+    if (allSets.length === 1) {
+        return allSets[0];
+    }
+    if (allSets.length > 1) {
+        let homeWins = 0;
+        let awayWins = 0;
+        for (const s of allSets) {
+            if (s.home > s.away) homeWins++;
+            else if (s.away > s.home) awayWins++;
+        }
+        return { home: homeWins, away: awayWins };
+    }
+
+    return {
+        home: props.match.home_score ?? props.match.aggregate_score?.home ?? 0,
+        away: props.match.away_score ?? props.match.aggregate_score?.away ?? 0,
+    };
+});
+
 const hasAnyLegInProgress = computed(() => {
     if (props.match.status === 'in_progress') return true;
-    return props.match.legs?.some((leg) => leg.status === 'in_progress');
+    if (LIVE_ACTIVE_STATUSES.includes(props.match.live_status)) return true;
+    return (
+        props.match.legs?.some(
+            (leg) => leg.status === 'in_progress' || LIVE_ACTIVE_STATUSES.includes(leg.live_status)
+        ) ?? false
+    );
 });
 
 const hasAnyLegStarted = computed(() => {
+    if (hasAnyLegInProgress.value) return true;
     if (!props.match?.legs) return false;
 
     // 1. Có leg đã hoàn thành hoặc đang đấu
@@ -242,14 +333,15 @@ const matchHeaderContentClass = computed(() => {
 
 const formattedTime = computed(() => {
     const scheduledAt = props.match.legs?.[0]?.scheduled_at || props.match.scheduled_at;
-    if (!scheduledAt) return 'Chưa xác định';
+    if (!scheduledAt) return '';
     try {
         const date = new Date(scheduledAt);
+        if (Number.isNaN(date.getTime())) return '';
         const hours = date.getHours().toString().padStart(2, '0');
         const minutes = date.getMinutes().toString().padStart(2, '0');
         return `${hours}:${minutes}`;
     } catch {
-        return 'Chưa xác định';
+        return '';
     }
 });
 

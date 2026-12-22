@@ -146,7 +146,7 @@
                         </div>
 
                         <div class="set-row">
-                            <span class="set-lbl">SÉC {{ currentSetNumber }}</span>
+                            <span class="set-lbl">SET {{ currentSetNumber }}</span>
                             <span v-if="isConfirmed" class="verified"><span>Đã xác nhận</span></span>
                         </div>
 
@@ -404,7 +404,7 @@ const onColorInput = (side, color) => {
 
 const TOGGLE_OPTIONS = [
     { key: 'showRating', label: 'Điểm trình' },
-    { key: 'showSetHistory', label: 'Lịch sử séc' },
+    { key: 'showSetHistory', label: 'Lịch sử set' },
     { key: 'showClock', label: 'Đồng hồ' },
     { key: 'showReferee', label: 'Tên trọng tài' },
     { key: 'showFormat', label: 'Thể thức' },

@@ -97,8 +97,12 @@ const closeModal = () => {
 const search = ref('')
 
 const filteredUsers = computed(() => {
-    const q = search.value.toLowerCase()
-    return props.users.filter(u => (u.full_name || '').toLowerCase().includes(q))
+    const q = search.value.trim().toLowerCase()
+    if (!q) return props.users
+    return props.users.filter(u =>
+        (u.full_name || u.name || '').toLowerCase().includes(q)
+        || (u.email || '').toLowerCase().includes(q)
+    )
 })
 
 // Ưu tiên: sports[0].scores.vndupr_score (user thật) → estimated_level range (guest) → 0

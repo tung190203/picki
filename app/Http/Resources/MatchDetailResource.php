@@ -21,9 +21,9 @@ class MatchDetailResource extends JsonResource
         $tournamentType = $this->tournamentType;
         $scoringType = $tournamentType?->getScoringType();
 
-        // ✅ ROUND LẤY TRỰC TIẾP
+        // ✅ ROUND LẤY TRỰC TIẾP & TÍNH TÊN VÒNG TIẾNG VIỆT
         $roundNumber = $this->round;
-        $roundName = "Vòng {$roundNumber}";
+        $roundName = $this->resolveRoundName($tournamentType);
 
         $legs = collect();
 
@@ -52,6 +52,8 @@ class MatchDetailResource extends JsonResource
                             'id' => $this->id,
                             'leg' => 1,
                             'status' => $this->status,
+                            'confirmed_at' => ($this->confirmed_at ?? $this->finished_at)?->toIso8601String(),
+                            'confirmed_by' => $this->confirmedBy ? ['id' => $this->confirmedBy->id, 'name' => $this->confirmedBy->full_name] : null,
                             'court' => $this->court ?? $this->tournamentCourt?->sort_order,
                             'court_id' => $this->court_id,
                             'court_name' => $this->tournamentCourt?->name,
@@ -70,7 +72,7 @@ class MatchDetailResource extends JsonResource
                 default:
                     if ($this->home_team_id && $this->away_team_id) {
 
-                        $legs = Matches::with(['results', 'referee', 'legReferee', 'tournamentCourt'])
+                        $legs = Matches::with(['results', 'referee', 'legReferee', 'confirmedBy', 'tournamentCourt'])
                             ->where('tournament_type_id', $this->tournament_type_id)
                             ->where('round', $this->round) // ✅ QUAN TRỌNG
                             ->where(function ($q) {
@@ -103,6 +105,8 @@ class MatchDetailResource extends JsonResource
                                     'id' => $match->id,                 // ✅ CẦN CHO UPDATE
                                     'leg' => $match->leg,
                                     'status' => $match->status,
+                                    'confirmed_at' => ($match->confirmed_at ?? $match->finished_at)?->toIso8601String(),
+                                    'confirmed_by' => $match->confirmedBy ? ['id' => $match->confirmedBy->id, 'name' => $match->confirmedBy->full_name] : null,
                                     'court' => $match->court ?? $match->tournamentCourt?->sort_order,
                                     'court_id' => $match->court_id,
                                     'court_name' => $match->tournamentCourt?->name,
@@ -220,6 +224,58 @@ class MatchDetailResource extends JsonResource
                         || ($user->total_matches_has_anchor ?? 0) >= 10;
                 }),
         ];
+    }
+
+    /**
+     * Tính tên vòng đấu tiếng Việt cho match detail popup:
+     * - Tranh hạng 3: "Tranh hạng 3"
+     * - Round Robin / vòng bảng (group_id !== null): "Vòng {round}"
+     * - Elimination / Mixed knockout: "Chung kết", "Bán kết", "Tứ kết", "Vòng 1/8", "Vòng 1/16", ...
+     */
+    private function resolveRoundName(?TournamentType $tournamentType): string
+    {
+        if ((bool) $this->is_third_place) {
+            return 'Tranh hạng 3';
+        }
+
+        $roundNumber = (int) $this->round;
+
+        if (
+            !$tournamentType
+            || (int) $tournamentType->format === TournamentType::FORMAT_ROUND_ROBIN
+            || $this->group_id !== null
+        ) {
+            return "Vòng {$roundNumber}";
+        }
+
+        $branch = $this->bracket_type ?: 'main';
+        $maxRound = Matches::where('tournament_type_id', $this->tournament_type_id)
+            ->whereNull('group_id')
+            ->where(fn ($q) => $q->whereNull('is_third_place')->orWhere('is_third_place', false))
+            ->where(function ($q) use ($branch) {
+                if ($branch === 'main') {
+                    $q->whereNull('bracket_type')->orWhere('bracket_type', 'main');
+                } else {
+                    $q->where('bracket_type', $branch);
+                }
+            })
+            ->max('round');
+
+        if ($maxRound === null || $roundNumber <= 0) {
+            return "Vòng {$roundNumber}";
+        }
+
+        $diff = (int) $maxRound - $roundNumber;
+        if ($diff < 0) {
+            return "Vòng {$roundNumber}";
+        }
+
+        return match ($diff) {
+            0 => 'Chung kết',
+            1 => 'Bán kết',
+            2 => 'Tứ kết',
+            default => 'Vòng 1/' . (2 ** $diff),
+        };
     }
 
     /**

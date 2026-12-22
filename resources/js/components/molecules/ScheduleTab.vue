@@ -52,7 +52,7 @@
             <div v-if="rank && rank.rankings" class="p-4 space-y-4">
                 <div class="bg-gray-100 rounded-lg shadow overflow-hidden">
                     <div
-                        class="grid grid-cols-[40px_1fr_80px_80px] bg-gray-200 px-4 py-2 text-gray-600 font-semibold text-sm">
+                        class="grid grid-cols-[80px_1fr_80px_80px] bg-gray-200 px-4 py-2 text-gray-600 font-semibold text-sm">
                         <span>#</span>
                         <span>Đội</span>
                         <span class="text-center">Điểm</span>
@@ -61,8 +61,8 @@
 
                     <div class="divide-y divide-gray-200">
                         <div v-for="(team, index) in rank.rankings" :key="team.team_id"
-                            class="grid grid-cols-[40px_1fr_80px_80px] items-center px-4 py-3 bg-white hover:bg-blue-50 transition-colors duration-200 cursor-pointer">
-                            <span class="font-bold text-lg" :class="{
+                            class="grid grid-cols-[80px_1fr_80px_80px] items-center px-4 py-3 bg-white hover:bg-blue-50 transition-colors duration-200 cursor-pointer">
+                            <span class="font-bold text-base whitespace-nowrap" :class="{
                                 'text-yellow-500': index === 0,
                                 'text-gray-400': index === 1,
                                 'text-orange-500': index === 2,
@@ -106,7 +106,7 @@
                     <div class="divide-y divide-gray-200">
                         <div v-for="(team, index) in group.rankings" :key="team.team_id"
                             class="grid grid-cols-[40px_1fr_80px_80px] items-center px-4 py-3 bg-white hover:bg-blue-50 transition-colors duration-200 cursor-pointer">
-                            <span class="font-bold text-lg" :class="{
+                            <span class="font-bold text-lg whitespace-nowrap" :class="{
                                 'text-yellow-500': index === 0,
                                 'text-gray-400': index === 1,
                                 'text-orange-500': index === 2,
@@ -161,7 +161,7 @@
                     <div class="divide-y divide-gray-200">
                         <div v-for="(team, index) in rank.overall_rankings" :key="team.team_id"
                             class="grid grid-cols-[80px_1fr_80px_80px_80px] items-center px-4 py-3 bg-white hover:bg-blue-50 transition-colors duration-200 cursor-pointer">
-                            <span class="font-bold text-lg" :class="{
+                            <span class="font-bold text-base whitespace-nowrap" :class="{
                                 'text-yellow-500': index === 0,
                                 'text-gray-400': index === 1,
                                 'text-orange-500': index === 2,
@@ -367,7 +367,7 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 px-2">
-                        <PoolStageMatchCard v-for="match in currentRoundMatches" :key="match.id"
+                        <PoolStageMatchCard v-for="match in currentRoundMatches" :key="match.match_id || match.id"
                             :match="normalizeMatchForCard(match)"
                             :enable-drag-drop="false" @match-click="getDetailMatches" />
                     </div>
@@ -425,11 +425,17 @@
                         </button>
                     </div>
 
-                    <div class="flex-1 overflow-hidden">
+                    <div class="flex-1 overflow-auto">
                         <BracketMixedPreview v-if="data?.tournament_types?.[0]?.format === 1" :tournamentId="data?.id"
                             :bracketData="mixedBracket" :rankData="rank" :isCreator="isCreator"
                             :bracketBackgroundUrl="data?.bracket_background_url || null"
                             @close="showRankingModal = false" />
+                        <BracketElimination v-else-if="data?.tournament_types?.[0]?.format === 2"
+                            :bracket="rawBracketResponse" :rank="rank" :tournament="data"
+                            @refresh="handleMatchUpdated" />
+                        <BracketRounded v-else
+                            :bracket="rawBracketResponse" :rank="rank" :tournament="data"
+                            @refresh="handleMatchUpdated" />
                     </div>
                 </div>
             </div>
@@ -440,6 +446,8 @@
 <script setup>
 import CreateMatch from "@/components/molecules/CreateMatch.vue";
 import BracketMixedPreview from "@/components/molecules/BracketMixedPreview.vue";
+import BracketElimination from "@/components/molecules/BracketElimination.vue";
+import BracketRounded from "@/components/molecules/BracketRounded.vue";
 import PoolStageMatchCard from "@/components/molecules/PoolStageMatchCard.vue";
 import CrossGroupComparisonBlock from "@/components/molecules/CrossGroupComparisonBlock.vue";
 import { ref, watch, computed, onMounted } from "vue";
@@ -462,6 +470,7 @@ const crossGroupRefreshKey = ref(0);
 
 const eliminationBracket = ref([]);
 const currentEliminationRoundIndex = ref(0);
+const rawBracketResponse = ref({});
 
 const mixedBracket = ref({});
 const currentMixedStage = ref("pool");
@@ -505,6 +514,7 @@ const getMatches = async (tournamentId, { silent = false } = {}) => {
         }
 
         const response = await TournamentTypeService.getBracketByTournamentTypeId(tournamentTypeId);
+        rawBracketResponse.value = response || {};
 
         if (props.data.tournament_types?.[0]?.format === 1) {
             // Format Mixed
@@ -551,11 +561,22 @@ const getMatches = async (tournamentId, { silent = false } = {}) => {
             eliminationBracket.value = response.bracket || [];
             currentEliminationRoundIndex.value = 0;
         } else {
-            // Format Round Robin
-            matches.value = response.bracket || [];
+            // Format Round Robin — response.bracket là mảng các vòng [{ round, round_name, matches: [...] }]
+            const rawBracket = Array.isArray(response.bracket) ? response.bracket : [];
+            const flattenedMatches = rawBracket.flatMap((item) => {
+                if (item && Array.isArray(item.matches)) {
+                    return item.matches.map((m) => ({
+                        ...m,
+                        round: m.round ?? item.round ?? 1,
+                        round_name: m.round_name ?? item.round_name,
+                    }));
+                }
+                return item ? [item] : [];
+            });
+            matches.value = flattenedMatches;
             if (matches.value.length > 0) {
                 const rounds = [
-                    ...new Set(matches.value.map((m) => m.round)),
+                    ...new Set(matches.value.map((m) => String(m.round))),
                 ].sort((a, b) => parseInt(a) - parseInt(b));
                 if (rounds.length > 0) currentRound.value = rounds[0];
             }
@@ -922,9 +943,11 @@ const normalizeMatchForCard = (match) => {
         {
             id: match.id || match.match_id,
             leg: 1,
-            court: match.court || match.legs?.[0]?.court || 1,
+            court: match.court ?? match.legs?.[0]?.court ?? null,
+            court_name: match.court_name ?? match.legs?.[0]?.court_name ?? null,
             status: match.status || (match.is_completed ? 'completed' : 'pending'),
-            scheduled_at: match.scheduled_at || match.legs?.[0]?.scheduled_at,
+            live_status: match.live_status ?? match.legs?.[0]?.live_status ?? null,
+            scheduled_at: match.scheduled_at || match.legs?.[0]?.scheduled_at || null,
             is_completed: match.is_completed || match.status === 'completed',
             sets: sets,
         },

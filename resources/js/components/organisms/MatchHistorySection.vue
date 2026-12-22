@@ -250,6 +250,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import {
   ExclamationCircleIcon,
   TrophyIcon,
@@ -262,6 +263,8 @@ import MatchHistoryCard from '@/components/molecules/MatchHistoryCard.vue';
 import TournamentHistoryCard from '@/components/molecules/TournamentHistoryCard.vue';
 import MiniTournamentHistoryCard from '@/components/molecules/MiniTournamentHistoryCard.vue';
 import Pagination from '@/components/molecules/Pagination.vue';
+
+const router = useRouter();
 
 const props = defineProps({
   userId: {
@@ -428,8 +431,14 @@ const switchTab = (tabKey) => {
 };
 
 // --- Click handlers ---
-const handleMiniTournamentClick = (miniTournament) => {};
-const handleTournamentClick = (tournament) => {};
+const handleMiniTournamentClick = (miniTournament) => {
+  if (!miniTournament?.id) return;
+  router.push({ name: 'mini-tournament-detail', params: { id: miniTournament.id } });
+};
+const handleTournamentClick = (tournament) => {
+  if (!tournament?.id) return;
+  router.push({ name: 'tournament-detail', params: { id: tournament.id } });
+};
 const handleMatchClick = (match) => {};
 
 // --- Watch userId ---

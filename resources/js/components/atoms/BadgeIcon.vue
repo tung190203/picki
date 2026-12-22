@@ -84,7 +84,7 @@ const badgeConfig = {
   anchor: {
     icon: StarIcon,
     class: 'bg-[#4392E0] text-white',
-    label: 'Anchor',
+    label: 'Mỏ Neo',
   },
   champion: {
     icon: TrophyIcon,
@@ -94,7 +94,7 @@ const badgeConfig = {
   picki: {
     icon: SparklesIcon,
     class: 'bg-gradient-to-br from-pink-500 to-purple-500 text-white',
-    label: 'Picki Team',
+    label: 'Đội ngũ Picki',
   },
 }
 

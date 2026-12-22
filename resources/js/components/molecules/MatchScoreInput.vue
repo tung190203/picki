@@ -44,12 +44,24 @@
         <div v-for="(score, index) in localScores" :key="'manual-' + index" class="mb-4">
             <div class="grid grid-cols-[2fr_1fr_2fr] gap-4 items-center">
                 <div class="border border-1 border-[#DCDEE6] rounded-lg p-3">
-                    <button @click="incrementScore(index, '1')"
+                    <button v-if="canEdit" @click="incrementScore(index, '1')"
                             class="w-full bg-[#EDEEF2] rounded px-3 py-2 text-gray-600 hover:bg-gray-300 transition-colors mb-2 flex items-center justify-center">
                         <PlusIcon class="w-5 h-5" />
                     </button>
-                    <div class="text-center text-2xl font-bold mb-2">{{ score.team1 }}</div>
-                    <button @click="decrementScore(index, '1')"
+                    <input
+                        v-if="canEdit"
+                        type="number"
+                        min="0"
+                        max="999"
+                        inputmode="numeric"
+                        :value="score.team1"
+                        @input="setScore(index, '1', $event)"
+                        @focus="$event.target.select()"
+                        @blur="normalizeScoreInput(index, '1', $event)"
+                        class="w-full text-center text-2xl font-bold mb-2 bg-transparent border border-transparent rounded focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <div v-else class="text-center text-2xl font-bold py-2">{{ score.team1 }}</div>
+                    <button v-if="canEdit" @click="decrementScore(index, '1')"
                             class="w-full bg-[#EDEEF2] rounded px-3 py-2 text-gray-600 hover:bg-gray-300 transition-colors flex items-center justify-center">
                         <MinusIcon class="w-5 h-5" />
                     </button>
@@ -64,12 +76,24 @@
                 </div>
 
                 <div class="border border-1 border-[#DCDEE6] rounded-lg p-3">
-                    <button @click="incrementScore(index, '2')"
+                    <button v-if="canEdit" @click="incrementScore(index, '2')"
                             class="w-full bg-[#EDEEF2] rounded px-3 py-2 text-gray-600 hover:bg-gray-300 transition-colors mb-2 flex items-center justify-center">
                         <PlusIcon class="w-5 h-5" />
                     </button>
-                    <div class="text-center text-2xl font-bold mb-2">{{ score.team2 }}</div>
-                    <button @click="decrementScore(index, '2')"
+                    <input
+                        v-if="canEdit"
+                        type="number"
+                        min="0"
+                        max="999"
+                        inputmode="numeric"
+                        :value="score.team2"
+                        @input="setScore(index, '2', $event)"
+                        @focus="$event.target.select()"
+                        @blur="normalizeScoreInput(index, '2', $event)"
+                        class="w-full text-center text-2xl font-bold mb-2 bg-transparent border border-transparent rounded focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <div v-else class="text-center text-2xl font-bold py-2">{{ score.team2 }}</div>
+                    <button v-if="canEdit" @click="decrementScore(index, '2')"
                             class="w-full bg-[#EDEEF2] rounded px-3 py-2 text-gray-600 hover:bg-gray-300 transition-colors flex items-center justify-center">
                         <MinusIcon class="w-5 h-5" />
                     </button>
@@ -152,6 +176,29 @@ const totalTeam2 = computed(() => {
 })
 
 const SCORE_UI_MAX = 999
+
+const setScore = (idx, team, event) => {
+    const raw = event.target.value
+    let parsed = parseInt(raw, 10)
+    if (Number.isNaN(parsed) || parsed < 0) {
+        parsed = 0
+    } else if (parsed > SCORE_UI_MAX) {
+        parsed = SCORE_UI_MAX
+    }
+    if (raw !== '' && String(parsed) !== raw) {
+        event.target.value = String(parsed)
+    }
+    const newScores = [...localScores.value]
+    newScores[idx] = { ...newScores[idx] }
+    if (team === '1') newScores[idx].team1 = parsed
+    if (team === '2') newScores[idx].team2 = parsed
+    localScores.value = newScores
+}
+
+const normalizeScoreInput = (idx, team, event) => {
+    const val = team === '1' ? (localScores.value[idx]?.team1 ?? 0) : (localScores.value[idx]?.team2 ?? 0)
+    event.target.value = String(val)
+}
 
 const incrementScore = (idx, team) => {
     const newScores = [...localScores.value]
