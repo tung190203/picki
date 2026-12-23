@@ -58,6 +58,7 @@ class MatchDetailResource extends JsonResource
                             'court_id' => $this->court_id,
                             'court_name' => $this->tournamentCourt?->name,
                             'scheduled_at' => $this->scheduled_at,
+                            'referee_id' => $this->referee_id,
                             'referee' => $this->referee ? ['id' => $this->referee->id, 'name' => $this->referee->full_name] : null,
                             'sets' => $sets,
                         ],
@@ -111,6 +112,7 @@ class MatchDetailResource extends JsonResource
                                     'court_id' => $match->court_id,
                                     'court_name' => $match->tournamentCourt?->name,
                                     'scheduled_at' => $match->scheduled_at,
+                                    'referee_id' => $match->leg == 1 ? $match->referee_id : ($match->leg_referee_id ?? $match->referee_id),
                                     'referee' => $match->leg == 1
                                         ? ($match->referee ? ['id' => $match->referee->id, 'name' => $match->referee->full_name] : null)
                                         : ($match->legReferee ? ['id' => $match->legReferee->id, 'name' => $match->legReferee->full_name] : null),
