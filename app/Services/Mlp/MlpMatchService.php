@@ -58,6 +58,11 @@ class MlpMatchService
             'homeTeam.guestMembers.participant',
             'awayTeam.members',
             'awayTeam.guestMembers.participant',
+            'referee',
+            'legReferee',
+            'confirmedBy',
+            'tournamentCourt',
+            'results',
             'mlpGames',
         ]);
 
@@ -96,6 +101,41 @@ class MlpMatchService
             ];
         })->values();
 
+        $refUser = $match->leg == 1 ? $match->referee : ($match->legReferee ?? $match->referee);
+        $refId = $match->leg == 1 ? $match->referee_id : ($match->leg_referee_id ?? $match->referee_id);
+        $courtNumber = $match->court ?? $match->tournamentCourt?->sort_order;
+        $sets = $match->results->isEmpty()
+            ? (object) []
+            : $match->results
+                ->groupBy('set_number')
+                ->mapWithKeys(fn ($setGroup, $setNumber) => [
+                    'set_' . $setNumber => $setGroup->map(fn ($r) => [
+                        'team_id' => $r->team_id,
+                        'score' => $r->score,
+                        'won_match' => $r->won_match,
+                    ])->values(),
+                ])
+                ->toArray();
+
+        $legsPayload = [
+            [
+                'id' => $match->id,
+                'leg' => (int) ($match->leg ?? 1),
+                'status' => $match->status,
+                'live_status' => $match->live_status,
+                'is_completed' => $match->status === Matches::STATUS_COMPLETED,
+                'confirmed_at' => ($match->confirmed_at ?? $match->finished_at)?->toIso8601String(),
+                'confirmed_by' => $match->confirmedBy ? ['id' => $match->confirmedBy->id, 'name' => $match->confirmedBy->full_name] : null,
+                'court' => $courtNumber,
+                'court_id' => $match->court_id,
+                'court_name' => $match->tournamentCourt?->name,
+                'scheduled_at' => $match->scheduled_at,
+                'referee_id' => $refId,
+                'referee' => $refUser ? ['id' => $refUser->id, 'name' => $refUser->full_name] : null,
+                'sets' => $sets,
+            ],
+        ];
+
         return [
             'match' => [
                 'id' => $match->id,
@@ -103,6 +143,14 @@ class MlpMatchService
                 'live_status' => $match->live_status,
                 'winner_id' => $match->winner_id,
                 'decided_by' => $match->decided_by,
+                'court' => $courtNumber,
+                'court_id' => $match->court_id,
+                'court_name' => $match->tournamentCourt?->name,
+                'scheduled_at' => $match->scheduled_at,
+                'referee_id' => $refId,
+                'referee' => $refUser ? ['id' => $refUser->id, 'name' => $refUser->full_name] : null,
+                'confirmed_at' => ($match->confirmed_at ?? $match->finished_at)?->toIso8601String(),
+                'confirmed_by' => $match->confirmedBy ? ['id' => $match->confirmedBy->id, 'name' => $match->confirmedBy->full_name] : null,
                 'mlp_home_games_won' => (int) ($match->mlp_home_games_won ?? $homeRegWins),
                 'mlp_away_games_won' => (int) ($match->mlp_away_games_won ?? $awayRegWins),
                 'home_team_confirm' => (int) $match->home_team_confirm,
@@ -111,6 +159,7 @@ class MlpMatchService
                 'is_third_place' => (bool) $match->is_third_place,
                 'locked' => $match->status === Matches::STATUS_COMPLETED,
             ],
+            'legs' => $legsPayload,
             'mlp_rules' => $rules,
             'dreambreaker_required' => $dbRequired || ($dbGame !== null),
             'home_team' => $homeRoster,
