@@ -374,12 +374,8 @@ class MiniParticipantController extends Controller
         $this->checkMaxPlayers($participant->miniTournament);
 
         // use_club_fund = true: CLB chi tiền → CONFIRMED, không tạo payment
-        $paymentStatus = PaymentStatusEnum::CONFIRMED;
-        if ($participant->miniTournament->use_club_fund) {
-            // CLB chi → CONFIRMED
-        } elseif ($participant->miniTournament->has_fee && !$participant->miniTournament->auto_split_fee) {
-            $paymentStatus = PaymentStatusEnum::PENDING;
-        }
+        // Giữ nguyên CONFIRMED nếu đã xác nhận thanh toán trước khi duyệt tham gia / chấp nhận lời mời
+        $paymentStatus = $this->resolveConfirmedParticipantPaymentStatus($participant, $participant->miniTournament);
 
         $participant->update([
             'is_confirmed' => true,
@@ -462,13 +458,7 @@ class MiniParticipantController extends Controller
                     continue;
                 }
 
-                $paymentStatus = PaymentStatusEnum::CONFIRMED;
-                if (!$miniTournament->use_club_fund
-                    && $miniTournament->has_fee
-                    && !$miniTournament->auto_split_fee
-                ) {
-                    $paymentStatus = PaymentStatusEnum::PENDING;
-                }
+                $paymentStatus = $this->resolveConfirmedParticipantPaymentStatus($participant, $miniTournament);
 
                 $participant->update([
                     'is_confirmed' => true,
@@ -561,12 +551,7 @@ class MiniParticipantController extends Controller
 
         $this->checkMaxPlayers($miniTournament);
 
-        $paymentStatus = PaymentStatusEnum::CONFIRMED;
-        if ($participant->miniTournament->use_club_fund) {
-            //
-        } elseif ($participant->miniTournament->has_fee && !$participant->miniTournament->auto_split_fee) {
-            $paymentStatus = PaymentStatusEnum::PENDING;
-        }
+        $paymentStatus = $this->resolveConfirmedParticipantPaymentStatus($participant, $participant->miniTournament);
 
         $participant->update([
             'is_confirmed' => true,
@@ -623,12 +608,8 @@ class MiniParticipantController extends Controller
         $this->checkMaxPlayers($participant->miniTournament);
 
         // use_club_fund = true: CLB chi tiền → CONFIRMED, không tạo payment
-        $paymentStatus = PaymentStatusEnum::CONFIRMED;
-        if ($participant->miniTournament->use_club_fund) {
-            // CLB chi → CONFIRMED
-        } elseif ($participant->miniTournament->has_fee && !$participant->miniTournament->auto_split_fee) {
-            $paymentStatus = PaymentStatusEnum::PENDING;
-        }
+        // Giữ nguyên CONFIRMED nếu đã xác nhận thanh toán trước khi duyệt tham gia / chấp nhận lời mời
+        $paymentStatus = $this->resolveConfirmedParticipantPaymentStatus($participant, $participant->miniTournament);
 
         $participant->update([
             'is_confirmed' => true,
@@ -1354,5 +1335,31 @@ class MiniParticipantController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Tính payment_status khi xác nhận tham gia / chấp nhận lời mời.
+     * Tuyệt đối KHÔNG ghi đè ngược về PENDING nếu thành viên đã xác nhận thanh toán trước đó.
+     */
+    private function resolveConfirmedParticipantPaymentStatus(MiniParticipant $participant, MiniTournament $miniTournament): PaymentStatusEnum
+    {
+        if ($participant->payment_status === PaymentStatusEnum::CONFIRMED) {
+            return PaymentStatusEnum::CONFIRMED;
+        }
+
+        $hasConfirmedPayment = MiniParticipantPayment::where('mini_tournament_id', $miniTournament->id)
+            ->where('participant_id', $participant->id)
+            ->where('status', MiniParticipantPayment::STATUS_CONFIRMED)
+            ->exists();
+
+        if ($hasConfirmedPayment) {
+            return PaymentStatusEnum::CONFIRMED;
+        }
+
+        if (!$miniTournament->use_club_fund && $miniTournament->has_fee && !$miniTournament->auto_split_fee) {
+            return PaymentStatusEnum::PENDING;
+        }
+
+        return PaymentStatusEnum::CONFIRMED;
     }
 }

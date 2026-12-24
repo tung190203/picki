@@ -226,9 +226,9 @@ class UpdateMiniTournamentRequest extends FormRequest
                 $validator->errors()->add('min_rating', 'Trình độ tối thiểu không được lớn hơn trình độ tối đa.');
             }
 
-            // QR validation: only applies when has_fee=true, use_club_fund=false, and tournament doesn't already have a QR.
-            // Không chặn khi request chỉ đang cập nhật thể thức / trạng thái phiên (match_format, session_status, is_session_started)
-            // mà không thay đổi cấu hình thu phí.
+            // QR validation: chỉ bắt buộc khi bật mới thu phí (has_fee false -> true) hoặc tắt quỹ CLB (use_club_fund true -> false).
+            // Không chặn các thao tác khác (công bố, đổi thể thức, sửa thông tin...) khi App gửi toJson() nguyên MiniTournamentModel
+            // lên kèo đã bật has_fee từ trước.
             if ($this->boolean('has_fee') && $this->has('use_club_fund') && !$this->boolean('use_club_fund') && !$this->boolean('use_cached_qr')) {
                 $qrValue = $this->input('qr_code_url');
                 $qrFile = $this->file('qr_code_url');
@@ -240,17 +240,11 @@ class UpdateMiniTournamentRequest extends FormRequest
                     $miniTournament = $miniTournamentId ? MiniTournament::find($miniTournamentId) : null;
                     $existingQr = $miniTournament?->qr_code_url;
 
-                    $isChangingFormatOrSessionOnly = $miniTournament
-                        && (bool) $miniTournament->has_fee === true
-                        && !(bool) $miniTournament->use_club_fund
-                        && (
-                            ($this->filled('match_format') && $this->input('match_format') !== $miniTournament->match_format)
-                            || ($this->filled('session_status') && $this->input('session_status') !== $miniTournament->session_status)
-                            || ($this->has('is_session_started') && $this->boolean('is_session_started') !== (bool) $miniTournament->is_session_started)
-                        );
+                    $isEnablingFee = !$miniTournament || !(bool) $miniTournament->has_fee;
+                    $isTurningOffClubFund = $miniTournament && (bool) $miniTournament->use_club_fund && !$this->boolean('use_club_fund');
 
-                    // Chỉ báo lỗi khi tournament chưa có QR sẵn và không phải thao tác chọn thể thức / phiên
-                    if (!$existingQr && !$isChangingFormatOrSessionOnly) {
+                    // Chỉ báo lỗi khi tournament chưa có QR sẵn VÀ đang bật mới thu phí / tắt quỹ CLB
+                    if (!$existingQr && ($isEnablingFee || $isTurningOffClubFund)) {
                         // Kiểm tra CLB mới có QR wallet không (chỉ khi chưa có QR riêng)
                         $hasClubQrWallet = $this->getClubHasQrWallet();
                         if (!$hasClubQrWallet) {
