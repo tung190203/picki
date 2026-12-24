@@ -361,7 +361,6 @@ const isGameFinished = (g) => {
   const hi = Math.max(a, b);
   const lo = Math.min(a, b);
   if (hi < target || hi - lo < winBy) return false;
-  if (winBy >= 2 && hi > target && hi - lo !== winBy) return false;
   return a !== b;
 };
 

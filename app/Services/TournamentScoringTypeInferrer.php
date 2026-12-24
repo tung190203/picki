@@ -139,9 +139,9 @@ class TournamentScoringTypeInferrer
         }
 
         $gameTo = (int) ($config['game_to'] ?? $defaults['game_to']);
-        if (!in_array($gameTo, self::MLP_ALLOWED_GAME_TO, true)) {
+        if ($gameTo < 1 || $gameTo > 999) {
             throw ValidationException::withMessages([
-                'match_rules.mlp.game_to' => ['Điểm mỗi game MLP phải là 11, 15 hoặc 21.'],
+                'match_rules.mlp.game_to' => ['Điểm mỗi game MLP phải là số nguyên từ 1 đến 999.'],
             ]);
         }
 
@@ -153,9 +153,9 @@ class TournamentScoringTypeInferrer
         }
 
         $dbTo = (int) ($config['db_to'] ?? $defaults['db_to']);
-        if (!in_array($dbTo, self::MLP_ALLOWED_DB_TO, true)) {
+        if ($dbTo < 1 || $dbTo > 999) {
             throw ValidationException::withMessages([
-                'match_rules.mlp.db_to' => ['Điểm DreamBreaker phải là 15 hoặc 21.'],
+                'match_rules.mlp.db_to' => ['Điểm DreamBreaker phải là số nguyên từ 1 đến 999.'],
             ]);
         }
 
