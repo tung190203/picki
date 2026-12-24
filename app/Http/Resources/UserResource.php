@@ -63,7 +63,9 @@ class UserResource extends JsonResource
             'age_years' => $this->age_years,
             'age_group' => $this->age_group,
             'play_times' => $this->relationLoaded('playTimes') ? UserPlayTimeResource::collection($this->playTimes) : [],
-            'sports' => $this->relationLoaded('sports') ? UserSportResource::collection($this->sports) : [],
+            'sports' => $this->relationLoaded('sports')
+                ? UserSportResource::collection($this->sports->sortByDesc('id')->unique('sport_id')->values())
+                : [],
             'clubs' => $this->relationLoaded('clubs') ? ClubResource::collection($this->clubs) : [],
             'is_follow' => $isFollow,
             'is_friend' => $isFriend,

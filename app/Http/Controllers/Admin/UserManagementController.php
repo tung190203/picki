@@ -179,17 +179,21 @@ class UserManagementController extends Controller
 
         $user = User::create($userData);
 
-        $userSport = UserSport::create([
+        $userSport = UserSport::firstOrCreate([
             'user_id' => $user->id,
             'sport_id' => 1,
         ]);
 
         if (isset($validated['vndupr_score'])) {
-            UserSportScore::create([
-                'user_sport_id' => $userSport->id,
-                'score_type' => UserSportScore::VNDUPR_SCORE,
-                'score_value' => $validated['vndupr_score'],
-            ]);
+            UserSportScore::updateOrCreate(
+                [
+                    'user_sport_id' => $userSport->id,
+                    'score_type' => UserSportScore::VNDUPR_SCORE,
+                ],
+                [
+                    'score_value' => $validated['vndupr_score'],
+                ]
+            );
         }
 
         if (!empty($validated['club_ids'])) {
