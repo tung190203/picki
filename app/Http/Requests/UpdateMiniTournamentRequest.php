@@ -227,8 +227,8 @@ class UpdateMiniTournamentRequest extends FormRequest
             }
 
             // QR validation: only applies when has_fee=true, use_club_fund=false, and tournament doesn't already have a QR.
-            // For independent tournaments (no club): QR is always required.
-            // For club tournaments: QR is required unless the club has a shared QR wallet.
+            // Không chặn khi request chỉ đang cập nhật thể thức / trạng thái phiên (match_format, session_status, is_session_started)
+            // mà không thay đổi cấu hình thu phí.
             if ($this->boolean('has_fee') && $this->has('use_club_fund') && !$this->boolean('use_club_fund') && !$this->boolean('use_cached_qr')) {
                 $qrValue = $this->input('qr_code_url');
                 $qrFile = $this->file('qr_code_url');
@@ -240,8 +240,17 @@ class UpdateMiniTournamentRequest extends FormRequest
                     $miniTournament = $miniTournamentId ? MiniTournament::find($miniTournamentId) : null;
                     $existingQr = $miniTournament?->qr_code_url;
 
-                    // Chỉ báo lỗi khi tournament chưa có QR sẵn
-                    if (!$existingQr) {
+                    $isChangingFormatOrSessionOnly = $miniTournament
+                        && (bool) $miniTournament->has_fee === true
+                        && !(bool) $miniTournament->use_club_fund
+                        && (
+                            ($this->filled('match_format') && $this->input('match_format') !== $miniTournament->match_format)
+                            || ($this->filled('session_status') && $this->input('session_status') !== $miniTournament->session_status)
+                            || ($this->has('is_session_started') && $this->boolean('is_session_started') !== (bool) $miniTournament->is_session_started)
+                        );
+
+                    // Chỉ báo lỗi khi tournament chưa có QR sẵn và không phải thao tác chọn thể thức / phiên
+                    if (!$existingQr && !$isChangingFormatOrSessionOnly) {
                         // Kiểm tra CLB mới có QR wallet không (chỉ khi chưa có QR riêng)
                         $hasClubQrWallet = $this->getClubHasQrWallet();
                         if (!$hasClubQrWallet) {

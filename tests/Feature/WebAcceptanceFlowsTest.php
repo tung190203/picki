@@ -4,21 +4,27 @@ namespace Tests\Feature;
 
 use App\Http\Resources\ListTournamentResource;
 use App\Http\Resources\MiniTournamentResource;
+use App\Http\Resources\UserResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\CompetitionLocation;
 use App\Models\Matches;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentStaff;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use App\Models\User;
+use App\Models\UserSport;
+use App\Models\UserSportScore;
 use App\Services\Chatbot\GeminiService;
+use App\Services\MiniTournamentService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class WebAcceptanceFlowsTest extends TestCase
@@ -448,5 +454,55 @@ class WebAcceptanceFlowsTest extends TestCase
         $miniPayload = (new MiniTournamentResource($mini->fresh('participants')))->toArray(Request::create('/'));
         $this->assertTrue($miniPayload['has_guest']);
         $this->assertFalse($miniPayload['is_rated']);
+    }
+
+    public function test_video_bugs_user_sport_dedupe_and_cancel_unplayed_started_series(): void
+    {
+        // 1. UserResource dedupe theo sport_id khi DB có duplicate user_sports
+        $user = $this->makeUser('Trẻ Son Test');
+        $us1 = UserSport::firstOrCreate(['user_id' => $user->id, 'sport_id' => 1]);
+        $us2 = UserSport::create(['user_id' => $user->id, 'sport_id' => 1]);
+        UserSportScore::updateOrCreate(
+            ['user_sport_id' => $us1->id, 'score_type' => UserSportScore::VNDUPR_SCORE],
+            ['score_value' => 1.000]
+        );
+        UserSportScore::create([
+            'user_sport_id' => $us2->id,
+            'score_type' => UserSportScore::VNDUPR_SCORE,
+            'score_value' => 1.053,
+        ]);
+
+        $user->load('sports.scores', 'sports.sport');
+        $resource = (new UserResource($user))->toArray(Request::create('/'));
+        $sportsCollection = $resource['sports']->resolve();
+        $this->assertCount(1, $sportsCollection);
+
+        // 2. cancelRecurrenceSeries xoá được cả kèo đã qua start_time nếu chưa có trận đấu nào
+        $organizer = $this->makeUser('BTC Chuỗi Kèo');
+        $location = $this->makeLocation();
+        $seriesId = (string) Str::uuid();
+
+        $startedNoMatch = MiniTournament::create([
+            'name' => '[TEST] Kèo Chuỗi Đã Qua Giờ 0 Trận',
+            'sport_id' => $this->sport->id,
+            'competition_location_id' => $location->id,
+            'start_time' => now()->subMinutes(15),
+            'duration' => 120,
+            'play_mode' => MiniTournament::PLAY_MODE_CASUAL,
+            'format' => MiniTournament::FORMAT_DOUBLE,
+            'max_players' => 8,
+            'status' => MiniTournament::STATUS_OPEN,
+            'recurrence_series_id' => $seriesId,
+            'created_by' => $organizer->id,
+        ]);
+        MiniTournamentStaff::create([
+            'mini_tournament_id' => $startedNoMatch->id,
+            'user_id' => $organizer->id,
+            'role' => MiniTournamentStaff::ROLE_ORGANIZER,
+        ]);
+
+        $deletedCount = app(MiniTournamentService::class)->cancelRecurrenceSeries($seriesId, $organizer->id);
+        $this->assertEquals(1, $deletedCount);
+        $this->assertNull(MiniTournament::find($startedNoMatch->id));
     }
 }

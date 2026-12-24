@@ -151,8 +151,8 @@ class UserListResource extends JsonResource
             'gender_text' => $this->gender_text,
             'play_times' => UserPlayTimeResource::collection($this->whenLoaded('playTimes')),
             'sports' => $this->when(
-                $this->includeSports,
-                fn () => UserSportResource::collection($this->whenLoaded('sports')) ?? []
+                $this->includeSports && $this->relationLoaded('sports'),
+                fn () => UserSportResource::collection($this->sports->sortByDesc('id')->unique('sport_id')->values())
             ),
             'is_manager' => $this->whenPivotLoaded('club_members', fn () => (bool) $this->pivot->is_manager, false),
             'rank_in_club' => $this->whenPivotLoaded(
