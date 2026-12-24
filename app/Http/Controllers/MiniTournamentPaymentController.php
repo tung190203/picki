@@ -533,6 +533,17 @@ class MiniTournamentPaymentController extends Controller
             if ($payment) {
                 // Cập nhật payment record có sẵn
                 if ($payment->status === MiniParticipantPayment::STATUS_CONFIRMED) {
+                    // Tự đồng bộ lại participant.payment_status nếu trước đó bị lệch về PENDING
+                    if ($participant->payment_status !== PaymentStatusEnum::CONFIRMED) {
+                        $participant->confirmPayment();
+                        DB::commit();
+
+                        return ResponseHelper::success(
+                            new MiniParticipantPaymentResource($payment->load(['user', 'confirmer'])),
+                            'Đã đồng bộ trạng thái thanh toán thành công'
+                        );
+                    }
+
                     DB::rollBack();
 
                     return ResponseHelper::error('Thanh toán đã được xác nhận trước đó', 400);
