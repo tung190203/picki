@@ -267,7 +267,8 @@ class MlpMatchService
         Matches $match,
         array $gamesInput,
         User $actor,
-        bool $submitForConfirm = false
+        bool $submitForConfirm = false,
+        array $meta = []
     ): array {
         if ($match->status === Matches::STATUS_COMPLETED) {
             throw new RuntimeException('MATCH_LOCKED', 409);
@@ -285,6 +286,7 @@ class MlpMatchService
             $gamesInput,
             $actor,
             $submitForConfirm,
+            $meta,
             $rules,
             $regularCount,
             $majorityTarget,
@@ -332,7 +334,7 @@ class MlpMatchService
                 } elseif ($scoreA > 0 || $scoreB > 0 || $reqStatus === MatchMlpGame::STATUS_DONE) {
                     $targetPts = $isDb ? (int) $rules['db_to'] : (int) $rules['game_to'];
                     $winBy = $isDb ? (int) $rules['db_win_by'] : (int) $rules['win_by'];
-                    $check = $this->scoreValidator->validate($scoreA, $scoreB, $targetPts, $winBy);
+                    $check = $this->validateMlpGameScore($scoreA, $scoreB, $targetPts, $winBy);
 
                     if ($check['valid']) {
                         $update['status'] = MatchMlpGame::STATUS_DONE;
@@ -414,6 +416,20 @@ class MlpMatchService
                 'winner_id' => $winnerId,
             ];
 
+            if (array_key_exists('court', $meta)) {
+                $matchUpdate['court'] = $meta['court'];
+            }
+            if (array_key_exists('court_id', $meta)) {
+                $matchUpdate['court_id'] = $meta['court_id'];
+            }
+            if (array_key_exists('referee_id', $meta)) {
+                if ((int) ($match->leg ?? 1) > 1) {
+                    $matchUpdate['leg_referee_id'] = $meta['referee_id'];
+                } else {
+                    $matchUpdate['referee_id'] = $meta['referee_id'];
+                }
+            }
+
             if ($submitForConfirm) {
                 if (!$winnerId && !($doneRegular === $regularCount && $homeWins === $awayWins && !$dbEnabled)) {
                     throw ValidationException::withMessages([
@@ -435,14 +451,14 @@ class MlpMatchService
     /**
      * BTC xác nhận trận cha MLP (khóa mọi game con, cập nhật BXH & đẩy nhánh knockout).
      */
-    public function confirmMatch(Matches $match, ?array $gamesInput, User $btc): array
+    public function confirmMatch(Matches $match, ?array $gamesInput, User $btc, array $meta = []): array
     {
         if ($match->status === Matches::STATUS_COMPLETED) {
             throw new RuntimeException('ALREADY_CONFIRMED', 409);
         }
 
-        if ($gamesInput !== null && !empty($gamesInput)) {
-            $this->saveGames($match, $gamesInput, $btc, submitForConfirm: false);
+        if (($gamesInput !== null && !empty($gamesInput)) || !empty($meta)) {
+            $this->saveGames($match, $gamesInput ?? [], $btc, submitForConfirm: false, meta: $meta);
             $match->refresh();
         }
 
@@ -482,6 +498,38 @@ class MlpMatchService
         }
 
         return $this->getMatchDetail($fresh);
+    }
+
+    /**
+     * Kiểm tra tỉ số game MLP: chỉ chặn đầu tối thiểu (>= targetPoints, >= winBy, không hòa),
+     * không chặn chặt hiệu số khi vượt mốc (vd 12-10, 13-9 đều hợp lệ).
+     *
+     * @return array{valid: bool, error: ?string, winner: ?string}
+     */
+    private function validateMlpGameScore(int $scoreA, int $scoreB, int $targetPoints, int $winBy): array
+    {
+        if ($scoreA < 0 || $scoreB < 0) {
+            return ['valid' => false, 'error' => 'Điểm số không được âm', 'winner' => null];
+        }
+        if ($scoreA === $scoreB) {
+            return ['valid' => false, 'error' => 'Hai đội không thể bằng điểm', 'winner' => null];
+        }
+
+        $high = max($scoreA, $scoreB);
+        $low = min($scoreA, $scoreB);
+
+        if ($high < $targetPoints) {
+            return ['valid' => false, 'error' => "Chưa đủ {$targetPoints} điểm", 'winner' => null];
+        }
+        if (($high - $low) < $winBy) {
+            return ['valid' => false, 'error' => "Chưa cách {$winBy} điểm", 'winner' => null];
+        }
+
+        return [
+            'valid' => true,
+            'error' => null,
+            'winner' => $scoreA > $scoreB ? 'A' : 'B',
+        ];
     }
 
     /**

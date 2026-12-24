@@ -100,7 +100,7 @@ class MlpMatchController extends Controller
         }
 
         $validated = $request->validate([
-            'games' => 'required|array|min:1',
+            'games' => 'sometimes|array',
             'games.*.game_no' => 'required|integer|min:1|max:6',
             'games.*.game_type' => 'nullable|string|in:women,men,mixed,dreambreaker',
             'games.*.home_player_ids' => 'nullable|array',
@@ -108,10 +108,15 @@ class MlpMatchController extends Controller
             'games.*.score_a' => 'nullable|integer|min:0',
             'games.*.score_b' => 'nullable|integer|min:0',
             'games.*.status' => 'nullable|string|in:pending,playing,done,skipped',
+            'court' => 'nullable|integer|min:1',
+            'court_id' => 'nullable|integer|exists:tournament_courts,id',
+            'referee_id' => 'nullable|integer|exists:users,id',
         ]);
 
+        $meta = array_intersect_key($validated, array_flip(['court', 'court_id', 'referee_id']));
+
         try {
-            $data = $this->mlpService->saveGames($match, $validated['games'], $request->user(), submitForConfirm: false);
+            $data = $this->mlpService->saveGames($match, $validated['games'] ?? [], $request->user(), submitForConfirm: false, meta: $meta);
         } catch (RuntimeException $e) {
             return $this->mapError($e);
         }
@@ -132,10 +137,15 @@ class MlpMatchController extends Controller
 
         $validated = $request->validate([
             'games' => 'sometimes|array',
+            'court' => 'nullable|integer|min:1',
+            'court_id' => 'nullable|integer|exists:tournament_courts,id',
+            'referee_id' => 'nullable|integer|exists:users,id',
         ]);
 
+        $meta = array_intersect_key($validated, array_flip(['court', 'court_id', 'referee_id']));
+
         try {
-            $data = $this->mlpService->saveGames($match, $validated['games'] ?? [], $request->user(), submitForConfirm: true);
+            $data = $this->mlpService->saveGames($match, $validated['games'] ?? [], $request->user(), submitForConfirm: true, meta: $meta);
         } catch (RuntimeException $e) {
             return $this->mapError($e);
         }
@@ -159,10 +169,15 @@ class MlpMatchController extends Controller
 
         $validated = $request->validate([
             'games' => 'sometimes|array',
+            'court' => 'nullable|integer|min:1',
+            'court_id' => 'nullable|integer|exists:tournament_courts,id',
+            'referee_id' => 'nullable|integer|exists:users,id',
         ]);
 
+        $meta = array_intersect_key($validated, array_flip(['court', 'court_id', 'referee_id']));
+
         try {
-            $data = $this->mlpService->confirmMatch($match, $validated['games'] ?? null, $user);
+            $data = $this->mlpService->confirmMatch($match, $validated['games'] ?? null, $user, meta: $meta);
         } catch (RuntimeException $e) {
             return $this->mapError($e);
         }

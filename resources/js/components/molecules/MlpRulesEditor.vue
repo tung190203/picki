@@ -58,15 +58,14 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
       <div class="bg-white rounded-lg border border-gray-200 p-2">
         <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Điểm mỗi game</label>
-        <select
+        <input
+          type="number"
+          min="1"
+          max="999"
           :value="local.game_to"
-          @change="patch({ game_to: Number($event.target.value) })"
+          @input="patch({ game_to: Math.max(1, Number($event.target.value) || 1) })"
           class="w-full text-xs font-semibold text-[#111827] border-0 p-0 focus:ring-0"
-        >
-          <option :value="11">11 điểm</option>
-          <option :value="15">15 điểm</option>
-          <option :value="21">21 điểm</option>
-        </select>
+        />
       </div>
 
       <div class="bg-white rounded-lg border border-gray-200 p-2">
@@ -115,14 +114,14 @@
       <div v-if="local.db_enabled" class="grid grid-cols-3 gap-2 pt-1 border-t border-gray-100">
         <div>
           <label class="block text-[10.5px] text-[#6B7280] mb-0.5">Đánh đến</label>
-          <select
+          <input
+            type="number"
+            min="1"
+            max="999"
             :value="local.db_to"
-            @change="patch({ db_to: Number($event.target.value) })"
+            @input="patch({ db_to: Math.max(1, Number($event.target.value) || 1) })"
             class="w-full text-xs font-semibold border border-gray-200 rounded px-2 py-1"
-          >
-            <option :value="15">15</option>
-            <option :value="21">21</option>
-          </select>
+          />
         </div>
         <div>
           <label class="block text-[10.5px] text-[#6B7280] mb-0.5">Cách biệt</label>
