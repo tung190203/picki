@@ -463,13 +463,15 @@ class MiniTournamentService
         $candidates = MiniTournament::with('staff')
             ->where('recurrence_series_id', $seriesId)
             ->where('status', '!=', MiniTournament::STATUS_CLOSED)
-            ->where('start_time', '>', $now)
             ->get();
 
         $deleteIds = [];
         foreach ($candidates as $tournament) {
-            // Admin/organizer được huỷ kèo bất cứ lúc nào (không bị giới hạn bởi allow_cancellation).
-            // allow_cancellation chỉ áp dụng cho member tự huỷ tham gia.
+            // Admin/organizer được huỷ kèo tương lai hoặc kèo đã qua giờ bắt đầu nhưng chưa có trận đấu nào.
+            $hasAnyMatch = MiniMatch::where('mini_tournament_id', $tournament->id)->exists();
+            if ($tournament->start_time && $tournament->start_time->lte($now) && $hasAnyMatch) {
+                continue;
+            }
             $hasCompletedMatch = MiniMatch::where('mini_tournament_id', $tournament->id)
                 ->where('status', MiniMatch::STATUS_COMPLETED)
                 ->exists();

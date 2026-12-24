@@ -266,11 +266,15 @@ class ClubMiniTournamentController extends Controller
 
         $imageService = app(ImageOptimizationService::class);
 
+        $seriesMediaUpdates = [];
+
         // Poster: resize + convert WebP + lưu ngay
         $posterFile = $request->file('poster');
         if ($posterFile) {
             $savedPath = $imageService->processAndSaveImage($posterFile, 'posters', 'poster_', 720, 65);
-            $miniTournament->update(['poster' => asset('storage/' . $savedPath)]);
+            $posterUrl = asset('storage/' . $savedPath);
+            $miniTournament->update(['poster' => $posterUrl]);
+            $seriesMediaUpdates['poster'] = $posterUrl;
         }
 
         // QR code: resize + convert WebP + lưu ngay
@@ -280,10 +284,18 @@ class ClubMiniTournamentController extends Controller
             $savedPath = $imageService->processAndSaveImage($qrFile, 'qr_codes', 'qr_', 500, 60);
             $qrUrl = asset('storage/' . $savedPath);
             $miniTournament->update(['qr_code_url' => $qrUrl]);
+            $seriesMediaUpdates['qr_code_url'] = $qrUrl;
 
             if ($miniTournament->club_fund_collection_id) {
                 $miniTournament->fundCollection->update(['qr_code_url' => $qrUrl]);
             }
+        }
+
+        // Đồng bộ poster & qr_code_url sang toàn bộ các kèo con trong chuỗi lặp lại
+        if (!empty($seriesMediaUpdates) && $miniTournament->recurrence_series_id) {
+            MiniTournament::where('recurrence_series_id', $miniTournament->recurrence_series_id)
+                ->where('id', '!=', $miniTournament->id)
+                ->update($seriesMediaUpdates);
         }
 
         $miniTournament->loadFullRelations();
