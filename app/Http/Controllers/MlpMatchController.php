@@ -41,16 +41,16 @@ class MlpMatchController extends Controller
         }
 
         $validated = $request->validate([
-            'home_player_ids' => 'required|array',
-            'away_player_ids' => 'required|array',
+            'home_player_ids' => 'nullable|array',
+            'away_player_ids' => 'nullable|array',
         ]);
 
         try {
             $data = $this->mlpService->saveGameLineup(
                 $match,
                 $gameNo,
-                $validated['home_player_ids'],
-                $validated['away_player_ids'],
+                $validated['home_player_ids'] ?? [],
+                $validated['away_player_ids'] ?? [],
                 $request->user()
             );
         } catch (RuntimeException $e) {

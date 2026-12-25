@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Group;
 use App\Models\Matches;
 use App\Models\MatchMlpGame;
+use App\Models\PoolAdvancementRule;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\Tournament;
@@ -243,5 +245,137 @@ class MlpTournamentFlowTest extends TestCase
         $this->assertSame(1, (int) $created->player_per_team);
         $this->assertSame(16, (int) $created->max_player);
         $this->assertSame(16, (int) $created->max_team);
+    }
+
+    public function test_mlp_dreambreaker_saves_player_ids_and_pool_completion_advances_to_knockout(): void
+    {
+        Event::fake();
+
+        $sport = Sport::first() ?? Sport::create(['name' => 'Pickleball', 'slug' => 'pickleball']);
+        $btc = User::factory()->create(['full_name' => 'BTC MLP Mixed']);
+        $p1 = User::factory()->create(['gender' => 1]);
+        $p2 = User::factory()->create(['gender' => 2]);
+        $p3 = User::factory()->create(['gender' => 1]);
+        $p4 = User::factory()->create(['gender' => 2]);
+
+        $tournament = Tournament::create([
+            'name' => 'Giải MLP Mixed Advance Test',
+            'sport_id' => $sport->id,
+            'start_date' => now()->addDay(),
+            'duration' => 1,
+            'status' => Tournament::OPEN,
+            'participant' => 'team',
+            'play_format' => Tournament::PLAY_FORMAT_TEAM_MLP,
+            'player_per_team' => 4,
+            'max_team' => 4,
+            'created_by' => $btc->id,
+        ]);
+        TournamentStaff::create([
+            'tournament_id' => $tournament->id,
+            'user_id' => $btc->id,
+            'role' => TournamentStaff::ROLE_ORGANIZER,
+        ]);
+
+        $type = TournamentType::createWithFormat($tournament->id, TournamentType::FORMAT_MIXED, [
+            'match_rules' => [[
+                'scoring_type' => 'mlp',
+                'mlp' => [
+                    'games' => [
+                        ['game_no' => 1, 'type' => 'women'],
+                        ['game_no' => 2, 'type' => 'men'],
+                        ['game_no' => 3, 'type' => 'mixed'],
+                        ['game_no' => 4, 'type' => 'mixed'],
+                    ],
+                    'game_to' => 11,
+                    'win_by' => 2,
+                    'play_all' => true,
+                    'db_enabled' => true,
+                    'db_to' => 15,
+                    'db_win_by' => 2,
+                    'db_rotation' => 4,
+                ],
+            ]],
+            'format_specific_config' => [[
+                'ranking' => [1, 4, 5],
+            ]],
+        ]);
+
+        $groupB = Group::create(['tournament_type_id' => $type->id, 'name' => 'Bảng B']);
+        $teamA = Team::create(['tournament_id' => $tournament->id, 'name' => 'Team B1']);
+        $teamB = Team::create(['tournament_id' => $tournament->id, 'name' => 'Team B2']);
+        $teamA->members()->attach([$p1->id, $p2->id]);
+        $teamB->members()->attach([$p3->id, $p4->id]);
+        $groupB->teams()->attach([$teamA->id, $teamB->id]);
+
+        $poolMatch = Matches::create([
+            'tournament_type_id' => $type->id,
+            'group_id' => $groupB->id,
+            'round' => 1,
+            'home_team_id' => $teamA->id,
+            'away_team_id' => $teamB->id,
+            'status' => Matches::STATUS_PENDING,
+        ]);
+
+        $semiMatch = Matches::create([
+            'tournament_type_id' => $type->id,
+            'group_id' => null,
+            'round' => 2,
+            'bracket_type' => 'main',
+            'home_team_id' => null,
+            'away_team_id' => null,
+            'status' => Matches::STATUS_PENDING,
+        ]);
+
+        PoolAdvancementRule::create([
+            'tournament_type_id' => $type->id,
+            'group_id' => $groupB->id,
+            'rank' => 1,
+            'next_match_id' => $semiMatch->id,
+            'next_position' => 'home',
+        ]);
+        PoolAdvancementRule::create([
+            'tournament_type_id' => $type->id,
+            'group_id' => $groupB->id,
+            'rank' => 2,
+            'next_match_id' => $semiMatch->id,
+            'next_position' => 'away',
+        ]);
+
+        // 1. Save 4 regular games (2-2) + DreamBreaker with player IDs & custom score 11-18
+        $saved = $this->actingAs($btc, 'api')
+            ->postJson("/api/matches/{$poolMatch->id}/mlp/save", [
+                'games' => [
+                    ['game_no' => 1, 'score_a' => 11, 'score_b' => 7],
+                    ['game_no' => 2, 'score_a' => 9, 'score_b' => 11],
+                    ['game_no' => 3, 'score_a' => 11, 'score_b' => 4],
+                    ['game_no' => 4, 'score_a' => 1, 'score_b' => 11],
+                    [
+                        'game_no' => 5,
+                        'game_type' => 'dreambreaker',
+                        'home_player_ids' => ['u:' . $p1->id, 'u:' . $p2->id],
+                        'away_player_ids' => ['u:' . $p3->id, 'u:' . $p4->id],
+                        'score_a' => 11,
+                        'score_b' => 18,
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->json('data');
+
+        $dbGame = collect($saved['games'])->firstWhere('game_type', MatchMlpGame::TYPE_DREAMBREAKER);
+        $this->assertNotNull($dbGame);
+        $this->assertSame(['u:' . $p1->id, 'u:' . $p2->id], $dbGame['home_player_ids']);
+        $this->assertSame(['u:' . $p3->id, 'u:' . $p4->id], $dbGame['away_player_ids']);
+        $this->assertSame(11, $dbGame['score_a']);
+        $this->assertSame(18, $dbGame['score_b']);
+
+        // 2. Confirm pool match -> Bảng B xong hết -> tự điền Nhất/Nhì Bảng B vào Bán kết
+        $this->actingAs($btc, 'api')
+            ->postJson("/api/matches/{$poolMatch->id}/mlp/confirm")
+            ->assertOk();
+
+        $semiMatch->refresh();
+        $this->assertEquals($teamB->id, $semiMatch->home_team_id);
+        $this->assertEquals($teamA->id, $semiMatch->away_team_id);
     }
 }
