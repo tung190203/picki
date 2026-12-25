@@ -15,8 +15,10 @@ use App\Models\MiniTeam;
 use App\Models\MiniTournament;
 use App\Models\QuickMatch;
 use App\Models\Team;
+use App\Models\Tournament;
 use App\Models\User;
 use App\Models\VnduprHistory;
+use App\Services\TournamentScoringTypeInferrer;
 use App\Support\MiniTournamentTeamMemberHydrator;
 use App\Support\TournamentTeamMemberHydrator;
 use Carbon\Carbon;
@@ -744,9 +746,22 @@ class UserMatchStatsController extends Controller
                 ? "{$tournamentName} - {$roundName}"
                 : $tournamentName;
 
+            $tournament = $match->tournamentType?->tournament;
+            $scoringType = $match->tournamentType?->getScoringType();
+            if (($tournament && $tournament->isMlp()) || $scoringType === TournamentScoringTypeInferrer::MLP) {
+                $matchFormat = 'team_mlp';
+            } elseif (
+                $scoringType === TournamentScoringTypeInferrer::RALLY
+                || ($tournament && ($tournament->play_format === Tournament::PLAY_FORMAT_TEAM_RALLY || (int) $tournament->player_per_team >= 3))
+            ) {
+                $matchFormat = 'team_rally';
+            } else {
+                $matchFormat = 'team';
+            }
+
             $allMatches->push([
                 'type_text' => 'Giải đấu',
-                'format' => 'team',
+                'format' => $matchFormat,
                 'id' => $match->id,
                 'tournament_id' => $match->tournamentType->tournament->id ?? null,
                 'tournament_name' => $match->tournamentType->tournament->name ?? null,
