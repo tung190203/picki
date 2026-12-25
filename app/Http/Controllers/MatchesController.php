@@ -294,6 +294,20 @@ class MatchesController extends Controller
         $this->recalculateRankings($match->tournament_type_id);
     }
 
+    /**
+     * Public entrypoint để các service khác (vd MlpMatchService) đẩy đội thắng / nhất-nhì bảng
+     * vào vòng tiếp theo sau khi trận đấu hoàn thành.
+     */
+    public function advanceAfterMatchCompleted(Matches $match, ?int $winnerTeamId): void
+    {
+        $match->loadMissing(['tournamentType.tournament', 'group']);
+        if (!$match->tournamentType) {
+            return;
+        }
+
+        $this->advanceWinnerToNextRound($match, $winnerTeamId);
+    }
+
     private function advanceWinnerToNextRound($match, $winnerTeamId)
     {
         $tournamentType = $match->tournamentType;

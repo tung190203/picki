@@ -2,6 +2,7 @@
 
 namespace App\Services\Mlp;
 
+use App\Http\Controllers\MatchesController;
 use App\Models\Matches;
 use App\Models\MatchMlpGame;
 use App\Models\MatchMlpGameEvent;
@@ -296,12 +297,16 @@ class MlpMatchService
             $this->ensureGamesInitialized($match);
 
             foreach ($gamesInput as $row) {
-                $gameNo = (int) ($row['game_no'] ?? 0);
+                $isDbByType = (($row['game_type'] ?? null) === MatchMlpGame::TYPE_DREAMBREAKER);
+                $gameNo = (int) ($row['game_no'] ?? ($isDbByType ? ($regularCount + 1) : 0));
+                if ($isDbByType && ($gameNo < 1 || $gameNo > $regularCount + 1)) {
+                    $gameNo = $regularCount + 1;
+                }
                 if ($gameNo < 1 || $gameNo > $regularCount + 1) {
                     continue;
                 }
 
-                $isDb = $gameNo > $regularCount || (($row['game_type'] ?? null) === MatchMlpGame::TYPE_DREAMBREAKER);
+                $isDb = $gameNo > $regularCount || $isDbByType;
                 $gameType = $isDb
                     ? MatchMlpGame::TYPE_DREAMBREAKER
                     : ($row['game_type'] ?? $rules['games'][$gameNo - 1]['type'] ?? MatchMlpGame::TYPE_MIXED);
@@ -316,15 +321,16 @@ class MlpMatchService
                 $reqStatus = $row['status'] ?? null;
 
                 $update = [
+                    'game_type' => $gameType,
                     'score_a' => max(0, $scoreA),
                     'score_b' => max(0, $scoreB),
                     'referee_id' => $actor->id,
                 ];
                 if (array_key_exists('home_player_ids', $row) && is_array($row['home_player_ids'])) {
-                    $update['home_player_ids'] = array_values($row['home_player_ids']);
+                    $update['home_player_ids'] = array_values(array_filter($row['home_player_ids'], fn ($id) => $id !== null && $id !== ''));
                 }
                 if (array_key_exists('away_player_ids', $row) && is_array($row['away_player_ids'])) {
-                    $update['away_player_ids'] = array_values($row['away_player_ids']);
+                    $update['away_player_ids'] = array_values(array_filter($row['away_player_ids'], fn ($id) => $id !== null && $id !== ''));
                 }
 
                 if ($reqStatus === MatchMlpGame::STATUS_SKIPPED) {
@@ -471,6 +477,8 @@ class MlpMatchService
             ]);
         }
 
+        $wasFinalBeforeConfirm = $match->isFinal();
+
         DB::transaction(function () use ($match, $btc) {
             $allGames = $match->mlpGames()->orderBy('game_no')->get();
             $this->syncGamesToMatchResults($match, $allGames, confirmed: true);
@@ -486,7 +494,16 @@ class MlpMatchService
             ]);
         });
 
-        $fresh = $match->fresh(['tournamentType.tournament', 'results', 'mlpGames']);
+        $fresh = $match->fresh(['tournamentType.tournament', 'group', 'results', 'mlpGames']);
+        if ($wasFinalBeforeConfirm) {
+            $fresh->setIsFinalOverride(true);
+        }
+
+        // Đẩy đội nhất/nhì bảng vào vòng knockout (Mixed) hoặc đẩy đội thắng/thua sang vòng tiếp theo (Elimination)
+        if ($fresh->tournamentType) {
+            app(MatchesController::class)->advanceAfterMatchCompleted($fresh, $fresh->winner_id);
+        }
+
         try {
             if ($fresh->tournamentType) {
                 $tId = $fresh->tournamentType->tournament_id;
