@@ -290,7 +290,7 @@ class LeaderboardController extends Controller
             ->where('m.status', 'completed')
             ->whereNotNull('m.winner_id')
             ->where(function ($q) {
-                $q->whereNull('m.is_third_place')->orWhere('m.is_third_place', false);
+                $q->whereNull('m.is_bye')->orWhere('m.is_bye', false);
             })
             ->select('m.home_team_id as team_id', 'm.winner_id', 'm.round')
             ->unionAll(
@@ -301,7 +301,7 @@ class LeaderboardController extends Controller
                     ->where('m.status', 'completed')
                     ->whereNotNull('m.winner_id')
                     ->where(function ($q) {
-                        $q->whereNull('m.is_third_place')->orWhere('m.is_third_place', false);
+                        $q->whereNull('m.is_bye')->orWhere('m.is_bye', false);
                     })
                     ->select('m.away_team_id as team_id', 'm.winner_id', 'm.round')
             );
