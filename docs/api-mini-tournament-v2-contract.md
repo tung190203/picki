@@ -57,7 +57,7 @@
 ### Nhóm A — Kèo đấu, Vòng đời, Chuỗi & Audit
 | Method | Endpoint | Ghi chú |
 |---|---|---|
-| `PATCH` | `/api/mini-tournaments/{id}/info` | Sửa thông tin chung (`edit_scope: this_occurrence \| this_and_following \| entire_series`, `recurring_schedule`, `recurrence_end_date`, `recurrence_count`). **Không chặn vì thiếu QR.** Không cho giảm `max_players` dưới số người đang có chỗ. |
+| `PATCH` | `/api/mini-tournaments/{id}/info` | Sửa thông tin chung — nhận các field: `name`, `description`, `start_time`, `end_time`, `duration`, `competition_location_id`, `max_players`, `is_private`, `gender`, `min_rating`, `max_rating`, `apply_rule`, `set_number`, `base_points`, `points_difference`, `max_points`, `allow_cancellation`, `cancellation_duration`, `zalo_link`, `main_phone`, `sub_phone`, `recurring_schedule`, `recurrence_end_date`, `recurrence_count`, `edit_scope` (`this_occurrence \| this_and_following \| entire_series`). **Không chặn vì thiếu QR.** |
 | `PATCH` / `POST` | `/api/mini-tournaments/{id}/fee` | Lưu cấu hình tiền riêng (`has_fee`, `fee_amount`, `auto_split_fee`, `qr_code_url`, `use_cached_qr`). Hỗ trợ **cả `POST` (multipart upload file QR trực tiếp)** lẫn `POST` + `_method=PATCH`. |
 | `PATCH` / `POST` | `/api/mini-tournaments/{id}/branding` | Lưu ảnh bìa & nhận diện (`mode`, `preset`, `bg_color`, `cover_image` / `cover_url`, `show_club_logo`, `show_sponsors`). Hỗ trợ **cả `POST` (multipart upload file ảnh bìa trực tiếp)** lẫn `POST` + `_method=PATCH`. |
 | `POST` | `/api/mini-tournaments/{id}/publish` | Công bố kèo (`draft -> published`). Nếu là buổi đầu chuỗi → công bố cả chuỗi. Không chặn QR. |
@@ -76,7 +76,7 @@
 | `POST` | `/api/mini-participants/candidates/{id}` | **Màn 3A:** Tìm người sát theo kèo. Server tự lấy sân/CLB/lịch, gom 4 nhóm `previous_session`, `same_club`, `friends`, `near_court`, check `conflict` trùng giờ. |
 | `POST` | `/api/mini-tournaments/{id}/participants/batch-action` | `action: approve \| check_in \| remind_payment \| remove`, `participant_ids[]`. Trả `undo_token`. |
 | `POST` | `/api/mini-tournaments/{id}/participants/{pid}/admit` *(alias `/promote`)* | Đưa dự bị vào chính thức (tự tăng `max_players` +1 nếu đủ chỗ). |
-| `PATCH` | `/api/mini-tournaments/{id}/participants/{pid}/attendance` | `attendance_status: not_arrived \| arrived \| late \| absent \| left_early`. Vắng trước giờ chơi tự đẩy dự bị #1; vắng/về sớm khi đang chơi trả `suggest_reschedule: true`. |
+| `PATCH` | `/api/mini-tournaments/{id}/participants/{pid}/attendance` | `attendance_status: not_arrived \| arrived \| late \| absent \| left_early`. **Người chơi được phép tự gọi cho chính mình** (thay `self/check-in` & `self/absent`) và Admin/BTC/Trọng tài gọi cho người khác. Vắng trước giờ chơi tự đẩy dự bị #1; vắng/về sớm khi đang chơi trả `suggest_reschedule: true`. |
 | `PATCH` | `/api/mini-tournaments/{id}/participants/{pid}/event-profile` | Sửa `modify_gender`, `modified_score`, `player_group`, `match_tier` riêng trong kèo. |
 | `DELETE` | `/api/mini-tournaments/{id}/participants/{pid}` | Xoá người (không xoá chủ kèo; nếu đã đóng tiền tự sinh Khoản hoàn; trả `undo_token`). |
 | `POST` | `/api/mini-tournaments/{id}/participants/undo` | Hoàn tác `approve | check_in | remove` theo `undo_token`. |
@@ -106,7 +106,7 @@
 | Method | Endpoint | Ghi chú |
 |---|---|---|
 | `POST` | `/api/mini-tournaments/{id}/schedule/preview` | **Màn 5:** Tính trước `rounds_count`, `matches_count`, `estimated_minutes` ở server. |
-| `POST` | `/api/mini-tournaments/{id}/matches/save-v2` | Tạo/cập nhật trận dùng **`participant_id`** (`team1: [pid1, pid2]`, `team2: [pid3, pid4]`), hỗ trợ `note`, `disable_scoring`, `action: draft \| confirm`, `version`, `sets`. |
+| `POST` | `/api/mini-tournaments/{id}/matches/save-v2` | Tạo/cập nhật trận dùng **`participant_id`** (`team1: [pid1, pid2]`, `team2: [pid3, pid4]`), hỗ trợ **`court_number`**, `round_number`, `note`, `disable_scoring`, `action: draft \| confirm`, `version`, `sets`. |
 | `POST` | `/api/mini-matches/{matchId}/score` | **Màn 7:** `mode` (hoặc `action`): `draft \| confirm`, `sets: [{ set_number, team1_score, team2_score }]`, `match_version` (hoặc `version`), `force_overwrite`, `note`, `disable_scoring`. Nhận mọi tỉ số kể cả **hoà** (`is_draw: true`, BXH tính 1 trận, 1 hoà, hiệu số 0). Lệch version trả **409 `VERSION_CONFLICT`** kèm `current_match`. |
 | `POST` | `/api/mini-matches/{matchId}/dispute` *(alias `/report-score`)* | Báo sai điểm → `waiting_confirm` + gửi thông báo chủ kèo. |
 | `POST` | `/api/mini-matches/{matchId}/swap-player` | Đổi 1 người trong trận (`old_participant_id`, `new_participant_id`). |
@@ -128,7 +128,7 @@
 | **Kèo riêng tư (`is_private`)** | `MiniTournamentResource` | Người ngoài (không có quyền `canView`) không nhận được `competition_location`, `participants`, `all_users`, `main_phone`, `sub_phone`, `zalo_link`. |
 | **Danh sách kèo (1 chuỗi 1 thẻ)** | `GET/POST /api/mini-tournaments/index` | Mặc định ẩn kèo `cancelled`. Truyền thêm **`collapse_series=1`** để gom các buổi cùng `recurrence_series_id` thành **1 thẻ duy nhất** (App cũ không truyền vẫn thấy đủ buổi). |
 | **Link chia sẻ kèo đã huỷ** | `GET /api/mini-tournaments/{id}` | Kèo công khai đã `cancelled` vẫn mở xem được bình thường (trả `lifecycle_status = "cancelled"`). |
-| **Tạo kèo không chặn QR & công bố luôn** | `POST /api/mini-tournaments/store`, `POST /api/clubs/{clubId}/mini-tournaments` | Bỏ hoàn toàn lỗi chặn thiếu `qr_code_url`. Tạo xong **mặc định công bố luôn** (`lifecycle_status = "published"`, `status = 2`); chỉ giữ nháp nếu truyền `publish_immediately: false` hoặc `lifecycle_status: "draft"`. |
+| **Tạo kèo không chặn QR & giữ `status: 1`** | `POST /api/mini-tournaments/store`, `POST /api/clubs/{clubId}/mini-tournaments` | Bỏ hoàn toàn lỗi chặn thiếu `qr_code_url`. **Tôn trọng `status: 1` (nháp)** như logic cũ; chỉ công bố luôn khi client gửi `status: 2`, `publish_immediately: 1` hoặc `lifecycle_status: "published"`. |
 | **Gộp thông báo xin vào 10 phút** | `POST /api/mini-participants/join/{id}` | Nhiều người xin vào cùng 1 kèo trong vòng 10 phút sẽ gộp vào 1 thông báo chưa đọc (`coalesced_count`, message `"N người xin vào kèo..."`). |
 
 ---
@@ -141,25 +141,40 @@
 |---|---|---|
 | **Kèo & Chuỗi** | `POST /api/mini-tournaments/update/{id}`<br>`PUT/PATCH /api/clubs/{clubId}/mini-tournaments/{id}` | `PATCH /info`, `PATCH /fee`, `PATCH /branding`, `PATCH /settings`, `POST /publish`, `/unpublish`, `/close`, `/reopen` |
 | **Huỷ kèo / chuỗi** | `POST /api/mini-tournaments/delete/{id}`<br>`POST .../recurrence-series/cancel` | `POST /api/mini-tournaments/{id}/cancel` (gộp 3 phạm vi) |
-| **Điểm danh & Báo vắng** | `POST .../participants/{pid}/mark-check-in`, `/mark-absent`, `/mark-check-in-all`, `/mark-absent-all`<br>`POST /api/mini-participants/self/check-in/{id}`, `/self/absent/{id}`<br>`POST .../guests/{pid}/mark-check-in`, `/mark-absent`<br>`POST /api/mini-tournaments/{id}/mark-absent-player` | `PATCH /api/mini-tournaments/{id}/participants/{pid}/attendance` (5 trạng thái)<br>`POST /api/mini-tournaments/{id}/participants/batch-action` (`check_in`)<br>`POST /api/mini-tournaments/{id}/reschedule-remaining` |
+| **Điểm danh & Báo vắng** | `POST .../participants/{pid}/mark-check-in`, `/mark-absent`, `/mark-check-in-all`, `/mark-absent-all`<br>`POST .../guests/{pid}/mark-check-in`, `/mark-absent`<br>`POST /api/mini-tournaments/{id}/mark-absent-player` | `PATCH /api/mini-tournaments/{id}/participants/{pid}/attendance` (5 trạng thái)<br>`POST /api/mini-tournaments/{id}/participants/batch-action` (`check_in`)<br>`POST /api/mini-tournaments/{id}/reschedule-remaining` |
 | **Sửa trình / giới tính** | `POST .../participants/{pid}/modify-score`, `/modify-gender` | `PATCH /api/mini-tournaments/{id}/participants/{pid}/event-profile` |
 | **Xoá người chơi** | `POST /api/mini-participants/delete/{pid}`<br>`POST /api/mini-participants/delete-all` | `DELETE /api/mini-tournaments/{id}/participants/{pid}`<br>`POST /api/mini-tournaments/{id}/participants/batch-action` (`remove`, tự hoàn tiền + có `undo_token`) |
 | **Thêm khách lẻ** | `POST /api/mini-tournaments/{id}/guests` *(chỉ giữ tương thích cũ)* | `POST /api/mini-tournaments/{id}/guests/batch` (nhiều khách 1 lượt, có `guest_scope: event_only \| club`) |
 | **Sổ tiền & Thanh toán** | `GET /api/mini-tournaments/{id}/payments`<br>`POST .../payments/{pid}/mark-paid`, `/mark-paid-all`<br>`POST .../payments/confirm/{pid}`, `/reject/{pid}`<br>`POST .../payments/remind/{pid}`, `/remind-all` | `GET /api/mini-tournaments/{id}/ledger`<br>`POST .../ledger/record-payment`, `/exempt`, `/revert-payment/{paymentId}`<br>`POST .../ledger/approve-transfer/{paymentId}`, `/approve-all-transfers`, `/reject-transfer/{paymentId}`<br>`POST .../ledger/remind` (cooldown 12h) |
 | **Trận đấu & Chấm điểm** | `POST /api/mini-matches/save/{id}`, `/store/{id}`, `/update/{matchId}`<br>`POST /api/mini-matches/add-set/{matchId}`, `DELETE .../delete-set/{matchId}/{set}`<br>`DELETE/POST /api/mini-matches/delete` | `POST /api/mini-tournaments/{id}/matches/save-v2` (dùng `participant_id`)<br>`POST /api/mini-matches/{matchId}/score` (nhận mọi tỉ số + hoà + `match_version`)<br>`POST /api/mini-tournaments/{id}/matches/batch-cancel` (có `undo_token`) |
-| **Đã bỏ theo chốt mới** | `GET/POST .../mini-matches/assigned-courts` *(bỏ Màn 6 — bảng sân)*<br>`PATCH /api/mini-tournaments/{id}/delegation` *(giữ Admin/BTC/Trọng tài)* | Không dùng nữa |
+| **Bỏ theo chốt mới** | `PATCH .../delegation` *(giữ Admin/BTC/Trọng tài)* | Không dùng nữa |
 
 ### Endpoint cũ VẪN GIỮ DÙNG bình thường (không bỏ)
 - Tạo & xem kèo: `store`, `clubs/{clubId}/mini-tournaments`, `index`, `show`, `mini-tournament-templates`.
-- Tham gia & mời: `join`, `invite`, `confirm`, `confirm-all`, `accept`, `decline`, `delete-staff`.
+- Tham gia, mời & tự điểm danh: `join`, `invite`, `confirm`, `confirm-all`, `accept`, `decline`, `delete-staff`, `self/check-in/{id}`, `self/absent/{id}` (**vẫn giữ dùng**).
 - Đóng tiền phía user: `pay`, `my-payment`.
-- Lịch đấu & BXH: `start-session`, `schedule`, `leaderboard`, `player-pairs`, `match-suggestions/generate|regenerate`, `generate-qr` & `confirm-result` (QR xác nhận điểm), `send-message/mini-tournament/*` (Chat).
+- Lịch đấu, sân & BXH: `start-session` (dùng cho Xoay vòng / Mix / Ghép hạng A-B để lưu nhóm + sinh lịch), `POST /start` (dùng cho Tiêu chuẩn), `mini-matches/index/{id}` (**vẫn dùng, đã trả `match_version`**), `assigned-courts` (**giữ lại để lọc sân**), `schedule`, `leaderboard`, `player-pairs`, `match-suggestions/generate|regenerate`, `generate-qr` & `confirm-result` (QR xác nhận điểm), `send-message/mini-tournament/*` (Chat).
 
 ---
 
 ## 6. Response JSON mẫu thật
 
 ### 6.1. `POST /api/mini-participants/candidates/{id}` (Màn 3A)
+**Request mẫu:**
+```json
+{
+  "search": "",
+  "per_page": 30,
+  "filters": {
+    "min_level": 2.0,
+    "max_level": 4.0,
+    "distance": 5,
+    "no_conflict": true,
+    "gender": null
+  }
+}
+```
+**Response mẫu (có đủ `gender`, `rating`, `participation`, `conflict`):**
 ```json
 {
   "status": true,
@@ -170,15 +185,30 @@
       {
         "key": "previous_session",
         "title": "Buổi trước",
-        "total": 1,
+        "total": 2,
         "items": [
           {
-            "user": { "id": 42, "full_name": "Nguyễn Văn A", "avatar_url": "https://..." },
+            "user": { "id": 42, "full_name": "Nguyễn Văn A", "avatar_url": "https://...", "gender": 1, "rating": 3.2 },
+            "rating": 3.2,
             "distance_km": 1.2,
             "played_sessions": 4,
             "is_acquaintance": true,
             "participation": null,
             "conflict": null
+          },
+          {
+            "user": { "id": 43, "full_name": "Trần Thị B", "avatar_url": "https://...", "gender": 2, "rating": 2.8 },
+            "rating": 2.8,
+            "distance_km": 2.5,
+            "played_sessions": 2,
+            "is_acquaintance": true,
+            "participation": "joined",
+            "conflict": {
+              "mini_tournament_id": 99,
+              "name": "Kèo sân khác trùng giờ",
+              "start_time": "2026-12-28T18:00:00",
+              "end_time": "2026-12-28T20:00:00"
+            }
           }
         ]
       }
@@ -186,6 +216,8 @@
   }
 }
 ```
+
+> **Lưu ý Sổ tiền (`GET /ledger`):** Người được **Miễn phí** nằm trong mảng **`paid`** với `payment_method: "exempt"`, `amount_due: 0`, `amount_paid: 0`, `status: "confirmed"` (không cộng vào `cash_total` / `transfer_total` / `total_held` / `missing_total`).
 
 ### 6.2. `GET /api/mini-tournaments/{id}/ledger` (Màn 4 — Sổ tiền)
 ```json
@@ -241,18 +273,38 @@
 }
 ```
 
-### 6.3. `POST /api/mini-tournaments/{id}/schedule/preview` (Màn 5)
+### 6.3. `POST /api/mini-tournaments/{id}/schedule/preview` & `PUT /api/mini-tournaments/{id}/start-session` (Màn 5)
+**Request `schedule/preview`:**
+```json
+{
+  "match_format": "mixed_gender",
+  "excluded_participant_ids": [105],
+  "groups": { "101": "male", "102": "female" },
+  "minutes_per_match": 15
+}
+```
+**Response `schedule/preview`:**
 ```json
 {
   "status": true,
   "message": "Xem trước lịch thành công",
   "data": {
-    "format": "partner_rotation",
+    "format": "mixed_gender",
     "player_count": 8,
     "rounds_count": 7,
     "matches_count": 14,
     "estimated_minutes": 105
   }
+}
+```
+**Request `PUT /api/mini-tournaments/{id}/start-session` (sinh lịch cho Xoay vòng / Mix / Ghép hạng A-B):**
+```json
+{
+  "match_format": "mixed_gender",
+  "groups": [
+    { "participant_id": 101, "player_group": "male" },
+    { "participant_id": 102, "player_group": "female" }
+  ]
 }
 ```
 
