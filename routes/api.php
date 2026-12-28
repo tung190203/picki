@@ -1029,10 +1029,11 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::middleware('idempotent')->group(function (): void {
             // Nhóm A: Vòng đời, Chuỗi, Giao việc, Tách info/fee/branding
             Route::patch('/{id}/info', [MiniTournamentLifecycleController::class, 'updateInfo'])->whereNumber('id');
-            Route::patch('/{id}/fee', [MiniTournamentLifecycleController::class, 'updateFee'])->whereNumber('id');
-            Route::patch('/{id}/branding', [MiniTournamentLifecycleController::class, 'updateBranding'])->whereNumber('id');
+            Route::match(['patch', 'post'], '/{id}/fee', [MiniTournamentLifecycleController::class, 'updateFee'])->whereNumber('id');
+            Route::match(['patch', 'post'], '/{id}/branding', [MiniTournamentLifecycleController::class, 'updateBranding'])->whereNumber('id');
             Route::post('/{id}/publish', [MiniTournamentLifecycleController::class, 'publish'])->whereNumber('id');
             Route::post('/{id}/unpublish', [MiniTournamentLifecycleController::class, 'unpublish'])->whereNumber('id');
+            Route::post('/{id}/start', [MiniTournamentLifecycleController::class, 'startSessionV2'])->whereNumber('id');
             Route::post('/{id}/close-session', [MiniTournamentLifecycleController::class, 'closeSession'])->whereNumber('id');
             Route::post('/{id}/close', [MiniTournamentLifecycleController::class, 'closeSession'])->whereNumber('id');
             Route::post('/{id}/reopen-session', [MiniTournamentLifecycleController::class, 'reopenSession'])->whereNumber('id');
@@ -1055,6 +1056,7 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
 
             // Nhóm C: Sổ tiền & Khoản hoàn độc lập (giữ nút Từ chối ảnh CK)
             Route::post('/{id}/ledger/record-payment', [MiniTournamentLedgerController::class, 'recordPayment'])->whereNumber('id');
+            Route::post('/{id}/ledger/undo', [MiniTournamentLedgerController::class, 'undo'])->whereNumber('id');
             Route::post('/{id}/ledger/exempt', [MiniTournamentLedgerController::class, 'exempt'])->whereNumber('id');
             Route::post('/{id}/ledger/revert-payment/{paymentId}', [MiniTournamentLedgerController::class, 'revertPayment'])->whereNumber(['id', 'paymentId']);
             Route::post('/{id}/ledger/approve-transfer/{paymentId}', [MiniTournamentLedgerController::class, 'approveTransfer'])->whereNumber(['id', 'paymentId']);

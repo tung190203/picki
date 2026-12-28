@@ -68,6 +68,9 @@ class MiniTournamentLifecycleController extends Controller
             'zalo_link' => 'sometimes|nullable|string|max:500',
             'main_phone' => 'sometimes|nullable|string|max:30',
             'sub_phone' => 'sometimes|nullable|string|max:30',
+            'recurring_schedule' => 'sometimes|nullable|array',
+            'recurrence_end_date' => 'sometimes|nullable|date',
+            'recurrence_count' => 'sometimes|nullable|integer|min:1|max:52',
             'edit_scope' => 'sometimes|string|in:this_occurrence,this_and_following,entire_series',
         ]);
 
@@ -89,7 +92,7 @@ class MiniTournamentLifecycleController extends Controller
         }
 
         $scope = $validated['edit_scope'] ?? 'this_occurrence';
-        unset($validated['edit_scope']);
+        unset($validated['edit_scope'], $validated['recurrence_end_date'], $validated['recurrence_count']);
 
         $oldStart = $tournament->start_time?->toIso8601String();
         $oldLocationId = $tournament->competition_location_id;
@@ -413,6 +416,61 @@ class MiniTournamentLifecycleController extends Controller
         return ResponseHelper::success([
             'mini_tournament' => new MiniTournamentResource($tournament->fresh()->loadFullRelations()),
         ], 'Đã chuyển kèo về nháp');
+    }
+
+    /**
+     * POST /api/mini-tournaments/{id}/start
+     * Bắt đầu buổi chơi (dùng chung cho cả 4 thể thức: Tiêu chuẩn, Xoay vòng, Mix nam nữ, Ghép hạng A/B).
+     */
+    public function startSessionV2(Request $request, int $id)
+    {
+        $tournament = MiniTournament::find($id);
+        if (!$tournament) {
+            return ResponseHelper::error('Kèo đấu không tồn tại', 404);
+        }
+
+        $actorId = (int) $request->user()->id;
+        if (!$this->canCoordinate($tournament, $actorId)) {
+            return ResponseHelper::error('Bạn không có quyền bắt đầu buổi chơi', 403);
+        }
+
+        if (in_array($tournament->lifecycle_status, [MiniTournament::LIFECYCLE_CLOSED, MiniTournament::LIFECYCLE_CANCELLED], true)) {
+            return ResponseHelper::error('Không thể bắt đầu kèo đã chốt hoặc đã huỷ', 422);
+        }
+
+        $validated = $request->validate([
+            'match_format' => 'sometimes|nullable|string|in:standard,partner_rotation,mixed_gender,rank_pairing',
+        ]);
+
+        $before = ['lifecycle_status' => $tournament->lifecycle_status, 'match_format' => $tournament->match_format];
+        $update = [
+            'lifecycle_status' => MiniTournament::LIFECYCLE_PLAYING,
+            'status' => MiniTournament::STATUS_OPEN,
+            'started_at_actual' => $tournament->started_at_actual ?? now(),
+            'is_session_started' => true,
+            'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
+        ];
+        if (!empty($validated['match_format'])) {
+            $update['match_format'] = $validated['match_format'];
+        }
+
+        $tournament->update($update);
+
+        $this->audit->record(
+            $tournament->id,
+            $actorId,
+            'status_changed',
+            'mini_tournament',
+            $tournament->id,
+            $before,
+            ['lifecycle_status' => MiniTournament::LIFECYCLE_PLAYING, 'match_format' => $tournament->match_format]
+        );
+
+        $this->broadcastTournamentUpdated($tournament->id, ['tournament', 'matches']);
+
+        return ResponseHelper::success([
+            'mini_tournament' => new MiniTournamentResource($tournament->fresh()->loadFullRelations()),
+        ], 'Đã bắt đầu buổi chơi');
     }
 
     /**
