@@ -57,11 +57,12 @@
 ### Nhóm A — Kèo đấu, Vòng đời, Chuỗi & Audit
 | Method | Endpoint | Ghi chú |
 |---|---|---|
-| `PATCH` | `/api/mini-tournaments/{id}/info` | Sửa thông tin chung (`edit_scope: this_occurrence \| this_and_following \| entire_series`). **Không chặn vì thiếu QR.** Không cho giảm `max_players` dưới số người đang có chỗ. |
-| `PATCH` | `/api/mini-tournaments/{id}/fee` | Lưu cấu hình tiền riêng (`has_fee`, `fee_amount`, `auto_split_fee`, `qr_code_url`, `use_cached_qr`). Chưa có QR vẫn cho lưu. |
-| `PATCH` | `/api/mini-tournaments/{id}/branding` | Lưu ảnh bìa & nhận diện (`mode`, `preset`, `bg_color`, `cover_image` / `cover_url`, `show_club_logo`, `show_sponsors`). |
+| `PATCH` | `/api/mini-tournaments/{id}/info` | Sửa thông tin chung (`edit_scope: this_occurrence \| this_and_following \| entire_series`, `recurring_schedule`, `recurrence_end_date`, `recurrence_count`). **Không chặn vì thiếu QR.** Không cho giảm `max_players` dưới số người đang có chỗ. |
+| `PATCH` / `POST` | `/api/mini-tournaments/{id}/fee` | Lưu cấu hình tiền riêng (`has_fee`, `fee_amount`, `auto_split_fee`, `qr_code_url`, `use_cached_qr`). Hỗ trợ **cả `POST` (multipart upload file QR trực tiếp)** lẫn `POST` + `_method=PATCH`. |
+| `PATCH` / `POST` | `/api/mini-tournaments/{id}/branding` | Lưu ảnh bìa & nhận diện (`mode`, `preset`, `bg_color`, `cover_image` / `cover_url`, `show_club_logo`, `show_sponsors`). Hỗ trợ **cả `POST` (multipart upload file ảnh bìa trực tiếp)** lẫn `POST` + `_method=PATCH`. |
 | `POST` | `/api/mini-tournaments/{id}/publish` | Công bố kèo (`draft -> published`). Nếu là buổi đầu chuỗi → công bố cả chuỗi. Không chặn QR. |
 | `POST` | `/api/mini-tournaments/{id}/unpublish` | Huỷ công bố (`published -> draft`). Chặn khi `playing` / `closed`. |
+| `POST` | `/api/mini-tournaments/{id}/start` | **Bắt đầu buổi chơi** (`published -> playing`, ghi `started_at_actual`), dùng chung cho cả 4 thể thức (kể cả Tiêu chuẩn & Xoay vòng). Nhận tùy chọn `match_format`. |
 | `POST` | `/api/mini-tournaments/{id}/close` *(alias `/close-session`)* | Chốt buổi (`closed`), soft-delete trận chưa đấu, gửi BXH vào Chat. Chốt được kể cả còn người chưa đóng tiền. |
 | `POST` | `/api/mini-tournaments/{id}/reopen` *(alias `/reopen-session`)* | Mở lại buổi (`closed -> playing`). |
 | `POST` | `/api/mini-tournaments/{id}/cancel` | Huỷ kèo 3 phạm vi (`scope: this_occurrence \| this_and_following \| entire_series`). Huỷ được khi **0 trận xác nhận điểm**, tự sinh khoản hoàn cho người đã đóng tiền. |
@@ -81,7 +82,7 @@
 | `POST` | `/api/mini-tournaments/{id}/participants/undo` | Hoàn tác `approve | check_in | remove` theo `undo_token`. |
 | `POST` | `/api/mini-tournaments/{id}/leave` | Người chơi tự rời kèo (tự sinh Khoản hoàn nếu đã đóng tiền; đẩy dự bị #1 nếu trước giờ chơi). |
 | `POST` | `/api/mini-tournaments/{id}/withdraw` | Rút yêu cầu xin vào / lời mời đang chờ. |
-| `POST` | `/api/mini-tournaments/{id}/guests/batch` | Thêm nhiều khách 1 lượt (`guests: [{ name, phone, gender, estimated_level }]`, `guest_scope: event_only \| club`). `event_only` **không** tạo thành viên ảo trong CLB. |
+| `POST` | `/api/mini-tournaments/{id}/guests/batch` | Thêm nhiều khách 1 lượt (`guests: [{ name, phone, gender, estimated_level, avatar, guarantor_user_id }]`, `guest_scope: event_only \| club`, `guarantor_user_id?`). `event_only` **không** tạo thành viên ảo trong CLB. |
 
 > **Lưu ý API cũ `POST /api/mini-tournaments/{id}/guests`:** Đã hỗ trợ thêm `guest_scope: "event_only"` — khi truyền giá trị này, BE sẽ **bỏ qua** việc tạo `ClubGuestProfile` ngay cả khi payload có `club_id`.
 
@@ -90,6 +91,7 @@
 |---|---|---|
 | `GET` | `/api/mini-tournaments/{id}/ledger` | Sổ tiền tổng hợp: `summary` (`cash_total`, `transfer_total`, `total_held`, `missing_total`, `missing_count`, `pending_refund_total`, `split_suggestion`) + 4 danh sách `unpaid`, `pending_review`, `paid`, `refunds`. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/record-payment` | `participant_ids[]`, `payment_method: cash \| transfer`, `paid_by_user_id?`, `amount_paid?`. Trả `undo_token`. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/undo` | Hoàn tác `record-payment` trong 6s (TTL 15s) theo `undo_token`. Quá 6s dùng `revert-payment/{paymentId}`. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/exempt` | Miễn phí cho `participant_ids[]`. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/revert-payment/{paymentId}` | Bỏ ghi nhận đã trả. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/approve-transfer/{paymentId}` | Duyệt ảnh CK (**idempotent** — duyệt lần 2 vẫn trả `200`, `already_confirmed: true`). |
@@ -152,5 +154,147 @@
 - Tham gia & mời: `join`, `invite`, `confirm`, `confirm-all`, `accept`, `decline`, `delete-staff`.
 - Đóng tiền phía user: `pay`, `my-payment`.
 - Lịch đấu & BXH: `start-session`, `schedule`, `leaderboard`, `player-pairs`, `match-suggestions/generate|regenerate`, `generate-qr` & `confirm-result` (QR xác nhận điểm), `send-message/mini-tournament/*` (Chat).
+
+---
+
+## 6. Response JSON mẫu thật
+
+### 6.1. `POST /api/mini-participants/candidates/{id}` (Màn 3A)
+```json
+{
+  "status": true,
+  "message": "Lấy danh sách gợi ý người chơi thành công",
+  "data": {
+    "hidden_count": 2,
+    "groups": [
+      {
+        "key": "previous_session",
+        "title": "Buổi trước",
+        "total": 1,
+        "items": [
+          {
+            "user": { "id": 42, "full_name": "Nguyễn Văn A", "avatar_url": "https://..." },
+            "distance_km": 1.2,
+            "played_sessions": 4,
+            "is_acquaintance": true,
+            "participation": null,
+            "conflict": null
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### 6.2. `GET /api/mini-tournaments/{id}/ledger` (Màn 4 — Sổ tiền)
+```json
+{
+  "status": true,
+  "message": "Lấy sổ tiền thành công",
+  "data": {
+    "summary": {
+      "has_fee": true,
+      "auto_split_fee": true,
+      "fee_amount": 250000,
+      "fee_per_person": 84000,
+      "cash_total": 90000,
+      "transfer_total": 84000,
+      "total_held": 174000,
+      "missing_total": 0,
+      "missing_count": 0,
+      "pending_refund_total": 0,
+      "split_suggestion": null
+    },
+    "unpaid": [],
+    "pending_review": [],
+    "paid": [
+      {
+        "participant_id": 101,
+        "user_id": 12,
+        "name": "Quốc Bảo",
+        "is_guest": false,
+        "payment_id": 501,
+        "status": "confirmed",
+        "payment_method": "cash",
+        "amount_due": 84000,
+        "amount_paid": 90000,
+        "balance_diff": 6000,
+        "paid_by_user_id": null,
+        "paid_by_name": null,
+        "receipt_image": null,
+        "reminded_at": null
+      }
+    ],
+    "refunds": [
+      {
+        "id": 11,
+        "participant_name": "Minh Tuấn",
+        "amount": 100000,
+        "payment_method": "transfer",
+        "reason": "player_left",
+        "status": "pending",
+        "note": null
+      }
+    ]
+  }
+}
+```
+
+### 6.3. `POST /api/mini-tournaments/{id}/schedule/preview` (Màn 5)
+```json
+{
+  "status": true,
+  "message": "Xem trước lịch thành công",
+  "data": {
+    "format": "partner_rotation",
+    "player_count": 8,
+    "rounds_count": 7,
+    "matches_count": 14,
+    "estimated_minutes": 105
+  }
+}
+```
+
+### 6.4. `GET /api/mini-tournaments/{id}` (Chi tiết kèo — các field v2 bổ sung)
+```json
+{
+  "status": true,
+  "message": "Lấy thông tin chi tiết kèo đấu thành công",
+  "data": {
+    "id": 123,
+    "name": "Kèo tối thứ 4",
+    "status": 2,
+    "lifecycle_status": "published",
+    "started_at_actual": null,
+    "closed_at_actual": null,
+    "invite_auto_join": true,
+    "branding": { "mode": "custom", "preset": "emerald", "bg_color": "#10B981", "cover_url": null, "show_club_logo": true, "show_sponsors": false },
+    "series_occurrence_index": 1,
+    "is_series_customized": false,
+    "pending_counts": {
+      "join_requests": 2,
+      "pending_transfers": 1,
+      "pending_refunds": 1,
+      "waiting_confirm_matches": 0,
+      "total": 4
+    }
+  }
+}
+```
+
+### 6.5. Lỗi xung đột phiên bản `409 VERSION_CONFLICT` (dùng chung cho `save-v2` & `/score`)
+```json
+{
+  "status": false,
+  "error_code": "VERSION_CONFLICT",
+  "message": "Trận đấu vừa được người khác cập nhật. Vui lòng chọn giữ bản mới hoặc ghi đè.",
+  "data": {
+    "current_version": 3,
+    "current_match": { "id": 55, "match_version": 3, "status": "completed", "results_by_sets": {} }
+  }
+}
+```
+
 
 
