@@ -20,18 +20,18 @@ export const pushMlpGameEvents = async (matchId, gameNo, events) => {
   return unwrap(res);
 };
 
-export const saveMlpMatchGames = async (matchId, games) => {
-  const res = await axiosInstance.post(`/matches/${matchId}/mlp/save`, { games });
+export const saveMlpMatchGames = async (matchId, games, meta = {}) => {
+  const res = await axiosInstance.post(`/matches/${matchId}/mlp/save`, { games, ...meta });
   return unwrap(res);
 };
 
-export const submitMlpMatch = async (matchId, games = []) => {
-  const res = await axiosInstance.post(`/matches/${matchId}/mlp/submit`, { games });
+export const submitMlpMatch = async (matchId, games = [], meta = {}) => {
+  const res = await axiosInstance.post(`/matches/${matchId}/mlp/submit`, { games, ...meta });
   return unwrap(res);
 };
 
-export const confirmMlpMatch = async (matchId, games = null) => {
-  const payload = games ? { games } : {};
+export const confirmMlpMatch = async (matchId, games = null, meta = {}) => {
+  const payload = { ...(games ? { games } : {}), ...meta };
   const res = await axiosInstance.post(`/matches/${matchId}/mlp/confirm`, payload);
   return unwrap(res);
 };

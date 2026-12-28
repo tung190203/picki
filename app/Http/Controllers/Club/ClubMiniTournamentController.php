@@ -475,6 +475,9 @@ class ClubMiniTournamentController extends Controller
             $miniTournament->update(['qr_code_url' => Auth::user()->latest_used_qr]);
         }
 
+        // Nếu kèo ban đầu không lặp lại, nay edit thành có lặp lại -> khởi tạo series & sinh kèo con
+        $this->tournamentService->ensureRecurrenceSeriesInitialized($miniTournament, $userId);
+
         $miniTournament->loadFullRelations();
         Cache::increment('club_content_version:' . $club->id);
 

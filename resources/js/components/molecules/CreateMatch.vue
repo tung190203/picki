@@ -115,6 +115,7 @@
                                     v-if="isMlp && currentLeg.id"
                                     ref="mlpInputRef"
                                     :match-id="currentLeg.id"
+                                    :court="courtNumber"
                                     @saved="emit('updated')"
                                     @confirmed="handleMlpConfirmed"
                                 />

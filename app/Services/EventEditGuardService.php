@@ -11,6 +11,7 @@ use App\Models\Club\ClubWalletTransaction;
 use App\Models\Matches;
 use App\Models\MiniMatch;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentStaff;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,17 @@ class EventEditGuardService
             if ($event instanceof MiniTournament) {
                 return $event->participantPayments()
                     ->whereIn('status', ['paid', 'confirmed'])
+                    ->where(function ($q) use ($event) {
+                        // Loại trừ khoản thanh toán tự đánh dấu của chính admin/organizer kèo
+                        $q->whereNull('user_id')
+                            ->orWhereNotExists(function ($sub) use ($event) {
+                                $sub->select(DB::raw(1))
+                                    ->from('mini_tournament_staff')
+                                    ->where('mini_tournament_staff.mini_tournament_id', $event->id)
+                                    ->whereColumn('mini_tournament_staff.user_id', 'mini_participant_payments.user_id')
+                                    ->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER);
+                            });
+                    })
                     ->exists();
             }
 

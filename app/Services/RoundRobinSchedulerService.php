@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\PaymentStatusEnum;
 use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
@@ -134,23 +133,13 @@ class RoundRobinSchedulerService
         $isStandard = $miniTournament->match_format === MiniTournament::MATCH_FORMAT_STANDARD;
 
         // Filter participants who actually participated in the tournament:
-        // 1. is_confirmed = true (confirmed registration)
+        // 1. is_confirmed = true (confirmed registration / admin confirmed)
         // 2. is_absent = false (not marked as absent)
-        // 3. payment_status = CONFIRMED if tournament has fee
-        //    (except: auto_split_fee, use_club_fund, or free tournaments)
+        // Không ràng buộc payment_status = CONFIRMED để người chơi đã xác nhận tham gia vẫn hiện trên BXH kèo.
         $participantQuery = MiniParticipant::with('user:id,full_name')
             ->where('mini_tournament_id', $miniTournamentId)
             ->where('is_confirmed', true)
             ->where('is_absent', false);
-
-        // Payment check: only if tournament has fee that members must pay
-        $needsPaymentCheck = $miniTournament->has_fee
-            && !$miniTournament->auto_split_fee
-            && !$miniTournament->use_club_fund;
-
-        if ($needsPaymentCheck) {
-            $participantQuery->where('payment_status', PaymentStatusEnum::CONFIRMED);
-        }
 
         $participants = $participantQuery->get()->keyBy('id');
 
