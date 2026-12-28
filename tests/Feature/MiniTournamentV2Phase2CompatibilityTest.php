@@ -151,11 +151,11 @@ class MiniTournamentV2Phase2CompatibilityTest extends TestCase
         $owner = $this->makeUser('Owner S');
         $outsider = $this->makeUser('Outsider');
 
-        // 1. Store with has_fee=true, no QR -> mặc định công bố luôn (không cần truyền publish_immediately)
+        // 1. Store with status=1, has_fee=true, no QR -> giữ nguyên draft (tôn trọng status: 1)
         $storeRes = $this->actingAs($owner, 'api')
             ->postJson('/api/mini-tournaments/store', [
                 'sport_id' => $this->sport->id,
-                'name' => 'Kèo Không QR Công Bố Luôn',
+                'name' => 'Kèo Không QR Giữ Nháp',
                 'play_mode' => 'casual',
                 'format' => 'double',
                 'gender' => MiniTournament::MIXED,
@@ -172,8 +172,8 @@ class MiniTournamentV2Phase2CompatibilityTest extends TestCase
 
         $createdId = $storeRes->json('data.id');
         $created = MiniTournament::find($createdId);
-        $this->assertEquals(MiniTournament::LIFECYCLE_PUBLISHED, $created->lifecycle_status);
-        $this->assertEquals(MiniTournament::STATUS_OPEN, (int) $created->status);
+        $this->assertEquals(MiniTournament::LIFECYCLE_DRAFT, $created->lifecycle_status);
+        $this->assertEquals(MiniTournament::STATUS_DRAFT, (int) $created->status);
 
         // 2. Cancelled public tournament can still be opened via show (share link)
         $cancelled = $this->makeTournament($owner, [

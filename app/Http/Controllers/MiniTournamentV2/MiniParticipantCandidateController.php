@@ -250,8 +250,13 @@ class MiniParticipantCandidateController extends Controller
                     }
                 }
 
+                $userPayload = (new UserListResource($user))->resolve();
+                $userPayload['gender'] = $user->gender !== null ? (int) $user->gender : null;
+                $userPayload['rating'] = $rating;
+
                 $items[] = [
-                    'user' => (new UserListResource($user))->resolve(),
+                    'user' => $userPayload,
+                    'rating' => $rating,
                     'distance_km' => $distanceKm,
                     'played_sessions' => (int) ($previousStats[$uid] ?? 0),
                     'is_acquaintance' => isset($acquaintanceSet[$uid]),
