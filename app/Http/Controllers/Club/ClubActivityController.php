@@ -314,7 +314,18 @@ class ClubActivityController extends Controller
             'participants.invitedBy',
         ])
             ->withCount([
-                'participantPayments as paid_payments_count' => fn ($q) => $q->whereIn('status', ['paid', 'confirmed']),
+                'participantPayments as paid_payments_count' => fn ($q) => $q
+                    ->whereIn('status', ['paid', 'confirmed'])
+                    ->where(function ($sub) {
+                        $sub->whereNull('user_id')
+                            ->orWhereNotExists(function ($staffSub) {
+                                $staffSub->select(DB::raw(1))
+                                    ->from('mini_tournament_staff')
+                                    ->whereColumn('mini_tournament_staff.mini_tournament_id', 'mini_participant_payments.mini_tournament_id')
+                                    ->whereColumn('mini_tournament_staff.user_id', 'mini_participant_payments.user_id')
+                                    ->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER);
+                            });
+                    }),
             ])
             ->where('club_id', $club->id);
 
