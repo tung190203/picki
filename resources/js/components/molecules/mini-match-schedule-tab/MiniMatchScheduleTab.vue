@@ -17,6 +17,8 @@ import MiniTournamentLeaderboard from '@/components/molecules/MiniTournamentLead
 import SessionScheduleRound from '@/components/molecules/session-schedule-round/SessionScheduleRound.vue';
 import MatchScoreInput from '@/components/molecules/MatchScoreInput.vue';
 import MatchSuggestionModal from '@/components/molecules/match-suggestion/MatchSuggestionModal.vue';
+import MiniTournamentQuickScoreModal from '@/components/pages/mini-tournament/partials/MiniTournamentQuickScoreModal.vue';
+import { previewScheduleV2, rescheduleRemainingV2 } from '@/service/miniTournamentV2.js';
 
 const SESSION_SUBTABS = [
     { id: 'format', label: 'Thể thức' },
@@ -39,6 +41,7 @@ export default {
             SessionScheduleRound,
             MatchScoreInput,
             MatchSuggestionModal,
+            MiniTournamentQuickScoreModal,
         },
     props: {
         isCreator: {
@@ -88,6 +91,50 @@ export default {
         const playerGroups = ref({}) // participantId -> group
         const sessionSubTab = ref('format')
         const showFormatConfirm = ref(false)
+        const schedulePreview = ref(null)
+        const isReschedulingV2 = ref(false)
+
+        const loadSchedulePreviewV2 = async (format) => {
+            if (!props.data?.id) return
+            try {
+                schedulePreview.value = await previewScheduleV2(props.data.id, {
+                    match_format: format || props.data?.match_format || 'partner_rotation',
+                })
+            } catch (e) {
+                schedulePreview.value = null
+            }
+        }
+
+        const handleRescheduleRemainingV2 = async () => {
+            if (!props.data?.id) return
+            if (!window.confirm('Xếp lại các trận chưa đấu theo danh sách có mặt hiện tại (giữ nguyên trận đã xác nhận)?')) return
+            isReschedulingV2.value = true
+            try {
+                await rescheduleRemainingV2(props.data.id)
+                toast.success('Đã xếp lại các trận chưa đấu')
+                emit('refresh-data')
+            } catch (err) {
+                toast.error(err?.response?.data?.message || 'Xếp lại lịch thất bại')
+            } finally {
+                isReschedulingV2.value = false
+            }
+        }
+
+        const onQuickScoreSavedV2 = () => {
+            showSessionScoreModal.value = false
+            selectedSessionMatch.value = null
+            emit('refresh-data')
+        }
+
+        watch(
+            () => [props.data?.id, props.data?.match_format, props.data?.participants?.length],
+            ([id]) => {
+                if (id && !props.data?.match_format) {
+                    loadSchedulePreviewV2('partner_rotation')
+                }
+            },
+            { immediate: true }
+        )
         const selectedFormat = ref('')
         const isConfirmingFormat = ref(false)
         const isLoadingPartnerMatches = ref(false)
@@ -1158,7 +1205,11 @@ watch(() => props.data?.match_format, async (newFormat, oldFormat) => {
             // Match Suggestion
             showMatchSuggestionModal,
             onMatchSuggestionAccepted,
-            MATCH_FORMAT,
+            schedulePreview,
+            isReschedulingV2,
+            loadSchedulePreviewV2,
+            handleRescheduleRemainingV2,
+            onQuickScoreSavedV2,
         }
     }
 }

@@ -53,6 +53,13 @@ class ListMiniTournamentResource extends JsonResource
                 : null,
             'status' => $this->status,
             'status_text' => $this->status_text,
+            'lifecycle_status' => $this->lifecycle_status ?? match ((int) $this->status) {
+                MiniTournament::STATUS_DRAFT => MiniTournament::LIFECYCLE_DRAFT,
+                MiniTournament::STATUS_CLOSED => MiniTournament::LIFECYCLE_CLOSED,
+                MiniTournament::STATUS_CANCELLED => MiniTournament::LIFECYCLE_CANCELLED,
+                default => MiniTournament::LIFECYCLE_PUBLISHED,
+            },
+            'pending_counts' => $this->resource instanceof MiniTournament ? $this->resource->pending_counts : null,
             'is_completed' => in_array((int) $this->status, [MiniTournament::STATUS_CLOSED, MiniTournament::STATUS_CANCELLED], true),
             'has_fee' => $this->has_fee,
             'fee_amount' => $this->fee_amount,

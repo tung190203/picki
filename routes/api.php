@@ -81,6 +81,11 @@ use App\Http\Controllers\MiniTournamentPaymentController;
 use App\Http\Controllers\MiniTournamentSearchController;
 use App\Http\Controllers\MiniTournamentStaffController;
 use App\Http\Controllers\MiniTournamentTemplateController;
+use App\Http\Controllers\MiniTournamentV2\MiniMatchV2Controller;
+use App\Http\Controllers\MiniTournamentV2\MiniParticipantCandidateController;
+use App\Http\Controllers\MiniTournamentV2\MiniParticipantV2Controller;
+use App\Http\Controllers\MiniTournamentV2\MiniTournamentLedgerController;
+use App\Http\Controllers\MiniTournamentV2\MiniTournamentLifecycleController;
 use App\Http\Controllers\MlpMatchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParticipantController;
@@ -1019,6 +1024,61 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::post('/{id}/guests/{participantId}/guarantor-check-in', [GuestController::class, 'guarantorCheckIn']);
         Route::post('/{id}/guests/{participantId}/mark-check-in', [GuestController::class, 'markGuestCheckIn']);
         Route::post('/{id}/guests/{participantId}/mark-absent', [GuestController::class, 'markGuestAbsent']);
+
+        // Mini Tournament V2 — Đợt 1 (Tách 4 phần lưu riêng: Kèo, Người chơi, Sổ tiền/Hoàn tiền, Trận)
+        Route::middleware('idempotent')->group(function (): void {
+            // Nhóm A: Vòng đời, Chuỗi, Giao việc, Tách info/fee/branding
+            Route::patch('/{id}/info', [MiniTournamentLifecycleController::class, 'updateInfo'])->whereNumber('id');
+            Route::patch('/{id}/fee', [MiniTournamentLifecycleController::class, 'updateFee'])->whereNumber('id');
+            Route::patch('/{id}/branding', [MiniTournamentLifecycleController::class, 'updateBranding'])->whereNumber('id');
+            Route::post('/{id}/publish', [MiniTournamentLifecycleController::class, 'publish'])->whereNumber('id');
+            Route::post('/{id}/unpublish', [MiniTournamentLifecycleController::class, 'unpublish'])->whereNumber('id');
+            Route::post('/{id}/close-session', [MiniTournamentLifecycleController::class, 'closeSession'])->whereNumber('id');
+            Route::post('/{id}/close', [MiniTournamentLifecycleController::class, 'closeSession'])->whereNumber('id');
+            Route::post('/{id}/reopen-session', [MiniTournamentLifecycleController::class, 'reopenSession'])->whereNumber('id');
+            Route::post('/{id}/reopen', [MiniTournamentLifecycleController::class, 'reopenSession'])->whereNumber('id');
+            Route::post('/{id}/cancel', [MiniTournamentLifecycleController::class, 'cancel'])->whereNumber('id');
+            Route::patch('/{id}/delegation', [MiniTournamentLifecycleController::class, 'updateDelegation'])->whereNumber('id');
+            Route::patch('/{id}/settings', [MiniTournamentLifecycleController::class, 'updateSettings'])->whereNumber('id');
+
+            // Nhóm B: Người chơi, Dự bị, Có mặt, Rời kèo, Batch Guests & Hoàn tác
+            Route::post('/{id}/leave', [MiniParticipantV2Controller::class, 'leave'])->whereNumber('id');
+            Route::post('/{id}/withdraw', [MiniParticipantV2Controller::class, 'withdraw'])->whereNumber('id');
+            Route::post('/{id}/guests/batch', [MiniParticipantV2Controller::class, 'batchAddGuests'])->whereNumber('id');
+            Route::post('/{id}/participants/batch-action', [MiniParticipantV2Controller::class, 'batchAction'])->whereNumber('id');
+            Route::post('/{id}/participants/undo', [MiniParticipantV2Controller::class, 'undo'])->whereNumber('id');
+            Route::post('/{id}/participants/{pid}/promote', [MiniParticipantV2Controller::class, 'promote'])->whereNumber(['id', 'pid']);
+            Route::post('/{id}/participants/{pid}/admit', [MiniParticipantV2Controller::class, 'promote'])->whereNumber(['id', 'pid']);
+            Route::patch('/{id}/participants/{pid}/attendance', [MiniParticipantV2Controller::class, 'updateAttendance'])->whereNumber(['id', 'pid']);
+            Route::patch('/{id}/participants/{pid}/event-profile', [MiniParticipantV2Controller::class, 'updateEventProfile'])->whereNumber(['id', 'pid']);
+            Route::delete('/{id}/participants/{pid}', [MiniParticipantV2Controller::class, 'remove'])->whereNumber(['id', 'pid']);
+
+            // Nhóm C: Sổ tiền & Khoản hoàn độc lập (giữ nút Từ chối ảnh CK)
+            Route::post('/{id}/ledger/record-payment', [MiniTournamentLedgerController::class, 'recordPayment'])->whereNumber('id');
+            Route::post('/{id}/ledger/exempt', [MiniTournamentLedgerController::class, 'exempt'])->whereNumber('id');
+            Route::post('/{id}/ledger/revert-payment/{paymentId}', [MiniTournamentLedgerController::class, 'revertPayment'])->whereNumber(['id', 'paymentId']);
+            Route::post('/{id}/ledger/approve-transfer/{paymentId}', [MiniTournamentLedgerController::class, 'approveTransfer'])->whereNumber(['id', 'paymentId']);
+            Route::post('/{id}/ledger/reject-transfer/{paymentId}', [MiniTournamentLedgerController::class, 'rejectTransfer'])->whereNumber(['id', 'paymentId']);
+            Route::post('/{id}/ledger/approve-all-transfers', [MiniTournamentLedgerController::class, 'approveAllTransfers'])->whereNumber('id');
+            Route::post('/{id}/ledger/recalculate-split', [MiniTournamentLedgerController::class, 'recalculateSplit'])->whereNumber('id');
+            Route::post('/{id}/payments/reprice', [MiniTournamentLedgerController::class, 'recalculateSplit'])->whereNumber('id');
+            Route::post('/{id}/ledger/remind', [MiniTournamentLedgerController::class, 'remind'])->whereNumber('id');
+            Route::post('/{id}/ledger/share-to-chat', [MiniTournamentLedgerController::class, 'shareToChat'])->whereNumber('id');
+            Route::post('/{id}/payments/share-to-chat', [MiniTournamentLedgerController::class, 'shareToChat'])->whereNumber('id');
+            Route::patch('/{id}/refunds/{refundId}', [MiniTournamentLedgerController::class, 'resolveRefund'])->whereNumber(['id', 'refundId']);
+            Route::post('/{id}/refunds/{refundId}/resolve', [MiniTournamentLedgerController::class, 'resolveRefund'])->whereNumber(['id', 'refundId']);
+
+            // Nhóm D: Màn 5 (xem trước lịch), Màn 7 (save-v2 dùng participant_id), huỷ hàng loạt, hoàn tác
+            Route::post('/{id}/matches/save-v2', [MiniMatchV2Controller::class, 'saveMatch'])->whereNumber('id');
+            Route::post('/{id}/matches/batch-cancel', [MiniMatchV2Controller::class, 'batchCancel'])->whereNumber('id');
+            Route::post('/{id}/matches/undo', [MiniMatchV2Controller::class, 'undo'])->whereNumber('id');
+            Route::post('/{id}/reschedule-remaining', [MiniMatchV2Controller::class, 'rescheduleRemaining'])->whereNumber('id');
+        });
+
+        Route::post('/{id}/schedule/preview', [MiniMatchV2Controller::class, 'schedulePreview'])->whereNumber('id');
+        Route::get('/{id}/series', [MiniTournamentLifecycleController::class, 'series'])->whereNumber('id');
+        Route::get('/{id}/audit-logs', [MiniTournamentLifecycleController::class, 'auditLogs'])->whereNumber('id');
+        Route::get('/{id}/ledger', [MiniTournamentLedgerController::class, 'ledger'])->whereNumber('id');
     });
     // Tournament Templates
     Route::prefix('tournament-templates')->group(function (): void {
@@ -1036,6 +1096,7 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
     });
     // Mini Participant Routes
     Route::prefix('mini-participants')->group(function (): void {
+        Route::post('/candidates/{miniTournamentId}', [MiniParticipantCandidateController::class, 'candidates'])->whereNumber('miniTournamentId');
         Route::match(['get', 'post'], '/index/{miniTournamentId}', [MiniParticipantController::class, 'index']);
         Route::post('/join/{miniTournamentId}', [MiniParticipantController::class, 'join']);
         Route::post('/confirm/{participantId}', [MiniParticipantController::class, 'confirm']);
@@ -1066,6 +1127,14 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
         Route::post('/confirm-result/{matchId}', [MiniMatchController::class, 'confirmResult']);
         // Trình lọc trận đấu
         Route::match(['get', 'post'], '/list-match', [MiniMatchController::class, 'listMiniMatch']);
+
+        // Mini Match V2 — Đợt 1 (Chấm điểm linh hoạt, match_version, báo sai điểm, đổi người)
+        Route::middleware('idempotent')->group(function (): void {
+            Route::post('/{matchId}/score', [MiniMatchV2Controller::class, 'score'])->whereNumber('matchId');
+            Route::post('/{matchId}/report-score', [MiniMatchV2Controller::class, 'reportScore'])->whereNumber('matchId');
+            Route::post('/{matchId}/dispute', [MiniMatchV2Controller::class, 'reportScore'])->whereNumber('matchId');
+            Route::post('/{matchId}/swap-player', [MiniMatchV2Controller::class, 'swapPlayer'])->whereNumber('matchId');
+        });
     });
 
     Route::prefix('send-message')->group(function () {

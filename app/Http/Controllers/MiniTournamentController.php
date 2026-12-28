@@ -119,6 +119,26 @@ class MiniTournamentController extends Controller
         }
 
         $miniTournament = $this->tournamentService->createTournament($data, Auth::id());
+
+        // Spec v2: Tạo kèo xong công bố luôn mặc định (trừ khi client chủ động truyền publish_immediately=false hoặc lifecycle_status=draft)
+        $keepDraft = ($request->has('publish_immediately') && !$request->boolean('publish_immediately'))
+            || $request->input('lifecycle_status') === MiniTournament::LIFECYCLE_DRAFT;
+
+        if (!$keepDraft) {
+            if ($miniTournament->recurrence_series_id) {
+                MiniTournament::where('recurrence_series_id', $miniTournament->recurrence_series_id)
+                    ->update([
+                        'status' => MiniTournament::STATUS_OPEN,
+                        'lifecycle_status' => MiniTournament::LIFECYCLE_PUBLISHED,
+                    ]);
+            } else {
+                $miniTournament->update([
+                    'status' => MiniTournament::STATUS_OPEN,
+                    'lifecycle_status' => MiniTournament::LIFECYCLE_PUBLISHED,
+                ]);
+            }
+            $miniTournament->refresh();
+        }
         // Dùng syncWithoutDetaching để tránh lỗi trùng khi recurring tạo occurrence
         $miniTournament->staff()->syncWithoutDetaching([
             Auth::id() => ['role' => MiniTournamentStaff::ROLE_ORGANIZER],
@@ -337,6 +357,13 @@ class MiniTournamentController extends Controller
 
         if ($request->has('status')) {
             $query->where('status', $validated['status']);
+        } else {
+            // Ẩn kèo đã huỷ khỏi danh sách mặc định
+            $query->where('status', '!=', MiniTournament::STATUS_CANCELLED)
+                ->where(function ($q) {
+                    $q->whereNull('lifecycle_status')
+                        ->orWhere('lifecycle_status', '!=', MiniTournament::LIFECYCLE_CANCELLED);
+                });
         }
 
         // 🔥 keyword search (tên kèo + tên sân + địa chỉ sân)
@@ -392,6 +419,25 @@ class MiniTournamentController extends Controller
                                     ]);
                             });
                     });
+                }
+            });
+        }
+
+        // Spec v2 (opt-in via collapse_series=1): gom 1 chuỗi thành 1 thẻ (buổi gần nhất sắp tới)
+        if ($request->boolean('collapse_series')) {
+            $keepIds = (clone $query)
+                ->setEagerLoads([])
+                ->reorder()
+                ->select([DB::raw('MIN(mini_tournaments.id) as keep_id'), 'recurrence_series_id'])
+                ->whereNotNull('recurrence_series_id')
+                ->groupBy('recurrence_series_id')
+                ->pluck('keep_id')
+                ->all();
+
+            $query->where(function ($q) use ($keepIds) {
+                $q->whereNull('recurrence_series_id');
+                if (!empty($keepIds)) {
+                    $q->orWhereIn('mini_tournaments.id', $keepIds);
                 }
             });
         }

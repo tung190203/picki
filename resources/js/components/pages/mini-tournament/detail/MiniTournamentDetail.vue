@@ -1,7 +1,7 @@
 <template src="./MiniTournamentDetail.html"></template>
 
 <script>
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import { ArrowTrendingUpIcon, ChevronRightIcon, LinkIcon, LockClosedIcon, LockOpenIcon, PaperAirplaneIcon, PhotoIcon, QrCodeIcon } from '@heroicons/vue/24/solid'
 import {
     CalendarDaysIcon,
@@ -44,6 +44,20 @@ import ChatFormMiniTournament from '@/components/organisms/ChatFormMiniTournamen
 import PromotionModal from '@/components/organisms/PromotionModal.vue'
 import MiniTournamentPaymentModal from '@/components/pages/mini-tournament/partials/MiniTournamentPaymentModal.vue'
 import MiniTournamentSubmitReceiptModal from '@/components/pages/mini-tournament/partials/MiniTournamentSubmitReceiptModal.vue'
+import MiniTournamentLedgerModal from '@/components/pages/mini-tournament/partials/MiniTournamentLedgerModal.vue'
+import MiniTournamentCandidatesModal from '@/components/pages/mini-tournament/partials/MiniTournamentCandidatesModal.vue'
+import MiniTournamentCancelScopeModal from '@/components/pages/mini-tournament/partials/MiniTournamentCancelScopeModal.vue'
+import {
+    publishMiniV2,
+    unpublishMiniV2,
+    closeMiniSessionV2,
+    reopenMiniSessionV2,
+    updateMiniSettingsV2,
+    admitParticipantV2,
+    undoParticipantActionV2,
+    leaveMiniV2,
+    withdrawMiniV2,
+} from '@/service/miniTournamentV2.js'
 import AddGuestModal from '@/components/pages/mini-tournament/partials/AddGuestModal.vue'
 import MemberActionModal from '@/components/molecules/MemberActionModal.vue'
 import UploadAvatarModal from '@/components/molecules/UploadAvatarModal.vue'
@@ -90,6 +104,9 @@ export default {
         PromotionModal,
         MiniTournamentPaymentModal,
         MiniTournamentSubmitReceiptModal,
+        MiniTournamentLedgerModal,
+        MiniTournamentCandidatesModal,
+        MiniTournamentCancelScopeModal,
         AddGuestModal,
         MegaphoneIcon,
         MemberActionModal,
@@ -136,6 +153,104 @@ export default {
         const showShareCardModal = ref(false)
         const showUploadAvatarModal = ref(false)
         const selectedMemberForAvatar = ref(null)
+
+        // V2 UI state
+        const showLedgerV2Modal = ref(false)
+        const showCandidatesV2Modal = ref(false)
+        const showCancelScopeV2Modal = ref(false)
+        const v2Busy = ref(false)
+        const undoState = ref(null)
+        let undoTimer = null
+
+        const triggerUndoBar = (token, label) => {
+            if (!token) return
+            undoState.value = { token, label }
+            if (undoTimer) clearTimeout(undoTimer)
+            undoTimer = setTimeout(() => { undoState.value = null }, 7000)
+        }
+
+        const lifecycleBadge = computed(() => {
+            const st = mini.value?.lifecycle_status
+            const map = {
+                draft: { label: 'Nháp', cls: 'bg-gray-200 text-gray-700' },
+                published: { label: 'Đã công bố', cls: 'bg-blue-100 text-blue-700' },
+                playing: { label: 'Đang chơi', cls: 'bg-emerald-100 text-emerald-700' },
+                closed: { label: 'Đã chốt buổi', cls: 'bg-slate-200 text-slate-800' },
+                cancelled: { label: 'Đã huỷ', cls: 'bg-red-100 text-red-700' },
+            }
+            return map[st] || null
+        })
+
+        const waitlistParticipants = computed(() =>
+            (mini.value?.participants || [])
+                .filter((p) => p.slot_status === 'waitlist')
+                .sort((a, b) => (a.waitlist_position || 999) - (b.waitlist_position || 999))
+        )
+
+        const runV2 = async (fn, successMsg) => {
+            v2Busy.value = true
+            try {
+                const res = await fn()
+                if (successMsg) toast.success(successMsg)
+                await detailMiniTournament(id)
+                return res
+            } catch (err) {
+                toast.error(err?.response?.data?.message || 'Thao tác thất bại')
+            } finally {
+                v2Busy.value = false
+            }
+        }
+
+        const handlePublishV2 = () => runV2(() => publishMiniV2(id), 'Đã công bố kèo đấu')
+        const handleUnpublishV2 = () => runV2(() => unpublishMiniV2(id), 'Đã chuyển kèo về nháp')
+        const handleCloseSessionV2 = () => {
+            if (!window.confirm('Chốt buổi sẽ bỏ các trận chưa đấu và gửi BXH vào Chat. Tiếp tục?')) return
+            runV2(() => closeMiniSessionV2(id), 'Đã chốt buổi thành công')
+        }
+        const handleReopenSessionV2 = () => runV2(() => reopenMiniSessionV2(id), 'Đã mở lại buổi chơi')
+        const handleToggleInviteAutoJoin = (val) =>
+            runV2(() => updateMiniSettingsV2(id, { invite_auto_join: val }), val ? 'Đã bật: Mời là vào kèo luôn' : 'Đã tắt: Mời là vào kèo luôn')
+        const handleAdmitWaitlist = (pid) =>
+            runV2(() => admitParticipantV2(id, pid), 'Đã đưa người dự bị vào chính thức')
+        const handleLeaveV2 = () => {
+            if (!window.confirm('Bạn có chắc muốn rời kèo đấu này?')) return
+            runV2(() => leaveMiniV2(id), 'Bạn đã rời kèo thành công')
+        }
+        const handleWithdrawV2 = () => runV2(() => withdrawMiniV2(id), 'Đã rút yêu cầu tham gia')
+        const handleUndoParticipantV2 = async () => {
+            if (!undoState.value?.token) return
+            const token = undoState.value.token
+            undoState.value = null
+            await runV2(() => undoParticipantActionV2(id, token), 'Đã hoàn tác thành công')
+        }
+
+        // Realtime subscribe private-mini-tournament.{id}
+        const debouncedRealtimeReload = debounce(() => {
+            detailMiniTournament(id)
+        }, 500)
+
+        onMounted(() => {
+            if (window.Echo && id) {
+                try {
+                    window.Echo.private(`mini-tournament.${id}`).listen('.mini_tournament.updated', () => {
+                        debouncedRealtimeReload()
+                    })
+                } catch (e) {
+                    // Echo channel unavailable
+                }
+            }
+        })
+
+        onBeforeUnmount(() => {
+            if (undoTimer) clearTimeout(undoTimer)
+            if (window.Echo && id) {
+                try {
+                    window.Echo.leave(`mini-tournament.${id}`)
+                } catch (e) {
+                    // ignore
+                }
+            }
+        })
 
         const isDescriptionChanged = computed(() => {
             return descriptionModel.value !== mini.value.description;
@@ -1319,6 +1434,23 @@ export default {
             tournamentMaxPlayers: computed(() => mini.value?.max_players ?? null),
             tournamentId: computed(() => mini.value?.id ?? null),
             detailMiniTournament,
+            showLedgerV2Modal,
+            showCandidatesV2Modal,
+            showCancelScopeV2Modal,
+            v2Busy,
+            undoState,
+            triggerUndoBar,
+            lifecycleBadge,
+            waitlistParticipants,
+            handlePublishV2,
+            handleUnpublishV2,
+            handleCloseSessionV2,
+            handleReopenSessionV2,
+            handleToggleInviteAutoJoin,
+            handleAdmitWaitlist,
+            handleLeaveV2,
+            handleWithdrawV2,
+            handleUndoParticipantV2,
         }
     }
 }

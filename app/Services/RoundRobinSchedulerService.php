@@ -213,7 +213,7 @@ class RoundRobinSchedulerService
                 }
             }
 
-            if ($s1_sets === 0 && $s2_sets === 0) {
+            if ($match->results->isEmpty()) {
                 continue;
             }
 

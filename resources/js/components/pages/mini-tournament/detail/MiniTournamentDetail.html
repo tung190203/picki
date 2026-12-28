@@ -26,13 +26,132 @@
                 <Transition name="fade" mode="out-in">
                     <!-- Tab 1: Chi tiết -->
                     <div v-if="activeTab === 'detail'" key="detail">
-                        <!-- Title -->
-                        <div class="flex flex-wrap items-center gap-2 mb-4">
-                            <h3 class="font-semibold text-gray-900 text-[20px] break-words whitespace-normal min-w-0">
-                                {{ mini.name }}
-                            </h3>
-                            <LockClosedIcon v-if="mini.is_private" class="w-5 h-5" />
-                            <LockOpenIcon v-else class="w-5 h-5" />
+                        <!-- Title + V2 Lifecycle Status & Action Bar -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <h3 class="font-semibold text-gray-900 text-[20px] break-words whitespace-normal min-w-0">
+                                    {{ mini.name }}
+                                </h3>
+                                <LockClosedIcon v-if="mini.is_private" class="w-5 h-5" />
+                                <LockOpenIcon v-else class="w-5 h-5" />
+                                <span
+                                    v-if="lifecycleBadge"
+                                    class="px-2.5 py-0.5 text-xs font-semibold rounded-full"
+                                    :class="lifecycleBadge.cls"
+                                >
+                                    {{ lifecycleBadge.label }}
+                                </span>
+                            </div>
+                            <span
+                                v-if="isCreator && mini.pending_counts?.total > 0"
+                                class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800"
+                            >
+                                {{ mini.pending_counts.total }} việc chờ xử lý
+                            </span>
+                        </div>
+
+                        <!-- V2 Quick Controls Bar -->
+                        <div v-if="mini.id" class="flex flex-wrap items-center gap-2 mb-4 p-3 rounded-lg bg-gray-50 border border-gray-100">
+                            <template v-if="isCreator">
+                                <button
+                                    v-if="mini.lifecycle_status === 'draft'"
+                                    @click="handlePublishV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700"
+                                >
+                                    Công bố kèo
+                                </button>
+                                <button
+                                    v-if="mini.lifecycle_status === 'published'"
+                                    @click="handleUnpublishV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300"
+                                >
+                                    Chuyển về nháp
+                                </button>
+                                <button
+                                    v-if="['published', 'playing'].includes(mini.lifecycle_status)"
+                                    @click="handleCloseSessionV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                >
+                                    Chốt buổi
+                                </button>
+                                <button
+                                    v-if="mini.lifecycle_status === 'closed'"
+                                    @click="handleReopenSessionV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+                                >
+                                    Mở lại buổi
+                                </button>
+                                <button
+                                    @click="showLedgerV2Modal = true"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-gray-200 text-gray-800 hover:bg-gray-100"
+                                >
+                                    Sổ tiền & Hoàn tiền
+                                    <span v-if="(mini.pending_counts?.pending_transfers || 0) + (mini.pending_counts?.pending_refunds || 0) > 0" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-red-600 text-white">
+                                        {{ (mini.pending_counts?.pending_transfers || 0) + (mini.pending_counts?.pending_refunds || 0) }}
+                                    </span>
+                                </button>
+                                <button
+                                    @click="showCandidatesV2Modal = true"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-gray-200 text-gray-800 hover:bg-gray-100"
+                                >
+                                    Tìm người (Màn 3A)
+                                </button>
+                                <button
+                                    v-if="mini.lifecycle_status !== 'cancelled' && mini.lifecycle_status !== 'closed'"
+                                    @click="showCancelScopeV2Modal = true"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
+                                >
+                                    Huỷ kèo
+                                </button>
+                                <label class="flex items-center gap-1.5 text-xs text-gray-700 ml-auto cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        :checked="Boolean(mini.invite_auto_join)"
+                                        @change="handleToggleInviteAutoJoin($event.target.checked)"
+                                        class="rounded text-red-600"
+                                    />
+                                    Mời là vào kèo luôn
+                                </label>
+                            </template>
+                            <template v-else-if="currentParticipant">
+                                <button
+                                    v-if="currentParticipant.is_confirmed"
+                                    @click="handleLeaveV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
+                                >
+                                    Rời kèo
+                                </button>
+                                <button
+                                    v-else
+                                    @click="handleWithdrawV2"
+                                    :disabled="v2Busy"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200"
+                                >
+                                    Rút yêu cầu
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- Waitlist quick section (V2) -->
+                        <div v-if="isCreator && waitlistParticipants.length > 0" class="mb-4 p-3 rounded-lg bg-purple-50 border border-purple-200 space-y-2">
+                            <p class="text-xs font-bold text-purple-900">Danh sách dự bị ({{ waitlistParticipants.length }})</p>
+                            <div v-for="wp in waitlistParticipants" :key="wp.id" class="flex items-center justify-between text-xs bg-white px-3 py-2 rounded border border-purple-100">
+                                <span class="font-medium text-gray-800">
+                                    #{{ wp.waitlist_position || '-' }} {{ wp.user?.full_name || wp.user?.name || wp.guest_name }}
+                                </span>
+                                <button
+                                    @click="handleAdmitWaitlist(wp.id)"
+                                    :disabled="v2Busy"
+                                    class="px-2.5 py-1 text-xs font-semibold rounded bg-purple-600 text-white hover:bg-purple-700"
+                                >
+                                    Cho vào
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Time + Location -->
@@ -643,6 +762,42 @@
           :mini-tournament-id="id"
           @success="handleUploadAvatarSuccess"
       />
+
+      <!-- V2 Modals: Sổ tiền, Màn 3A Tìm người, Huỷ 3 phạm vi -->
+      <MiniTournamentLedgerModal
+          :isOpen="showLedgerV2Modal"
+          :miniTournamentId="id"
+          @close="showLedgerV2Modal = false"
+          @updated="() => detailMiniTournament(id)"
+      />
+      <MiniTournamentCandidatesModal
+          :isOpen="showCandidatesV2Modal"
+          :miniTournamentId="id"
+          :inviteAutoJoin="Boolean(mini?.invite_auto_join)"
+          @close="showCandidatesV2Modal = false"
+          @invited="() => detailMiniTournament(id)"
+      />
+      <MiniTournamentCancelScopeModal
+          :isOpen="showCancelScopeV2Modal"
+          :miniTournamentId="id"
+          :hasSeries="Boolean(mini?.recurrence_series_id)"
+          @close="showCancelScopeV2Modal = false"
+          @cancelled="() => detailMiniTournament(id)"
+      />
+
+      <!-- Floating Undo bar (6s) -->
+      <div
+          v-if="undoState"
+          class="fixed bottom-5 right-5 z-50 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs"
+      >
+          <span>{{ undoState.label }}</span>
+          <button
+              @click="handleUndoParticipantV2"
+              class="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 font-semibold text-white"
+          >
+              Hoàn tác
+          </button>
+      </div>
 
       <!-- Dialog xác nhận xóa tất cả -->
       <div v-if="showDeleteAllConfirm"

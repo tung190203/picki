@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\MiniParticipant;
+use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -65,6 +66,13 @@ class UserMiniTournamentResource extends JsonResource
             'end_time' => $this->end_time ? $this->end_time->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s') : null,
             'status' => $this->status,
             'status_text' => $this->status_text,
+            'lifecycle_status' => $this->lifecycle_status ?? match ((int) $this->status) {
+                MiniTournament::STATUS_DRAFT => MiniTournament::LIFECYCLE_DRAFT,
+                MiniTournament::STATUS_CLOSED => MiniTournament::LIFECYCLE_CLOSED,
+                MiniTournament::STATUS_CANCELLED => MiniTournament::LIFECYCLE_CANCELLED,
+                default => MiniTournament::LIFECYCLE_PUBLISHED,
+            },
+            'pending_counts' => $this->resource instanceof MiniTournament ? $this->resource->pending_counts : null,
             'is_completed' => $isCompleted,
             'is_creator' => (int) $this->created_by === $this->targetUserId,
 

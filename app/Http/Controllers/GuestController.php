@@ -145,10 +145,12 @@ class GuestController extends Controller
 
         // ─────────────────────────────────────────────────────────────────────────
         // CLB guest flow:
-        //  - club_id: tạo User.is_guest + ClubGuestProfile mới.
+        //  - Chỉ tạo ClubGuestProfile khi có club_id VÀ guest_scope !== 'event_only'
+        //    (nếu App gửi guest_scope='event_only' thì chỉ lưu trong kèo, không tạo thành viên ảo CLB).
         // ─────────────────────────────────────────────────────────────────────────
         $createdClubGuestProfileId = null;
-        if (!empty($data['club_id'])) {
+        $guestScope = (string) $request->input('guest_scope', 'club');
+        if (!empty($data['club_id']) && $guestScope !== 'event_only') {
             $club = Club::findOrFail($data['club_id']);
             if (!$club->canManage(auth()->id())) {
                 return ResponseHelper::error('Bạn không có quyền tạo CLB guest cho club này', 403);

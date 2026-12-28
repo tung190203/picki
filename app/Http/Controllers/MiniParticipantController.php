@@ -118,13 +118,23 @@ class MiniParticipantController extends Controller
             $paymentStatus = PaymentStatusEnum::CONFIRMED;
         }
 
-        $isConfirmed = $miniTournament->auto_approve && !$miniTournament->is_private;
+        $isAutoJoin = $miniTournament->auto_approve && !$miniTournament->is_private;
+        $isFull = $this->isFull($miniTournament);
+        $isConfirmed = $isAutoJoin && !$isFull;
+        $slotStatus = $isConfirmed
+            ? MiniParticipant::SLOT_CONFIRMED
+            : ($isAutoJoin && $isFull ? MiniParticipant::SLOT_WAITLIST : MiniParticipant::SLOT_PENDING);
+        $waitlistPos = $slotStatus === MiniParticipant::SLOT_WAITLIST
+            ? $this->nextWaitlistPosition($miniTournament)
+            : null;
 
-        $participant = DB::transaction(function () use ($tournamentId, $miniTournament, $isConfirmed, $paymentStatus, $currentUser) {
+        $participant = DB::transaction(function () use ($tournamentId, $miniTournament, $isConfirmed, $slotStatus, $waitlistPos, $paymentStatus, $currentUser) {
             $participant = MiniParticipant::create([
                 'mini_tournament_id' => $tournamentId,
                 'user_id' => $currentUser->id,
                 'is_confirmed' => $isConfirmed,
+                'slot_status' => $slotStatus,
+                'waitlist_position' => $waitlistPos,
                 'is_invited' => false,
                 'payment_status' => $paymentStatus,
             ]);
@@ -259,6 +269,9 @@ class MiniParticipantController extends Controller
 
         $invited = [];
         $failed = [];
+        $joinedUserIds = [];
+        $waitlistedUserIds = [];
+        $invitedUserIds = [];
 
         foreach ($userIds as $userId) {
             if (in_array($userId, $allExcluded)) {
@@ -277,16 +290,38 @@ class MiniParticipantController extends Controller
                 }
 
                 $isSuperAdmin = Auth::user()?->is_super_admin ?? false;
+                $inviteAutoJoin = (bool) ($miniTournament->invite_auto_join ?? false);
+                $canAutoJoin = !$isInviteAround && ($isSuperAdmin || ($inviteAutoJoin && $this->isAcquaintance($miniTournament, (int) Auth::id(), (int) $userId)));
+
+                $isConfirmed = false;
+                $slotStatus = MiniParticipant::SLOT_INVITED;
+                $waitlistPos = null;
+
+                if ($canAutoJoin) {
+                    if ($this->isFull($miniTournament)) {
+                        $slotStatus = MiniParticipant::SLOT_WAITLIST;
+                        $waitlistPos = $this->nextWaitlistPosition($miniTournament);
+                        $waitlistedUserIds[] = (int) $userId;
+                    } else {
+                        $isConfirmed = true;
+                        $slotStatus = MiniParticipant::SLOT_CONFIRMED;
+                        $joinedUserIds[] = (int) $userId;
+                    }
+                } else {
+                    $invitedUserIds[] = (int) $userId;
+                }
 
                 // Nếu user này là is_guest=true (từ club_guest_profile) → set is_guest + snapshot name/avatar
                 $isGuestUser = User::where('id', $userId)->where('is_guest', true)->exists();
 
                 $participantData = [
                     'user_id' => $userId,
-                    'is_confirmed' => $isSuperAdmin && !$isInviteAround,
+                    'is_confirmed' => $isConfirmed,
+                    'slot_status' => $slotStatus,
+                    'waitlist_position' => $waitlistPos,
                     'is_invited' => true,
                     'invited_by' => Auth::id(),
-                    'self_confirmed' => !$isSuperAdmin || $isInviteAround,
+                    'self_confirmed' => !$canAutoJoin,
                     'payment_status' => $paymentStatus,
                 ];
                 if ($isGuestUser) {
@@ -350,6 +385,9 @@ class MiniParticipantController extends Controller
             'failed' => $failed,
             'invited_count' => count($invited),
             'failed_count' => count($failed),
+            'joined_user_ids' => $joinedUserIds,
+            'waitlisted_user_ids' => $waitlistedUserIds,
+            'invited_user_ids' => $invitedUserIds,
         ], $message, empty($failed) ? 201 : 207);
     }
 
@@ -371,7 +409,20 @@ class MiniParticipantController extends Controller
             );
         }
 
-        $this->checkMaxPlayers($participant->miniTournament);
+        // Hết chỗ -> tự đẩy vào danh sách dự bị (waitlist)
+        if ($this->isFull($participant->miniTournament)) {
+            $pos = $this->nextWaitlistPosition($participant->miniTournament);
+            $participant->update([
+                'is_confirmed' => false,
+                'slot_status' => MiniParticipant::SLOT_WAITLIST,
+                'waitlist_position' => $pos,
+            ]);
+
+            return ResponseHelper::success(
+                new MiniParticipantResource($participant->fresh()->loadFullRelations()),
+                'Kèo đã đủ chỗ, người chơi đã được đưa vào danh sách dự bị #' . $pos
+            );
+        }
 
         // use_club_fund = true: CLB chi tiền → CONFIRMED, không tạo payment
         // Giữ nguyên CONFIRMED nếu đã xác nhận thanh toán trước khi duyệt tham gia / chấp nhận lời mời
@@ -379,6 +430,8 @@ class MiniParticipantController extends Controller
 
         $participant->update([
             'is_confirmed' => true,
+            'slot_status' => MiniParticipant::SLOT_CONFIRMED,
+            'waitlist_position' => null,
             'payment_status' => $paymentStatus,
         ]);
 
@@ -448,12 +501,25 @@ class MiniParticipantController extends Controller
         }
 
         $confirmed = [];
+        $waitlisted = [];
         $skipped = [];
 
-        DB::transaction(function () use ($participants, $miniTournament, &$confirmed, &$skipped) {
+        DB::transaction(function () use ($participants, $miniTournament, &$confirmed, &$waitlisted, &$skipped) {
             foreach ($participants as $participant) {
                 if ($participant->is_confirmed) {
                     $skipped[] = ['participant_id' => $participant->id, 'reason' => 'already_confirmed'];
+
+                    continue;
+                }
+
+                if ($this->isFull($miniTournament)) {
+                    $pos = $this->nextWaitlistPosition($miniTournament);
+                    $participant->update([
+                        'is_confirmed' => false,
+                        'slot_status' => MiniParticipant::SLOT_WAITLIST,
+                        'waitlist_position' => $pos,
+                    ]);
+                    $waitlisted[] = $participant;
 
                     continue;
                 }
@@ -462,6 +528,8 @@ class MiniParticipantController extends Controller
 
                 $participant->update([
                     'is_confirmed' => true,
+                    'slot_status' => MiniParticipant::SLOT_CONFIRMED,
+                    'waitlist_position' => null,
                     'payment_status' => $paymentStatus,
                 ]);
 
@@ -494,6 +562,7 @@ class MiniParticipantController extends Controller
 
         return ResponseHelper::success([
             'confirmed_count' => count($confirmed),
+            'waitlisted_count' => count($waitlisted),
             'skipped_count' => count($skipped),
             'skipped' => $skipped,
         ], 'Đã duyệt ' . count($confirmed) . ' người tham gia');
@@ -605,7 +674,20 @@ class MiniParticipantController extends Controller
             );
         }
 
-        $this->checkMaxPlayers($participant->miniTournament);
+        // Hết chỗ -> tự đẩy vào danh sách dự bị (waitlist)
+        if ($this->isFull($participant->miniTournament)) {
+            $pos = $this->nextWaitlistPosition($participant->miniTournament);
+            $participant->update([
+                'is_confirmed' => false,
+                'slot_status' => MiniParticipant::SLOT_WAITLIST,
+                'waitlist_position' => $pos,
+            ]);
+
+            return ResponseHelper::success(
+                new MiniParticipantResource($participant->fresh()->loadFullRelations()),
+                'Kèo đã đủ chỗ, người chơi đã được đưa vào danh sách dự bị #' . $pos
+            );
+        }
 
         // use_club_fund = true: CLB chi tiền → CONFIRMED, không tạo payment
         // Giữ nguyên CONFIRMED nếu đã xác nhận thanh toán trước khi duyệt tham gia / chấp nhận lời mời
@@ -613,6 +695,8 @@ class MiniParticipantController extends Controller
 
         $participant->update([
             'is_confirmed' => true,
+            'slot_status' => MiniParticipant::SLOT_CONFIRMED,
+            'waitlist_position' => null,
             'payment_status' => $paymentStatus,
         ]);
 
@@ -1175,6 +1259,63 @@ class MiniParticipantController extends Controller
      * Helpers
      * =====================
      */
+    private function isFull(MiniTournament $miniTournament): bool
+    {
+        if (!$miniTournament->max_players) {
+            return false;
+        }
+
+        $confirmed = $miniTournament->participants()
+            ->where('is_confirmed', true)
+            ->count();
+
+        return $confirmed >= (int) $miniTournament->max_players;
+    }
+
+    private function nextWaitlistPosition(MiniTournament $miniTournament): int
+    {
+        return ((int) ($miniTournament->participants()->max('waitlist_position') ?? 0)) + 1;
+    }
+
+    /**
+     * Người quen cho "Mời là vào kèo luôn": cùng CLB, bạn bè (mutual follow), hoặc đã từng chơi cùng kèo.
+     */
+    private function isAcquaintance(MiniTournament $tournament, int $inviterId, int $targetUserId): bool
+    {
+        if ($tournament->club_id) {
+            $inClub = DB::table('club_members')
+                ->where('club_id', $tournament->club_id)
+                ->where('user_id', $targetUserId)
+                ->where('membership_status', 'joined')
+                ->exists();
+            if ($inClub) {
+                return true;
+            }
+        }
+
+        $isFriend = DB::table('follows as f1')
+            ->join('follows as f2', function ($join) use ($inviterId, $targetUserId) {
+                $join->on('f1.user_id', '=', 'f2.followable_id')
+                    ->on('f1.followable_id', '=', 'f2.user_id')
+                    ->where('f1.followable_type', User::class)
+                    ->where('f2.followable_type', User::class)
+                    ->where('f1.user_id', $inviterId)
+                    ->where('f1.followable_id', $targetUserId);
+            })
+            ->exists();
+        if ($isFriend) {
+            return true;
+        }
+
+        return DB::table('mini_participants as mp1')
+            ->join('mini_participants as mp2', 'mp1.mini_tournament_id', '=', 'mp2.mini_tournament_id')
+            ->where('mp1.user_id', $inviterId)
+            ->where('mp2.user_id', $targetUserId)
+            ->where('mp2.is_confirmed', true)
+            ->where('mp1.mini_tournament_id', '!=', $tournament->id)
+            ->exists();
+    }
+
     private function checkMaxPlayers(MiniTournament $miniTournament)
     {
         if (!$miniTournament->max_players) {
@@ -1190,18 +1331,56 @@ class MiniParticipantController extends Controller
         }
     }
 
+    /**
+     * Gửi thông báo "Có người xin vào" — gộp trong cửa sổ 10 phút thành "N người xin vào kèo...".
+     */
     private function notifyOrganizersJoinRequest(MiniTournament $tournament, MiniParticipant $participant)
     {
         $organizers = $tournament->staff()
             ->wherePivot('role', MiniTournamentStaff::ROLE_ORGANIZER)
             ->get();
 
+        $windowStart = now()->subMinutes(10);
+
         foreach ($organizers as $organizer) {
-            if ($organizer->id !== Auth::id()) {
-                $organizer->notify(
-                    new MiniTournamentJoinRequestNotification($participant)
-                );
+            if ((int) $organizer->id === (int) Auth::id()) {
+                continue;
             }
+
+            $recent = DB::table('notifications')
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $organizer->id)
+                ->where('type', MiniTournamentJoinRequestNotification::class)
+                ->whereNull('read_at')
+                ->where('created_at', '>=', $windowStart)
+                ->orderByDesc('created_at')
+                ->get()
+                ->first(function ($row) use ($tournament) {
+                    $data = json_decode((string) $row->data, true);
+
+                    return isset($data['mini_tournament_id']) && (int) $data['mini_tournament_id'] === (int) $tournament->id;
+                });
+
+            if ($recent) {
+                $data = json_decode((string) $recent->data, true) ?: [];
+                $count = ((int) ($data['coalesced_count'] ?? 1)) + 1;
+                $data['coalesced_count'] = $count;
+                $data['message'] = "{$count} người xin vào kèo {$tournament->name}";
+                $data['target_tab'] = 'pending_requests';
+
+                DB::table('notifications')
+                    ->where('id', $recent->id)
+                    ->update([
+                        'data' => json_encode($data, JSON_UNESCAPED_UNICODE),
+                        'updated_at' => now(),
+                    ]);
+
+                continue;
+            }
+
+            $organizer->notify(
+                new MiniTournamentJoinRequestNotification($participant)
+            );
         }
     }
 
