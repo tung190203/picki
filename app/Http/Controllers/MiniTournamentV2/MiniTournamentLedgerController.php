@@ -815,6 +815,70 @@ class MiniTournamentLedgerController extends Controller
         ], 'Đã cập nhật khoản hoàn tiền');
     }
 
+    /**
+     * POST /api/mini-tournaments/{id}/ledger/undo
+     * Hoàn tác ghi nhận tiền trong cửa sổ 6s (TTL 15s) theo undo_token trả về từ record-payment.
+     */
+    public function undo(Request $request, int $id)
+    {
+        $tournament = MiniTournament::find($id);
+        if (!$tournament) {
+            return ResponseHelper::error('Kèo đấu không tồn tại', 404);
+        }
+
+        $actorId = (int) $request->user()->id;
+        if (!$this->canManageMoney($tournament, $actorId)) {
+            return ResponseHelper::error('Bạn không có quyền hoàn tác thao tác tiền', 403);
+        }
+
+        $validated = $request->validate([
+            'undo_token' => 'required|string',
+        ]);
+
+        $record = $this->undoService->consumeToken($tournament->id, $validated['undo_token']);
+        if (!$record || ($record['action'] ?? '') !== 'record_payment') {
+            return ResponseHelper::error('Mã hoàn tác đã hết hạn hoặc không hợp lệ', 410);
+        }
+
+        $revertedIds = [];
+
+        DB::transaction(function () use ($tournament, $record, &$revertedIds) {
+            foreach ($record['payload']['snapshots'] ?? [] as $snap) {
+                $payment = MiniParticipantPayment::where('mini_tournament_id', $tournament->id)
+                    ->find($snap['payment_id'] ?? 0);
+                if (!$payment) {
+                    continue;
+                }
+
+                if (empty($snap['existed'])) {
+                    $pid = $payment->participant_id;
+                    $payment->delete();
+                    if ($pid) {
+                        MiniParticipant::where('id', $pid)
+                            ->update(['payment_status' => PaymentStatusEnum::PENDING->value]);
+                    }
+                } else {
+                    $before = $snap['before'] ?? [];
+                    $payment->update($before);
+                    if ($payment->participant_id) {
+                        $statusVal = ($before['status'] ?? null) === MiniParticipantPayment::STATUS_CONFIRMED
+                            ? PaymentStatusEnum::CONFIRMED->value
+                            : PaymentStatusEnum::PENDING->value;
+                        MiniParticipant::where('id', $payment->participant_id)
+                            ->update(['payment_status' => $statusVal]);
+                    }
+                }
+                $revertedIds[] = $snap['payment_id'];
+            }
+        });
+
+        $this->broadcastTournamentUpdated($tournament->id, ['money']);
+
+        return ResponseHelper::success([
+            'reverted_payment_ids' => $revertedIds,
+        ], 'Hoàn tác ghi nhận thanh toán thành công');
+    }
+
     private function resolveCurrentFeePerPerson(MiniTournament $tournament, int $confirmedCount): int
     {
         if (!$tournament->has_fee) {
