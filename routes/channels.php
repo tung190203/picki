@@ -23,9 +23,7 @@ Broadcast::channel('mini-tournament.{tournamentId}', function ($user, $tournamen
         return false;
     }
 
-    $hasAccess = $tournament?->all_users->pluck('id')->contains($user->id);
-
-    return $hasAccess;
+    return $tournament->canView((int) $user->id);
 });
 
 Broadcast::channel('tournament.{tournamentId}', function ($user, $tournamentId) {

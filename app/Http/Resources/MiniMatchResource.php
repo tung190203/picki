@@ -88,6 +88,10 @@ class MiniMatchResource extends JsonResource
             'disable_scoring' => (bool) $this->disable_scoring,
             'team1_confirm' => (bool) $this->team1_confirm,
             'team2_confirm' => (bool) $this->team2_confirm,
+            'match_version' => (int) ($this->match_version ?? 1),
+            'score_reported_by' => $this->score_reported_by,
+            'score_reported_at' => $this->score_reported_at?->toIso8601String(),
+            'score_report_note' => $this->score_report_note,
             'is_extra_players' => self::$extraPlayerFlags[$this->id] ?? [],
         ];
     }

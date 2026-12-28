@@ -118,6 +118,8 @@ class StoreMiniTournamentRequest extends FormRequest
             'club_id' => 'nullable|integer|exists:clubs,id',
             'use_club_fund' => 'boolean',
             'creator_join' => 'boolean',
+            'publish_immediately' => 'sometimes|boolean',
+            'lifecycle_status' => 'sometimes|string|in:draft,published',
             'included_in_club_fund' => 'boolean',
 
             // Rating
@@ -213,18 +215,7 @@ class StoreMiniTournamentRequest extends FormRequest
             }
 
             // Only validate QR when user explicitly chose has_fee=true AND use_club_fund=false.
-            // If use_club_fund was not sent in the request at all, skip this check — the club
-            // may have a shared QR wallet that will be used by the controller/service.
-            // If use_club_fund=true, QR is not needed (club fund handles it).
-            // If use_cached_qr=true, skip this check — the controller will use latest_used_qr.
-            if ($this->boolean('has_fee') && $this->has('use_club_fund') && !$this->boolean('use_club_fund') && !$this->boolean('use_cached_qr') && !$this->getClubHasQrWallet()) {
-                $qrValue = $this->input('qr_code_url');
-                $qrFile = $this->file('qr_code_url');
-                $hasQrInput = $qrFile !== null || ($qrValue !== null && $qrValue !== '');
-                if (!$hasQrInput && !$this->filled('payment_account_id')) {
-                    $validator->errors()->add('qr_code_url', 'Kèo thu phí cần tải ảnh QR thanh toán. Nếu dùng quỹ CLB, vui lòng chọn CLB có ví với mã QR chung.');
-                }
-            }
+            // Spec v2: Thiếu QR không bao giờ chặn tạo kèo (chủ kèo có thể bổ sung sau).
 
             if ($this->boolean('use_club_fund') && $this->boolean('included_in_club_fund')) {
                 $validator->errors()->add('included_in_club_fund', 'Không thể chọn đồng thời "Quỹ chi" và "Thu vào quỹ chung CLB". Vui lòng chỉ chọn một trong hai.');
