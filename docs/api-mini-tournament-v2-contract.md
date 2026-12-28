@@ -1,0 +1,156 @@
+# Picki — API Contract Chốt Kèo Đấu v2 (Đợt 1 Backend)
+
+> **Ngày chốt:** 28/12/2026  
+> **Phạm vi đã chốt cùng PM & App:**
+> - **Bỏ Màn 6** (bảng sân, chọn số sân, giao người ghi điểm). Lịch thi đấu giữ danh sách theo vòng như bản hiện tại.
+> - **Giữ Màn 5** (xem trước lịch tính ở server) và **Màn 7** (chấm điểm nhanh, nhận mọi tỉ số kể cả hoà, chống ghi đè bằng `match_version`).
+> - **Giữ nguyên RBAC `Admin / BTC / Trọng tài`** (`MiniTournamentStaff`), không tách sang vai Giữ tiền / Điều phối riêng.
+> - **Giữ nút Từ chối ảnh chuyển khoản**, **Không tính điểm trình (`disable_scoring`)**, và **Xác nhận kết quả bằng QR**.
+> - **100% tương thích ngược:** Mọi API cũ vẫn hoạt động song song; bản App cũ không bị bắt buộc cập nhật ngay.
+
+---
+
+## 1. Quy ước chung
+
+- **Auth:** `Authorization: Bearer <token>` (`auth:api`).
+- **Chống gửi trùng (Idempotency):** Mọi API tạo/cập nhật/xác nhận dưới đây hỗ trợ header tùy chọn `Idempotency-Key: <uuid>` (TTL 24h theo `(user_id, idempotency_key, method, path)`). Khi gửi trùng, server trả lại đúng response gốc kèm header `X-Idempotent-Replay: true`.
+- **Hoàn tác (Undo 6 giây):** Các API hỗ trợ hoàn tác trả về `undo_token` và `undo_ttl_seconds: 15` (dư biên cho 6 giây UI).
+- **Realtime:**
+  - Kênh: `private-mini-tournament.{id}` (xác thực qua `/api/broadcasting/auth`, cho phép mọi user có quyền xem kèo `canView`).
+  - Sự kiện: `mini_tournament.updated` (phát bằng `toOthers()`, dựa trên header `X-Socket-ID` App/Web gửi lên).
+  - Payload:
+    ```json
+    {
+      "mini_tournament_id": 123,
+      "parts": ["tournament", "participants", "matches", "money"],
+      "match_id": null
+    }
+    ```
+
+---
+
+## 2. Field bổ sung trên Resource hiện có (Additive)
+
+### `MiniTournamentResource`, `ListMiniTournamentResource`, `UserMiniTournamentResource`
+- `lifecycle_status`: `"draft" | "published" | "playing" | "closed" | "cancelled"` (đồng bộ 2 chiều với `status` cũ `1/2/3/4`).
+- `started_at_actual`, `closed_at_actual`: thời điểm thật (`ISO-8601 GMT+7`).
+- `invite_auto_join`: `boolean` (*"Mời là vào kèo luôn"* cho người quen).
+- `branding`: `{ mode, preset, bg_color, cover_url, show_club_logo, show_sponsors }`.
+- `series_occurrence_index`, `is_series_customized`, `public_slug`.
+- `pending_counts`: `{ join_requests, pending_transfers, pending_refunds, waiting_confirm_matches, total }` (dùng cho badge tab và thẻ kèo ở Home).
+
+### `MiniParticipantResource`
+- `slot_status`: `"invited" | "pending" | "waitlist" | "confirmed" | "left"`.
+- `waitlist_position`: `int | null`.
+- `attendance_status`: `"not_arrived" | "arrived" | "late" | "absent" | "left_early"`.
+- `guest_scope`: `"event_only" | "club"`.
+- `match_tier`: `string | null` (tách khỏi `modified_score` — điểm trình riêng trong kèo).
+
+### `MiniMatchResource`
+- `match_version`: `int` (tăng +1 mỗi lần cập nhật điểm/đổi người).
+- `score_reported_by`, `score_reported_at`, `score_report_note`.
+
+---
+
+## 3. Danh sách Endpoint v2
+
+### Nhóm A — Kèo đấu, Vòng đời, Chuỗi & Audit
+| Method | Endpoint | Ghi chú |
+|---|---|---|
+| `PATCH` | `/api/mini-tournaments/{id}/info` | Sửa thông tin chung (`edit_scope: this_occurrence \| this_and_following \| entire_series`). **Không chặn vì thiếu QR.** Không cho giảm `max_players` dưới số người đang có chỗ. |
+| `PATCH` | `/api/mini-tournaments/{id}/fee` | Lưu cấu hình tiền riêng (`has_fee`, `fee_amount`, `auto_split_fee`, `qr_code_url`, `use_cached_qr`). Chưa có QR vẫn cho lưu. |
+| `PATCH` | `/api/mini-tournaments/{id}/branding` | Lưu ảnh bìa & nhận diện (`mode`, `preset`, `bg_color`, `cover_image` / `cover_url`, `show_club_logo`, `show_sponsors`). |
+| `POST` | `/api/mini-tournaments/{id}/publish` | Công bố kèo (`draft -> published`). Nếu là buổi đầu chuỗi → công bố cả chuỗi. Không chặn QR. |
+| `POST` | `/api/mini-tournaments/{id}/unpublish` | Huỷ công bố (`published -> draft`). Chặn khi `playing` / `closed`. |
+| `POST` | `/api/mini-tournaments/{id}/close` *(alias `/close-session`)* | Chốt buổi (`closed`), soft-delete trận chưa đấu, gửi BXH vào Chat. Chốt được kể cả còn người chưa đóng tiền. |
+| `POST` | `/api/mini-tournaments/{id}/reopen` *(alias `/reopen-session`)* | Mở lại buổi (`closed -> playing`). |
+| `POST` | `/api/mini-tournaments/{id}/cancel` | Huỷ kèo 3 phạm vi (`scope: this_occurrence \| this_and_following \| entire_series`). Huỷ được khi **0 trận xác nhận điểm**, tự sinh khoản hoàn cho người đã đóng tiền. |
+| `PATCH` | `/api/mini-tournaments/{id}/settings` | Lưu nhanh `auto_approve`, `invite_auto_join`. |
+| `GET` | `/api/mini-tournaments/{id}/series` | Danh sách tất cả các buổi trong cùng chuỗi. |
+| `GET` | `/api/mini-tournaments/{id}/audit-logs` | Nhật ký thay đổi của kèo (chỉ Admin/chủ kèo xem). |
+
+### Nhóm B — Người chơi, Màn 3A, Dự bị, Có mặt, Khách & Hoàn tác
+| Method | Endpoint | Ghi chú |
+|---|---|---|
+| `POST` | `/api/mini-participants/candidates/{id}` | **Màn 3A:** Tìm người sát theo kèo. Server tự lấy sân/CLB/lịch, gom 4 nhóm `previous_session`, `same_club`, `friends`, `near_court`, check `conflict` trùng giờ. |
+| `POST` | `/api/mini-tournaments/{id}/participants/batch-action` | `action: approve \| check_in \| remind_payment \| remove`, `participant_ids[]`. Trả `undo_token`. |
+| `POST` | `/api/mini-tournaments/{id}/participants/{pid}/admit` *(alias `/promote`)* | Đưa dự bị vào chính thức (tự tăng `max_players` +1 nếu đủ chỗ). |
+| `PATCH` | `/api/mini-tournaments/{id}/participants/{pid}/attendance` | `attendance_status: not_arrived \| arrived \| late \| absent \| left_early`. Vắng trước giờ chơi tự đẩy dự bị #1; vắng/về sớm khi đang chơi trả `suggest_reschedule: true`. |
+| `PATCH` | `/api/mini-tournaments/{id}/participants/{pid}/event-profile` | Sửa `modify_gender`, `modified_score`, `player_group`, `match_tier` riêng trong kèo. |
+| `DELETE` | `/api/mini-tournaments/{id}/participants/{pid}` | Xoá người (không xoá chủ kèo; nếu đã đóng tiền tự sinh Khoản hoàn; trả `undo_token`). |
+| `POST` | `/api/mini-tournaments/{id}/participants/undo` | Hoàn tác `approve | check_in | remove` theo `undo_token`. |
+| `POST` | `/api/mini-tournaments/{id}/leave` | Người chơi tự rời kèo (tự sinh Khoản hoàn nếu đã đóng tiền; đẩy dự bị #1 nếu trước giờ chơi). |
+| `POST` | `/api/mini-tournaments/{id}/withdraw` | Rút yêu cầu xin vào / lời mời đang chờ. |
+| `POST` | `/api/mini-tournaments/{id}/guests/batch` | Thêm nhiều khách 1 lượt (`guests: [{ name, phone, gender, estimated_level }]`, `guest_scope: event_only \| club`). `event_only` **không** tạo thành viên ảo trong CLB. |
+
+> **Lưu ý API cũ `POST /api/mini-tournaments/{id}/guests`:** Đã hỗ trợ thêm `guest_scope: "event_only"` — khi truyền giá trị này, BE sẽ **bỏ qua** việc tạo `ClubGuestProfile` ngay cả khi payload có `club_id`.
+
+### Nhóm C — Sổ tiền & Khoản hoàn độc lập
+| Method | Endpoint | Ghi chú |
+|---|---|---|
+| `GET` | `/api/mini-tournaments/{id}/ledger` | Sổ tiền tổng hợp: `summary` (`cash_total`, `transfer_total`, `total_held`, `missing_total`, `missing_count`, `pending_refund_total`, `split_suggestion`) + 4 danh sách `unpaid`, `pending_review`, `paid`, `refunds`. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/record-payment` | `participant_ids[]`, `payment_method: cash \| transfer`, `paid_by_user_id?`, `amount_paid?`. Trả `undo_token`. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/exempt` | Miễn phí cho `participant_ids[]`. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/revert-payment/{paymentId}` | Bỏ ghi nhận đã trả. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/approve-transfer/{paymentId}` | Duyệt ảnh CK (**idempotent** — duyệt lần 2 vẫn trả `200`, `already_confirmed: true`). |
+| `POST` | `/api/mini-tournaments/{id}/ledger/reject-transfer/{paymentId}` | **Từ chối** ảnh chuyển khoản (`admin_note?`). |
+| `POST` | `/api/mini-tournaments/{id}/ledger/approve-all-transfers` | Duyệt tất cả ảnh CK đang chờ. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/recalculate-split` *(alias `/payments/reprice`)* | Chia lại tiền sân tự động (làm tròn lên 1.000đ, giữ khoản đã trả, trả `balance_diff`). |
+| `POST` | `/api/mini-tournaments/{id}/ledger/remind` | Nhắc tiền (`participant_ids[]`), cooldown 12 tiếng, trả `"Đã nhắc lúc HH:mm"`. |
+| `POST` | `/api/mini-tournaments/{id}/ledger/share-to-chat` *(alias `/payments/share-to-chat`)* | Gửi tóm tắt sổ tiền vào Chat kèo. |
+| `PATCH` | `/api/mini-tournaments/{id}/refunds/{refundId}` *(alias `POST .../resolve`)* | `action: refunded \| kept`, `note?`. |
+
+### Nhóm D — Trận đấu (Màn 5 & Màn 7)
+| Method | Endpoint | Ghi chú |
+|---|---|---|
+| `POST` | `/api/mini-tournaments/{id}/schedule/preview` | **Màn 5:** Tính trước `rounds_count`, `matches_count`, `estimated_minutes` ở server. |
+| `POST` | `/api/mini-tournaments/{id}/matches/save-v2` | Tạo/cập nhật trận dùng **`participant_id`** (`team1: [pid1, pid2]`, `team2: [pid3, pid4]`), hỗ trợ `note`, `disable_scoring`, `action: draft \| confirm`, `version`, `sets`. |
+| `POST` | `/api/mini-matches/{matchId}/score` | **Màn 7:** `mode` (hoặc `action`): `draft \| confirm`, `sets: [{ set_number, team1_score, team2_score }]`, `match_version` (hoặc `version`), `force_overwrite`, `note`, `disable_scoring`. Nhận mọi tỉ số kể cả **hoà** (`is_draw: true`, BXH tính 1 trận, 1 hoà, hiệu số 0). Lệch version trả **409 `VERSION_CONFLICT`** kèm `current_match`. |
+| `POST` | `/api/mini-matches/{matchId}/dispute` *(alias `/report-score`)* | Báo sai điểm → `waiting_confirm` + gửi thông báo chủ kèo. |
+| `POST` | `/api/mini-matches/{matchId}/swap-player` | Đổi 1 người trong trận (`old_participant_id`, `new_participant_id`). |
+| `POST` | `/api/mini-tournaments/{id}/matches/batch-cancel` | Huỷ nhiều trận chưa xác nhận (SoftDelete + `undo_token`). |
+| `POST` | `/api/mini-tournaments/{id}/matches/undo` | Hoàn tác huỷ trận / xếp lại lịch theo `undo_token`. |
+| `POST` | `/api/mini-tournaments/{id}/reschedule-remaining` | Xếp lại các trận chưa đấu theo danh sách có mặt hiện tại, giữ nguyên trận đã xác nhận. |
+
+### Nhóm E — Cron tự động
+- `php artisan mini-tournaments:remind-unclosed` (chạy mỗi 15 phút): tìm kèo `lifecycle_status = playing` quá `end_time` 2 tiếng chưa chốt → gửi **1** thông báo nhắc chủ kèo (không tự chốt buổi).
+
+---
+
+## 4. Nâng cấp tương thích ngược trên API cũ (Mục 4.3 & 4.6)
+
+| Hạng mục | Endpoint | Hành vi mới (an toàn cho App cũ) |
+|---|---|---|
+| **Hết chỗ vào dự bị** | `POST /api/mini-participants/join/{id}`, `/confirm/{pid}`, `/confirm-all` | Khi số người đã duyệt >= `max_players`, tự chuyển sang `slot_status = "waitlist"` + đánh số `waitlist_position` thay vì báo lỗi đầy chỗ. `confirm-all` trả thêm `waitlisted_count`. |
+| **Mời vào luôn (`invite_auto_join`)** | `POST /api/mini-participants/invite/{id}` | Khi kèo bật `invite_auto_join = true` và người được mời là người quen (cùng CLB / bạn bè / từng chơi cùng), tự vào `confirmed` (hoặc `waitlist` nếu đủ chỗ). Response bổ sung `joined_user_ids`, `waitlisted_user_ids`, `invited_user_ids`. |
+| **Kèo riêng tư (`is_private`)** | `MiniTournamentResource` | Người ngoài (không có quyền `canView`) không nhận được `competition_location`, `participants`, `all_users`, `main_phone`, `sub_phone`, `zalo_link`. |
+| **Danh sách kèo (1 chuỗi 1 thẻ)** | `GET/POST /api/mini-tournaments/index` | Mặc định ẩn kèo `cancelled`. Truyền thêm **`collapse_series=1`** để gom các buổi cùng `recurrence_series_id` thành **1 thẻ duy nhất** (App cũ không truyền vẫn thấy đủ buổi). |
+| **Link chia sẻ kèo đã huỷ** | `GET /api/mini-tournaments/{id}` | Kèo công khai đã `cancelled` vẫn mở xem được bình thường (trả `lifecycle_status = "cancelled"`). |
+| **Tạo kèo không chặn QR & công bố luôn** | `POST /api/mini-tournaments/store`, `POST /api/clubs/{clubId}/mini-tournaments` | Bỏ hoàn toàn lỗi chặn thiếu `qr_code_url`. Tạo xong **mặc định công bố luôn** (`lifecycle_status = "published"`, `status = 2`); chỉ giữ nháp nếu truyền `publish_immediately: false` hoặc `lifecycle_status: "draft"`. |
+| **Gộp thông báo xin vào 10 phút** | `POST /api/mini-participants/join/{id}` | Nhiều người xin vào cùng 1 kèo trong vòng 10 phút sẽ gộp vào 1 thông báo chưa đọc (`coalesced_count`, message `"N người xin vào kèo..."`). |
+
+---
+
+## 5. Danh sách Endpoint cũ BỎ không dùng ở App/Web mới (Deprecated)
+
+> **Lưu ý:** Toàn bộ các endpoint dưới đây **vẫn được BE giữ chạy tạm** để bản App cũ trên store không bị gãy; chỉ xoá hẳn khi toàn bộ user đã nâng cấp. App mới & Web mới chuyển sang dùng endpoint thay thế tương ứng.
+
+| Nhóm | Endpoint cũ (BỎ ở App/Web mới) | Endpoint v2 thay thế |
+|---|---|---|
+| **Kèo & Chuỗi** | `POST /api/mini-tournaments/update/{id}`<br>`PUT/PATCH /api/clubs/{clubId}/mini-tournaments/{id}` | `PATCH /info`, `PATCH /fee`, `PATCH /branding`, `PATCH /settings`, `POST /publish`, `/unpublish`, `/close`, `/reopen` |
+| **Huỷ kèo / chuỗi** | `POST /api/mini-tournaments/delete/{id}`<br>`POST .../recurrence-series/cancel` | `POST /api/mini-tournaments/{id}/cancel` (gộp 3 phạm vi) |
+| **Điểm danh & Báo vắng** | `POST .../participants/{pid}/mark-check-in`, `/mark-absent`, `/mark-check-in-all`, `/mark-absent-all`<br>`POST /api/mini-participants/self/check-in/{id}`, `/self/absent/{id}`<br>`POST .../guests/{pid}/mark-check-in`, `/mark-absent`<br>`POST /api/mini-tournaments/{id}/mark-absent-player` | `PATCH /api/mini-tournaments/{id}/participants/{pid}/attendance` (5 trạng thái)<br>`POST /api/mini-tournaments/{id}/participants/batch-action` (`check_in`)<br>`POST /api/mini-tournaments/{id}/reschedule-remaining` |
+| **Sửa trình / giới tính** | `POST .../participants/{pid}/modify-score`, `/modify-gender` | `PATCH /api/mini-tournaments/{id}/participants/{pid}/event-profile` |
+| **Xoá người chơi** | `POST /api/mini-participants/delete/{pid}`<br>`POST /api/mini-participants/delete-all` | `DELETE /api/mini-tournaments/{id}/participants/{pid}`<br>`POST /api/mini-tournaments/{id}/participants/batch-action` (`remove`, tự hoàn tiền + có `undo_token`) |
+| **Thêm khách lẻ** | `POST /api/mini-tournaments/{id}/guests` *(chỉ giữ tương thích cũ)* | `POST /api/mini-tournaments/{id}/guests/batch` (nhiều khách 1 lượt, có `guest_scope: event_only \| club`) |
+| **Sổ tiền & Thanh toán** | `GET /api/mini-tournaments/{id}/payments`<br>`POST .../payments/{pid}/mark-paid`, `/mark-paid-all`<br>`POST .../payments/confirm/{pid}`, `/reject/{pid}`<br>`POST .../payments/remind/{pid}`, `/remind-all` | `GET /api/mini-tournaments/{id}/ledger`<br>`POST .../ledger/record-payment`, `/exempt`, `/revert-payment/{paymentId}`<br>`POST .../ledger/approve-transfer/{paymentId}`, `/approve-all-transfers`, `/reject-transfer/{paymentId}`<br>`POST .../ledger/remind` (cooldown 12h) |
+| **Trận đấu & Chấm điểm** | `POST /api/mini-matches/save/{id}`, `/store/{id}`, `/update/{matchId}`<br>`POST /api/mini-matches/add-set/{matchId}`, `DELETE .../delete-set/{matchId}/{set}`<br>`DELETE/POST /api/mini-matches/delete` | `POST /api/mini-tournaments/{id}/matches/save-v2` (dùng `participant_id`)<br>`POST /api/mini-matches/{matchId}/score` (nhận mọi tỉ số + hoà + `match_version`)<br>`POST /api/mini-tournaments/{id}/matches/batch-cancel` (có `undo_token`) |
+| **Đã bỏ theo chốt mới** | `GET/POST .../mini-matches/assigned-courts` *(bỏ Màn 6 — bảng sân)*<br>`PATCH /api/mini-tournaments/{id}/delegation` *(giữ Admin/BTC/Trọng tài)* | Không dùng nữa |
+
+### Endpoint cũ VẪN GIỮ DÙNG bình thường (không bỏ)
+- Tạo & xem kèo: `store`, `clubs/{clubId}/mini-tournaments`, `index`, `show`, `mini-tournament-templates`.
+- Tham gia & mời: `join`, `invite`, `confirm`, `confirm-all`, `accept`, `decline`, `delete-staff`.
+- Đóng tiền phía user: `pay`, `my-payment`.
+- Lịch đấu & BXH: `start-session`, `schedule`, `leaderboard`, `player-pairs`, `match-suggestions/generate|regenerate`, `generate-qr` & `confirm-result` (QR xác nhận điểm), `send-message/mini-tournament/*` (Chat).
+
+

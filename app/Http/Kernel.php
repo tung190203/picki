@@ -5,6 +5,7 @@ namespace App\Http;
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\DetectCrawlerMiddleware;
 use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\IdempotencyMiddleware;
 use App\Http\Middleware\ParsePutFormData;
 use App\Http\Middleware\PerformanceMonitoringMiddleware;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
@@ -104,5 +105,6 @@ class Kernel extends HttpKernel
         'super_admin' => SuperAdminMiddleware::class,
         'performance' => PerformanceMonitoringMiddleware::class,
         'turnstile' => ValidateTurnstile::class,
+        'idempotent' => IdempotencyMiddleware::class,
     ];
 }

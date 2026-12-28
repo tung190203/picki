@@ -96,6 +96,26 @@ class ClubMiniTournamentController extends Controller
         }
 
         $miniTournament = $this->tournamentService->createTournament($data, $userId);
+
+        // Spec v2: Tạo kèo xong công bố luôn mặc định (trừ khi client chủ động truyền publish_immediately=false hoặc lifecycle_status=draft)
+        $keepDraft = ($request->has('publish_immediately') && !$request->boolean('publish_immediately'))
+            || $request->input('lifecycle_status') === MiniTournament::LIFECYCLE_DRAFT;
+
+        if (!$keepDraft) {
+            if ($miniTournament->recurrence_series_id) {
+                MiniTournament::where('recurrence_series_id', $miniTournament->recurrence_series_id)
+                    ->update([
+                        'status' => MiniTournament::STATUS_OPEN,
+                        'lifecycle_status' => MiniTournament::LIFECYCLE_PUBLISHED,
+                    ]);
+            } else {
+                $miniTournament->update([
+                    'status' => MiniTournament::STATUS_OPEN,
+                    'lifecycle_status' => MiniTournament::LIFECYCLE_PUBLISHED,
+                ]);
+            }
+            $miniTournament->refresh();
+        }
         // Dùng syncWithoutDetaching để tránh lỗi trùng khi recurring tạo occurrence
         $miniTournament->staff()->syncWithoutDetaching([
             $userId => ['role' => MiniTournamentStaff::ROLE_ORGANIZER],

@@ -65,6 +65,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(180)
             ->runInBackground();
 
+        // === Nhắc chủ kèo chốt buổi sau 2 tiếng quá giờ kết thúc (không tự chốt) ===
+        $schedule->command('mini-tournaments:remind-unclosed')
+            ->everyFifteenMinutes()
+            ->withoutOverlapping(600)
+            ->runInBackground();
+
         // === Sync club_guests khi giải vừa đến start_time (mỗi 2 phút) ===
         $schedule->command('clubs:sync-guests-from-started-events --minutes=120')
             ->everyTwoMinutes()

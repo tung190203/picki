@@ -9,24 +9,49 @@ class MiniParticipantPayment extends Model
 {
     use HasFactory;
 
+    public const METHOD_CASH = 'cash';
+
+    public const METHOD_TRANSFER = 'transfer';
+
+    public const METHOD_EXEMPT = 'exempt';
+
     protected $fillable = [
         'mini_tournament_id',
         'participant_id',
         'user_id',
+        'paid_by_user_id',
         'amount',
+        'amount_due',
+        'amount_paid',
         'status',
+        'payment_method',
         'receipt_image',
         'note',
         'admin_note',
         'paid_at',
         'confirmed_at',
         'confirmed_by',
+        'recorded_by',
+        'reminded_at',
         'guest_ids',
     ];
 
     protected $casts = [
         'guest_ids' => 'array',
+        'amount_due' => 'integer',
+        'amount_paid' => 'integer',
+        'reminded_at' => 'datetime',
     ];
+
+    public function paidBy()
+    {
+        return $this->belongsTo(User::class, 'paid_by_user_id');
+    }
+
+    public function recorder()
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
 
     const PER_PAGE = 20;
 

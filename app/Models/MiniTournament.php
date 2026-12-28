@@ -72,21 +72,120 @@ class MiniTournament extends Model
         'scheduled_court_count',
         'is_session_started',
         'is_invited_around',
+        'lifecycle_status',
+        'started_at_actual',
+        'closed_at_actual',
+        'close_reminder_sent_at',
+        'invite_auto_join',
+        'scoring_mode',
+        'treasurer_user_id',
+        'coordinator_user_id',
+        'branding',
+        'series_occurrence_index',
+        'is_series_customized',
+        'public_slug',
     ];
 
     protected $casts = [
         'start_time' => 'datetime',
         'end_time' => 'datetime',
+        'started_at_actual' => 'datetime',
+        'closed_at_actual' => 'datetime',
+        'close_reminder_sent_at' => 'datetime',
         'auto_approve' => 'boolean',
+        'invite_auto_join' => 'boolean',
+        'is_series_customized' => 'boolean',
+        'branding' => 'array',
         'use_club_fund' => 'bool',
         'creator_join' => 'bool',
         'included_in_club_fund' => 'bool',
         'fee_amount' => 'integer',
         'enable_dupr' => 'bool',
         'scheduled_court_count' => 'integer',
+        'series_occurrence_index' => 'integer',
         'is_session_started' => 'boolean',
         'is_invited_around' => 'boolean',
     ];
+
+    public const LIFECYCLE_DRAFT = 'draft';
+
+    public const LIFECYCLE_PUBLISHED = 'published';
+
+    public const LIFECYCLE_PLAYING = 'playing';
+
+    public const LIFECYCLE_CLOSED = 'closed';
+
+    public const LIFECYCLE_CANCELLED = 'cancelled';
+
+    public const SCORING_MODE_OWNER_ONLY = 'owner_only';
+
+    public const SCORING_MODE_SINGLE_USER = 'single_user';
+
+    public const SCORING_MODE_CLUB_MEMBERS = 'club_members';
+
+    public function refunds()
+    {
+        return $this->hasMany(MiniTournamentRefund::class);
+    }
+
+    public function auditLogs()
+    {
+        return $this->hasMany(MiniTournamentAuditLog::class)->orderByDesc('created_at');
+    }
+
+    public function treasurer()
+    {
+        return $this->belongsTo(User::class, 'treasurer_user_id');
+    }
+
+    public function coordinator()
+    {
+        return $this->belongsTo(User::class, 'coordinator_user_id');
+    }
+
+    /**
+     * Số lượng việc đang chờ xử lý cho badge tab & thẻ kèo ở Home:
+     * xin vào, ảnh chuyển khoản chờ duyệt, khoản cần hoàn, trận chờ xác nhận.
+     */
+    public function getPendingCountsAttribute(): array
+    {
+        $joinRequests = $this->relationLoaded('participants')
+            ? $this->participants->filter(
+                fn ($p) => !$p->is_confirmed
+                    && !$p->is_invited
+                    && $p->declined_at === null
+                    && ($p->slot_status === null || $p->slot_status === MiniParticipant::SLOT_PENDING)
+            )->count()
+            : $this->participants()
+                ->where('is_confirmed', false)
+                ->where('is_invited', false)
+                ->whereNull('declined_at')
+                ->where(function ($q) {
+                    $q->whereNull('slot_status')
+                        ->orWhere('slot_status', MiniParticipant::SLOT_PENDING);
+                })
+                ->count();
+
+        $pendingTransfers = $this->payments()
+            ->where('status', MiniParticipantPayment::STATUS_PAID)
+            ->count();
+
+        $pendingRefunds = $this->refunds()
+            ->where('status', MiniTournamentRefund::STATUS_PENDING)
+            ->count();
+
+        $waitingConfirmMatches = $this->relationLoaded('matches')
+            ? $this->matches->where('status', MiniMatch::STATUS_WAITING_CONFIRM)->count()
+            : $this->matches()->where('status', MiniMatch::STATUS_WAITING_CONFIRM)->count();
+
+        return [
+            'join_requests' => $joinRequests,
+            'pending_transfers' => $pendingTransfers,
+            'pending_refunds' => $pendingRefunds,
+            'waiting_confirm_matches' => $waitingConfirmMatches,
+            'total' => $joinRequests + $pendingTransfers + $pendingRefunds + $waitingConfirmMatches,
+        ];
+    }
 
     const PER_PAGE = 15;
 

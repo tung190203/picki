@@ -4,11 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 
 class MiniMatch extends Model
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'mini_tournament_id',
@@ -30,6 +31,10 @@ class MiniMatch extends Model
         'disable_scoring',
         'team_1_score',
         'team_2_score',
+        'match_version',
+        'score_reported_by',
+        'score_reported_at',
+        'score_report_note',
     ];
 
     const PER_PAGE = 10;
@@ -48,6 +53,8 @@ class MiniMatch extends Model
         'disable_scoring' => 'boolean',
         'team_1_score' => 'integer',
         'team_2_score' => 'integer',
+        'match_version' => 'integer',
+        'score_reported_at' => 'datetime',
         'qualified_for_ranking' => 'boolean',
     ];
 

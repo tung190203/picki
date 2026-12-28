@@ -5,11 +5,36 @@ namespace App\Models;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 
 class MiniParticipant extends Model
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
+
+    public const SLOT_INVITED = 'invited';
+
+    public const SLOT_PENDING = 'pending';
+
+    public const SLOT_WAITLIST = 'waitlist';
+
+    public const SLOT_CONFIRMED = 'confirmed';
+
+    public const SLOT_LEFT = 'left';
+
+    public const ATTENDANCE_NOT_ARRIVED = 'not_arrived';
+
+    public const ATTENDANCE_ARRIVED = 'arrived';
+
+    public const ATTENDANCE_LATE = 'late';
+
+    public const ATTENDANCE_ABSENT = 'absent';
+
+    public const ATTENDANCE_LEFT_EARLY = 'left_early';
+
+    public const GUEST_SCOPE_EVENT_ONLY = 'event_only';
+
+    public const GUEST_SCOPE_CLUB = 'club';
 
     protected $fillable = [
         'mini_tournament_id',
@@ -42,6 +67,12 @@ class MiniParticipant extends Model
         'match_tier',
         'skip_next_round',
         'modified_avatar',
+        'slot_status',
+        'waitlist_position',
+        'attendance_status',
+        'guest_scope',
+        'guest_registered_via_web',
+        'device_fingerprint',
     ];
 
     protected $casts = [
@@ -49,6 +80,8 @@ class MiniParticipant extends Model
         'payment_status' => PaymentStatusEnum::class,
         'is_guest' => 'boolean',
         'is_absent' => 'boolean',
+        'guest_registered_via_web' => 'boolean',
+        'waitlist_position' => 'integer',
         'rating_before' => 'decimal:2',
         'rating_after' => 'decimal:2',
         'rank_before' => 'integer',

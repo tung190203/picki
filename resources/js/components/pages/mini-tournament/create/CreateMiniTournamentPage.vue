@@ -1968,9 +1968,7 @@ const validateForm = () => {
         if (!feeAmount.value || feeAmount.value <= 0) {
             errors.fee_amount = 'Vui lòng nhập số tiền tham gia.'
         }
-        if (!useClubFund.value && !qrCodeFile.value && !qrCodeImage.value && !useCachedQr.value) {
-            errors.qr_code = 'Vui lòng tải ảnh mã QR thanh toán hoặc chọn mã QR đã lưu.'
-        }
+        // Spec v2: Thiếu QR không chặn tạo kèo (chủ kèo có thể bổ sung sau)
     }
 
     formErrors.value = errors

@@ -155,6 +155,23 @@ class MiniTournamentResource extends JsonResource
 
             'status' => $this->status,
             'status_text' => $this->status_text,
+            'lifecycle_status' => $this->lifecycle_status ?? match ((int) $this->status) {
+                MiniTournament::STATUS_DRAFT => MiniTournament::LIFECYCLE_DRAFT,
+                MiniTournament::STATUS_CLOSED => MiniTournament::LIFECYCLE_CLOSED,
+                MiniTournament::STATUS_CANCELLED => MiniTournament::LIFECYCLE_CANCELLED,
+                default => MiniTournament::LIFECYCLE_PUBLISHED,
+            },
+            'started_at_actual' => $this->started_at_actual?->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s'),
+            'closed_at_actual' => $this->closed_at_actual?->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i:s'),
+            'invite_auto_join' => (bool) ($this->invite_auto_join ?? true),
+            'scoring_mode' => $this->scoring_mode ?? MiniTournament::SCORING_MODE_OWNER_ONLY,
+            'treasurer_user_id' => $this->treasurer_user_id,
+            'coordinator_user_id' => $this->coordinator_user_id,
+            'branding' => $this->branding,
+            'series_occurrence_index' => $this->series_occurrence_index,
+            'is_series_customized' => (bool) ($this->is_series_customized ?? false),
+            'public_slug' => $this->public_slug,
+            'pending_counts' => $model instanceof MiniTournament ? $model->pending_counts : null,
             'is_completed' => $this->is_completed,
 
             // Quyền sửa / xoá: đã hoàn thành → khoá cả hai; đã thu tiền hoặc
@@ -214,6 +231,16 @@ class MiniTournamentResource extends JsonResource
             $data['base_points'] = $this->base_points;
             $data['points_difference'] = $this->points_difference;
             $data['max_points'] = $this->max_points;
+        }
+
+        // Spec v2: Kèo riêng tư — người ngoài không nhận được tên sân, danh sách người chơi, SĐT/Zalo
+        if ($model instanceof MiniTournament && (bool) $model->is_private && !$model->canView($currentUserId)) {
+            $data['competition_location'] = null;
+            $data['participants'] = [];
+            $data['all_users'] = [];
+            $data['main_phone'] = null;
+            $data['sub_phone'] = null;
+            $data['zalo_link'] = null;
         }
 
         return $data;
