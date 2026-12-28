@@ -120,11 +120,12 @@ class MiniTournamentController extends Controller
 
         $miniTournament = $this->tournamentService->createTournament($data, Auth::id());
 
-        // Spec v2: Tạo kèo xong công bố luôn mặc định (trừ khi client chủ động truyền publish_immediately=false hoặc lifecycle_status=draft)
-        $keepDraft = ($request->has('publish_immediately') && !$request->boolean('publish_immediately'))
-            || $request->input('lifecycle_status') === MiniTournament::LIFECYCLE_DRAFT;
+        // Giữ nguyên logic cũ: status=1 thì vẫn là draft; chỉ công bố luôn khi client gửi publish_immediately=1, lifecycle_status=published hoặc status=2
+        $shouldPublish = $request->boolean('publish_immediately')
+            || $request->input('lifecycle_status') === MiniTournament::LIFECYCLE_PUBLISHED
+            || (int) $request->input('status') === MiniTournament::STATUS_OPEN;
 
-        if (!$keepDraft) {
+        if ($shouldPublish) {
             if ($miniTournament->recurrence_series_id) {
                 MiniTournament::where('recurrence_series_id', $miniTournament->recurrence_series_id)
                     ->update([
@@ -137,6 +138,12 @@ class MiniTournamentController extends Controller
                     'lifecycle_status' => MiniTournament::LIFECYCLE_PUBLISHED,
                 ]);
             }
+            $miniTournament->refresh();
+        } else {
+            $miniTournament->update([
+                'status' => MiniTournament::STATUS_DRAFT,
+                'lifecycle_status' => MiniTournament::LIFECYCLE_DRAFT,
+            ]);
             $miniTournament->refresh();
         }
         // Dùng syncWithoutDetaching để tránh lỗi trùng khi recurring tạo occurrence

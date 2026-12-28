@@ -795,6 +795,7 @@ class MiniMatchV2Controller extends Controller
             'team2' => 'required|array|min:1|max:2',
             'team2.*' => 'integer',
             'round_number' => 'sometimes|nullable|integer|min:1',
+            'court_number' => 'sometimes|nullable|integer|min:1|max:50',
             'note' => 'sometimes|nullable|string|max:500',
             'disable_scoring' => 'sometimes|boolean',
             'action' => 'sometimes|string|in:draft,confirm',
@@ -835,6 +836,7 @@ class MiniMatchV2Controller extends Controller
                     'team2_id' => $team2->id,
                     'participant1_id' => count($validated['team1']) === 1 ? $validated['team1'][0] : null,
                     'participant2_id' => count($validated['team2']) === 1 ? $validated['team2'][0] : null,
+                    'court_number' => array_key_exists('court_number', $validated) ? $validated['court_number'] : $match->court_number,
                     'note' => $validated['note'] ?? $match->note,
                     'disable_scoring' => array_key_exists('disable_scoring', $validated) ? (bool) $validated['disable_scoring'] : $match->disable_scoring,
                 ]);
@@ -847,6 +849,7 @@ class MiniMatchV2Controller extends Controller
                     'participant2_id' => count($validated['team2']) === 1 ? $validated['team2'][0] : null,
                     'status' => MiniMatch::STATUS_PENDING,
                     'round_number' => $validated['round_number'] ?? null,
+                    'court_number' => $validated['court_number'] ?? null,
                     'note' => $validated['note'] ?? null,
                     'disable_scoring' => (bool) ($validated['disable_scoring'] ?? false),
                     'is_bye' => false,
