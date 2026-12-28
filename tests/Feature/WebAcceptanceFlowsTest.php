@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PaymentStatusEnum;
 use App\Http\Resources\ListTournamentResource;
 use App\Http\Resources\MiniTournamentResource;
 use App\Http\Resources\UserResource;
@@ -9,6 +10,7 @@ use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\CompetitionLocation;
 use App\Models\Matches;
+use App\Models\MiniParticipant;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\Sport;
@@ -20,7 +22,9 @@ use App\Models\User;
 use App\Models\UserSport;
 use App\Models\UserSportScore;
 use App\Services\Chatbot\GeminiService;
+use App\Services\EventEditGuardService;
 use App\Services\MiniTournamentService;
+use App\Services\RoundRobinSchedulerService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -504,5 +508,116 @@ class WebAcceptanceFlowsTest extends TestCase
         $deletedCount = app(MiniTournamentService::class)->cancelRecurrenceSeries($seriesId, $organizer->id);
         $this->assertEquals(1, $deletedCount);
         $this->assertNull(MiniTournament::find($startedNoMatch->id));
+    }
+
+    public function test_mixed_1_set_11_points_win_by_2_max_15_and_point_diff_ranking_saves_cleanly(): void
+    {
+        $organizer = $this->makeUser('BTC Giai 1409');
+        $t = Tournament::create([
+            'name' => '[TEST] Giải Mẫu 1 Set Cách 2',
+            'sport_id' => $this->sport->id,
+            'start_date' => now()->addDay(),
+            'duration' => 1440,
+            'status' => Tournament::OPEN,
+            'participant' => 'team',
+            'player_per_team' => 2,
+            'max_team' => 8,
+            'created_by' => $organizer->id,
+        ]);
+        TournamentStaff::create([
+            'tournament_id' => $t->id,
+            'user_id' => $organizer->id,
+            'role' => TournamentStaff::ROLE_ORGANIZER,
+        ]);
+
+        for ($i = 1; $i <= 4; $i++) {
+            $this->makeTeam($t, "Đội {$i}", [$this->makeUser("VĐV {$i}A"), $this->makeUser("VĐV {$i}B")]);
+        }
+
+        $res = $this->actingAs($organizer, 'api')->postJson('/api/tournament-types/store', [
+            'tournament_id' => $t->id,
+            'format' => TournamentType::FORMAT_MIXED,
+            'num_legs' => 1,
+            'match_rules' => [[
+                'sets_per_match' => 1,
+                'points_to_win_set' => 11,
+                'winning_rule' => 2,
+                'max_points' => 15,
+                'serve_change_interval' => 0,
+            ]],
+            'format_specific_config' => [[
+                'seeding_rules' => [1, 2, 3],
+                'has_third_place_match' => true,
+                'advanced_to_next_round' => true,
+                'ranking' => [1, 4, 5, 2, 3],
+                'pool_stage' => [
+                    'number_competing_teams' => 2,
+                    'num_advancing_teams' => 1,
+                ],
+            ]],
+        ]);
+
+        $res->assertSuccessful();
+        $savedType = TournamentType::where('tournament_id', $t->id)->firstOrFail();
+        $this->assertEquals(1, (int) $savedType->match_rules[0]['sets_per_match']);
+        $this->assertEquals(2, (int) $savedType->match_rules[0]['winning_rule']);
+        $this->assertEquals(15, (int) $savedType->match_rules[0]['max_points']);
+        $this->assertEquals([1, 4, 5, 2, 3], $savedType->format_specific_config[0]['ranking']);
+    }
+
+    public function test_mini_tournament_edit_to_recurring_organizer_delete_and_leaderboard_without_payment(): void
+    {
+        $organizer = $this->makeUser('Chủ Kèo Mới');
+        $player = $this->makeUser('VĐV Chưa Đóng Tiền');
+        $location = $this->makeLocation();
+
+        $service = app(MiniTournamentService::class);
+        $mini = $service->createTournament([
+            'name' => '[TEST] Kèo Có Phí Mới Tạo',
+            'sport_id' => $this->sport->id,
+            'competition_location_id' => $location->id,
+            'start_time' => now()->addDays(2),
+            'duration' => 60,
+            'play_mode' => MiniTournament::PLAY_MODE_CASUAL,
+            'format' => MiniTournament::FORMAT_DOUBLE,
+            'max_players' => 8,
+            'has_fee' => true,
+            'fee_amount' => 100000,
+            'auto_split_fee' => false,
+            'use_club_fund' => false,
+            'qr_code_url' => 'https://example.com/qr.png',
+            'status' => MiniTournament::STATUS_DRAFT,
+        ], $organizer->id);
+
+        // Bug 2: Kèo có phí mới tạo (chỉ có payment tự động của admin) vẫn phải xóa được!
+        $guard = app(EventEditGuardService::class);
+        $this->assertFalse($guard->hasCollectedMoney($mini));
+        $this->assertFalse($guard->isDeletionLocked($mini));
+
+        // Bug 3: VĐV đã confirm tham gia nhưng payment_status = PENDING vẫn phải xuất hiện ở BXH kèo
+        MiniParticipant::create([
+            'mini_tournament_id' => $mini->id,
+            'user_id' => $player->id,
+            'is_confirmed' => true,
+            'is_absent' => false,
+            'payment_status' => PaymentStatusEnum::PENDING,
+        ]);
+        $lb = app(RoundRobinSchedulerService::class)->calculateLeaderboard($mini->id);
+        $lbUserIds = collect($lb['leaderboard'])->pluck('user_id')->all();
+        $this->assertContains($player->id, $lbUserIds);
+
+        // Bug 1: Kèo ban đầu không lặp lại -> edit thành có lặp lại -> sinh recurrence_series_id & hủy chuỗi được
+        $mini->update([
+            'recurring_schedule' => [
+                'period' => 'weekly',
+                'week_days' => [1],
+            ],
+        ]);
+        $service->ensureRecurrenceSeriesInitialized($mini, $organizer->id);
+        $mini->refresh();
+        $this->assertNotNull($mini->recurrence_series_id);
+
+        $deletedCount = $service->cancelRecurrenceSeries($mini->recurrence_series_id, $organizer->id);
+        $this->assertGreaterThanOrEqual(1, $deletedCount);
     }
 }

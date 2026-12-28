@@ -324,6 +324,7 @@ import { getMlpMatchDetail, saveMlpMatchGames, confirmMlpMatch } from '@/service
 const props = defineProps({
   matchId: { type: Number, required: true },
   canConfirm: { type: Boolean, default: true },
+  court: { type: [Number, String], default: null },
 });
 
 const emit = defineEmits(['saved', 'confirmed']);
@@ -474,11 +475,20 @@ const buildPayload = () => editableGames.value.map((g) => ({
   score_b: Number(g.score_b || 0),
 }));
 
+const buildMeta = () => {
+  const meta = {};
+  const courtNum = Number(props.court);
+  if (Number.isFinite(courtNum) && courtNum >= 1) {
+    meta.court = courtNum;
+  }
+  return meta;
+};
+
 const handleSave = async () => {
   saving.value = true;
   errorMsg.value = '';
   try {
-    const res = await saveMlpMatchGames(props.matchId, buildPayload());
+    const res = await saveMlpMatchGames(props.matchId, buildPayload(), buildMeta());
     hydrate(res);
     emit('saved', res);
   } catch (e) {
@@ -492,7 +502,7 @@ const handleConfirm = async () => {
   saving.value = true;
   errorMsg.value = '';
   try {
-    const res = await confirmMlpMatch(props.matchId, buildPayload());
+    const res = await confirmMlpMatch(props.matchId, buildPayload(), buildMeta());
     hydrate(res);
     emit('confirmed', res);
   } catch (e) {

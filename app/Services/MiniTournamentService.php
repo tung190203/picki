@@ -158,6 +158,25 @@ class MiniTournamentService
         return $miniTournament;
     }
 
+    /**
+     * Khởi tạo recurrence_series_id và sinh các kèo con nếu kèo ban đầu không lặp lại
+     * nhưng sau đó được cập nhật (edit) sang có lịch lặp lại.
+     */
+    public function ensureRecurrenceSeriesInitialized(MiniTournament $miniTournament, int $userId): void
+    {
+        if (!$miniTournament->isRecurring() || !empty($miniTournament->recurrence_series_id)) {
+            return;
+        }
+
+        $seriesId = Str::uuid()->toString();
+        $miniTournament->update([
+            'recurrence_series_id' => $seriesId,
+            'recurrence_series_cancelled_at' => null,
+        ]);
+
+        $this->createBatchOccurrencesForNewSeries($miniTournament->fresh(), $userId);
+    }
+
     public function generateOccurrenceStartTimesForPeriod(MiniTournament $tournament): array
     {
         $schedule = $tournament->getRecurringScheduleRaw();

@@ -646,6 +646,9 @@ class MiniTournamentController extends Controller
             Auth::user()->update(['latest_used_qr' => Auth::user()->latest_used_qr]);
         }
 
+        // Nếu kèo ban đầu không lặp lại, nay edit thành có lặp lại -> khởi tạo series & sinh kèo con
+        $this->tournamentService->ensureRecurrenceSeriesInitialized($miniTournament, Auth::id());
+
         $miniTournament = MiniTournament::withFullRelations()->findOrFail($miniTournament->id);
 
         MiniTournamentUpdated::dispatch($miniTournament);

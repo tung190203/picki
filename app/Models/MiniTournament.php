@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class MiniTournament extends Model
 {
@@ -654,7 +655,18 @@ class MiniTournament extends Model
             'matches',
         ])->withCount([
             // Số payment đã thu (paid/confirmed) — dùng cho EventEditGuardService.
-            'participantPayments as paid_payments_count' => fn ($q) => $q->whereIn('status', ['paid', 'confirmed']),
+            'participantPayments as paid_payments_count' => fn ($q) => $q
+                ->whereIn('status', ['paid', 'confirmed'])
+                ->where(function ($sub) {
+                    $sub->whereNull('user_id')
+                        ->orWhereNotExists(function ($staffSub) {
+                            $staffSub->select(DB::raw(1))
+                                ->from('mini_tournament_staff')
+                                ->whereColumn('mini_tournament_staff.mini_tournament_id', 'mini_participant_payments.mini_tournament_id')
+                                ->whereColumn('mini_tournament_staff.user_id', 'mini_participant_payments.user_id')
+                                ->where('mini_tournament_staff.role', MiniTournamentStaff::ROLE_ORGANIZER);
+                        });
+                }),
         ])->selectSub(
             // Số trận đã nhập.
             MiniMatch::query()->selectRaw('count(*)')->whereColumn('mini_matches.mini_tournament_id', 'mini_tournaments.id'),
