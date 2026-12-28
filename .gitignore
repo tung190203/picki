@@ -19,3 +19,5 @@ yarn-error.log
 /.idea
 /.vscode
 error_log
+key.txt
+*.p8

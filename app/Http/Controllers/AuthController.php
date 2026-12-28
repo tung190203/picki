@@ -21,6 +21,7 @@ use Firebase\JWT\JWT;
 use Google_Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -179,6 +180,9 @@ class AuthController extends Controller
         $user->save();
         DB::table('verification_codes')->where('type', $type)->where('identifier', $identifier)->delete();
 
+        // Ghi nhớ đã xác minh OTP trong 10 phút để cho phép gọi /auth/fill-password (dùng 1 lần)
+        Cache::put("otp_verified:fill_password:{$type}:{$identifier}", true, now()->addMinutes(10));
+
         $status = $user->password ? 'VERIFIED' : 'PASSWORD_PENDING';
 
         return ResponseHelper::success(['status_code' => $status], 'Xác minh thành công');
@@ -216,6 +220,15 @@ class AuthController extends Controller
         }
         if ($user->password) {
             return ResponseHelper::error('Người dùng đã có mật khẩu.', 400, ['status_code' => 'PASSWORD_EXISTS']);
+        }
+
+        $verifiedKey = "otp_verified:fill_password:{$type}:{$identifier}";
+        if (!Cache::pull($verifiedKey)) {
+            return ResponseHelper::error(
+                'Vui lòng xác minh mã OTP trước khi tạo mật khẩu.',
+                403,
+                ['status_code' => 'OTP_VERIFICATION_REQUIRED']
+            );
         }
 
         $user->password = $request->password;
@@ -290,6 +303,9 @@ class AuthController extends Controller
 
         DB::table('verification_codes')->where('type', 'email')->where('identifier', $email)->delete();
 
+        // Ghi nhớ email đã xác minh OTP trong 10 phút để cho phép gọi /auth/reset-password (dùng 1 lần)
+        Cache::put("otp_verified:reset_password:{$email}", true, now()->addMinutes(10));
+
         return ResponseHelper::success(['status_code' => 'VERIFIED'], 'Xác minh OTP thành công. Bạn có thể đặt lại mật khẩu.');
     }
 
@@ -334,9 +350,19 @@ class AuthController extends Controller
     public function resetPassword(Request $request)
     {
         $request->validate(['email' => 'required|email', 'password' => 'required|min:6|confirmed']);
-        $user = User::where('email', $request->email)->first();
+        $email = mb_strtolower(trim($request->email));
+        $user = User::where('email', $email)->first();
         if (!$user) {
             return ResponseHelper::error('Người dùng không tồn tại.', 404, ['status_code' => 'USER_NOT_FOUND']);
+        }
+
+        $verifiedKey = "otp_verified:reset_password:{$email}";
+        if (!Cache::pull($verifiedKey)) {
+            return ResponseHelper::error(
+                'Vui lòng xác minh mã OTP trước khi đặt lại mật khẩu.',
+                403,
+                ['status_code' => 'OTP_VERIFICATION_REQUIRED']
+            );
         }
 
         $user->password = $request->password;

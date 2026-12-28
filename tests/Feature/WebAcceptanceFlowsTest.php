@@ -620,4 +620,83 @@ class WebAcceptanceFlowsTest extends TestCase
         $deletedCount = $service->cancelRecurrenceSeries($mini->recurrence_series_id, $organizer->id);
         $this->assertGreaterThanOrEqual(1, $deletedCount);
     }
+
+    public function test_auth_reset_password_and_fill_password_require_verified_otp(): void
+    {
+        $email = 'sec_test_' . uniqid() . '@picki.test';
+        $user = $this->makeUser('Security User', $email);
+
+        // 1. reset-password KHÔNG có OTP -> bị chặn 403
+        $this->postJson('/api/auth/reset-password', [
+            'email' => $email,
+            'password' => 'hacked123',
+            'password_confirmation' => 'hacked123',
+        ])->assertStatus(403)
+            ->assertJsonPath('errors.status_code', 'OTP_VERIFICATION_REQUIRED');
+
+        // 2. Xác minh OTP hợp lệ -> reset-password thành công 200 -> gọi lại lần 2 bị chặn 403 (1 lần dùng)
+        DB::table('verification_codes')->insert([
+            'type' => 'email',
+            'identifier' => $email,
+            'otp' => '123456',
+            'expires_at' => now()->addMinutes(5),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/auth/verify-otp-password', [
+            'email' => $email,
+            'otp' => '123456',
+        ])->assertSuccessful();
+
+        $this->postJson('/api/auth/reset-password', [
+            'email' => $email,
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertSuccessful();
+
+        $this->postJson('/api/auth/reset-password', [
+            'email' => $email,
+            'password' => 'again123',
+            'password_confirmation' => 'again123',
+        ])->assertStatus(403);
+
+        // 3. fill-password KHÔNG có OTP -> bị chặn 403
+        $noPassEmail = 'nopass_' . uniqid() . '@picki.test';
+        $noPassUser = User::create([
+            'full_name' => 'No Pass User',
+            'email' => $noPassEmail,
+            'password' => null,
+            'gender' => 1,
+        ]);
+        DB::table('users')->where('id', $noPassUser->id)->update(['password' => null]);
+
+        $this->postJson('/api/auth/fill-password', [
+            'login' => $noPassEmail,
+            'password' => 'hacked123',
+            'password_confirmation' => 'hacked123',
+        ])->assertStatus(403)
+            ->assertJsonPath('errors.status_code', 'OTP_VERIFICATION_REQUIRED');
+
+        // 4. Xác minh OTP đăng ký -> fill-password thành công 200
+        DB::table('verification_codes')->insert([
+            'type' => 'email',
+            'identifier' => $noPassEmail,
+            'otp' => '654321',
+            'expires_at' => now()->addMinutes(5),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/auth/verify-otp', [
+            'login' => $noPassEmail,
+            'otp' => '654321',
+        ])->assertSuccessful();
+
+        $this->postJson('/api/auth/fill-password', [
+            'login' => $noPassEmail,
+            'password' => 'validpass123',
+            'password_confirmation' => 'validpass123',
+        ])->assertSuccessful();
+    }
 }
