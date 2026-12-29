@@ -133,6 +133,11 @@ class MiniTournament extends Model
         return $this->hasMany(MiniTournamentAuditLog::class)->orderByDesc('created_at');
     }
 
+    public function duties()
+    {
+        return $this->hasMany(MiniTournamentDuty::class);
+    }
+
     public function treasurer()
     {
         return $this->belongsTo(User::class, 'treasurer_user_id');

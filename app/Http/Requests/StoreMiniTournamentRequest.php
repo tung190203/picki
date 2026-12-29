@@ -120,6 +120,9 @@ class StoreMiniTournamentRequest extends FormRequest
             'creator_join' => 'boolean',
             'publish_immediately' => 'sometimes|boolean',
             'lifecycle_status' => 'sometimes|string|in:draft,published',
+            'invite_auto_join' => 'sometimes|boolean',
+            'recurrence_end_date' => 'sometimes|nullable|date',
+            'recurrence_count' => 'sometimes|nullable|integer|min:1|max:52',
             'included_in_club_fund' => 'boolean',
 
             // Rating

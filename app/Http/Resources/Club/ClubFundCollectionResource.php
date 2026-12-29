@@ -3,7 +3,7 @@
 namespace App\Http\Resources\Club;
 
 use App\Enums\ClubFundContributionStatus;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\UserListResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -43,14 +43,14 @@ class ClubFundCollectionResource extends JsonResource
                 $this->assigned_members_count
                 ?? ($this->relationLoaded('assignedMembers') ? $this->assignedMembers->count() : 0)
             ),
-            'creator' => new UserResource($this->whenLoaded('creator')),
+            'creator' => new UserListResource($this->whenLoaded('creator')),
             'contributions' => ClubFundContributionResource::collection($this->whenLoaded('contributions') ?? []),
             'pending_contributions' => $this->relationLoaded('contributions')
                 ? ClubFundContributionResource::collection(
                     $this->contributions->filter(fn ($c) => $c->status === ClubFundContributionStatus::Pending)->values()
                 )
                 : [],
-            'assigned_members' => UserResource::collection($this->whenLoaded('assignedMembers') ?? []),
+            'assigned_members' => UserListResource::collection($this->whenLoaded('assignedMembers') ?? []),
             'need_payment' => $this->when(isset($this->need_payment), (bool) $this->need_payment),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

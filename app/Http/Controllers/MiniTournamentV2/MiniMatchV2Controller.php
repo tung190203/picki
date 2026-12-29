@@ -69,6 +69,11 @@ class MiniMatchV2Controller extends Controller
             return ResponseHelper::error('Thiếu trường mode hoặc action (draft | confirm)', 422);
         }
 
+        // Trọng tài (referee) chỉ được chấm điểm nháp (draft), KHÔNG được xác nhận trận (confirm)
+        if ($mode === 'confirm' && !$this->canConfirmScore($tournament, $actorId)) {
+            return ResponseHelper::error('Trọng tài chỉ được chấm điểm tạm, không có quyền xác nhận trận đấu', 403);
+        }
+
         $clientVersion = isset($validated['match_version'])
             ? (int) $validated['match_version']
             : (isset($validated['version']) ? (int) $validated['version'] : null);
@@ -88,11 +93,17 @@ class MiniMatchV2Controller extends Controller
         }
 
         $wasCompleted = $match->status === MiniMatch::STATUS_COMPLETED;
+        $previousResultsSnapshot = $match->results->map(fn ($r) => $r->only([
+            'team_id', 'set_number', 'score', 'won_set', 'status',
+        ]))->values()->all();
         $before = [
             'status' => $match->status,
             'team_1_score' => $match->team_1_score,
             'team_2_score' => $match->team_2_score,
             'team_win_id' => $match->team_win_id,
+            'participant_win_id' => $match->participant_win_id,
+            'team1_confirm' => (bool) $match->team1_confirm,
+            'team2_confirm' => (bool) $match->team2_confirm,
             'match_version' => $currentVersion,
         ];
 
@@ -226,6 +237,15 @@ class MiniMatchV2Controller extends Controller
             ? $this->scheduler->calculateLeaderboard($tournament->id)
             : null;
 
+        $undoToken = null;
+        if ($mode === 'confirm') {
+            $undoToken = $this->undoService->createToken($tournament->id, $actorId, 'score_confirm', [
+                'match_id' => $match->id,
+                'before_match' => $before,
+                'before_results' => $previousResultsSnapshot,
+            ]);
+        }
+
         $this->broadcastTournamentUpdated($tournament->id, ['matches'], $match->id);
 
         return ResponseHelper::success([
@@ -233,6 +253,8 @@ class MiniMatchV2Controller extends Controller
             'match_version' => $match->fresh()->match_version,
             'is_draw' => $mode === 'confirm' && $match->fresh()->team_win_id === null && $match->fresh()->participant_win_id === null,
             'leaderboard' => $leaderboard,
+            'undo_token' => $undoToken,
+            'undo_ttl_seconds' => $undoToken ? MiniTournamentUndoService::TTL_SECONDS : null,
         ], $mode === 'confirm' ? 'Xác nhận tỉ số thành công' : 'Lưu tạm tỉ số thành công');
     }
 
@@ -536,12 +558,36 @@ class MiniMatchV2Controller extends Controller
                     }
                     $restoredIds[] = $m->id;
                 }
+            } elseif ($action === 'score_confirm') {
+                $mId = (int) ($payload['match_id'] ?? 0);
+                $m = MiniMatch::where('mini_tournament_id', $tournament->id)->find($mId);
+                if ($m) {
+                    $beforeMatch = $payload['before_match'] ?? [];
+                    $m->update([
+                        'status' => $beforeMatch['status'] ?? MiniMatch::STATUS_PENDING,
+                        'team_1_score' => $beforeMatch['team_1_score'] ?? null,
+                        'team_2_score' => $beforeMatch['team_2_score'] ?? null,
+                        'team_win_id' => $beforeMatch['team_win_id'] ?? null,
+                        'participant_win_id' => $beforeMatch['participant_win_id'] ?? null,
+                        'team1_confirm' => (bool) ($beforeMatch['team1_confirm'] ?? false),
+                        'team2_confirm' => (bool) ($beforeMatch['team2_confirm'] ?? false),
+                        'match_version' => ((int) ($m->match_version ?? 1)) + 1,
+                    ]);
+                    MiniMatchResult::where('mini_match_id', $m->id)->delete();
+                    foreach ($payload['before_results'] ?? [] as $r) {
+                        MiniMatchResult::create(array_merge($r, ['mini_match_id' => $m->id]));
+                    }
+                    $restoredIds[] = $m->id;
+                }
             }
         });
+
+        $this->broadcastTournamentUpdated($tournament->id, ['matches']);
 
         return ResponseHelper::success([
             'action' => $action,
             'restored_match_ids' => $restoredIds,
+            'leaderboard' => $action === 'score_confirm' ? $this->scheduler->calculateLeaderboard($tournament->id) : null,
         ], 'Hoàn tác trận đấu thành công');
     }
 
@@ -564,6 +610,9 @@ class MiniMatchV2Controller extends Controller
         $validated = $request->validate([
             'court_count' => 'sometimes|nullable|integer|min:1|max:50',
             'match_format' => 'sometimes|nullable|string|in:standard,partner_rotation,mixed_gender,rank_pairing',
+            'groups' => 'sometimes|array',
+            'excluded_participant_ids' => 'sometimes|array',
+            'excluded_participant_ids.*' => 'integer',
         ]);
 
         if (isset($validated['court_count'])) {
@@ -573,6 +622,18 @@ class MiniMatchV2Controller extends Controller
             $tournament->match_format = $validated['match_format'];
         }
         $tournament->save();
+
+        if (!empty($validated['groups'])) {
+            foreach ($validated['groups'] as $pid => $grp) {
+                if (in_array($grp, ['male', 'female', 'a', 'b'], true)) {
+                    MiniParticipant::where('mini_tournament_id', $tournament->id)
+                        ->where('id', (int) $pid)
+                        ->update(['player_group' => $grp]);
+                }
+            }
+        }
+
+        $excludedIds = array_map('intval', $validated['excluded_participant_ids'] ?? []);
 
         $activeParticipants = $tournament->participants()
             ->with('user')
@@ -585,6 +646,7 @@ class MiniMatchV2Controller extends Controller
                 MiniParticipant::ATTENDANCE_ABSENT,
                 MiniParticipant::ATTENDANCE_LEFT_EARLY,
             ])
+            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('id', $excludedIds))
             ->get()
             ->keyBy('id');
 

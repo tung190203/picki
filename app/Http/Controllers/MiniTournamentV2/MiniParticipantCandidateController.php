@@ -44,6 +44,8 @@ class MiniParticipantCandidateController extends Controller
         $maxDistanceKm = !$hasSearch && isset($filters['distance']) && $filters['distance'] !== null ? (float) $filters['distance'] : null;
         $noConflict = !$hasSearch && !empty($filters['no_conflict']);
         $genderFilter = !$hasSearch && isset($filters['gender']) && $filters['gender'] !== null ? (int) $filters['gender'] : null;
+        $requestedGroup = $request->input('group'); // optional: same_club | friends | near_court
+        $page = max((int) $request->input('page', 1), 1);
         $perGroupLimit = min(max((int) $request->input('per_page', 30), 1), 100);
 
         // 1. Trạng thái tham gia hiện tại trong kèo này
@@ -194,6 +196,7 @@ class MiniParticipantCandidateController extends Controller
             $noConflict,
             $genderFilter,
             $perGroupLimit,
+            $page,
             &$assigned,
             &$hiddenCount
         ) {
@@ -266,53 +269,64 @@ class MiniParticipantCandidateController extends Controller
             }
 
             $total = count($items);
-            if (!$allowFull && $total > $perGroupLimit) {
-                $items = array_slice($items, 0, $perGroupLimit);
+            $hasMore = false;
+            if (!$allowFull) {
+                $offset = ($page - 1) * $perGroupLimit;
+                $hasMore = ($offset + $perGroupLimit) < $total;
+                $items = array_slice($items, $offset, $perGroupLimit);
             }
 
-            return ['total' => $total, 'items' => $items];
+            return ['total' => $total, 'page' => $allowFull ? 1 : $page, 'per_page' => $allowFull ? $total : $perGroupLimit, 'has_more' => $hasMore, 'items' => $items];
         };
 
         $groups = [];
 
         $prevData = $buildGroupItems($previousUserIds, true);
-        if ($prevData['total'] > 0) {
+        if ((!$requestedGroup || $requestedGroup === 'previous_session') && $prevData['total'] > 0) {
             $groups[] = [
                 'key' => 'previous_session',
                 'title' => 'Buổi trước',
                 'total' => $prevData['total'],
+                'page' => 1,
+                'has_more' => false,
                 'items' => $prevData['items'],
             ];
         }
 
         if ($tournament->club_id) {
             $clubData = $buildGroupItems($sameClubUserIds, false);
-            if ($clubData['total'] > 0) {
+            if ((!$requestedGroup || $requestedGroup === 'same_club') && $clubData['total'] > 0) {
                 $groups[] = [
                     'key' => 'same_club',
                     'title' => 'Cùng CLB',
                     'total' => $clubData['total'],
+                    'page' => $clubData['page'],
+                    'has_more' => $clubData['has_more'],
                     'items' => $clubData['items'],
                 ];
             }
         }
 
         $friendsData = $buildGroupItems($friendUserIds, false);
-        if ($friendsData['total'] > 0) {
+        if ((!$requestedGroup || $requestedGroup === 'friends') && $friendsData['total'] > 0) {
             $groups[] = [
                 'key' => 'friends',
                 'title' => 'Bạn bè',
                 'total' => $friendsData['total'],
+                'page' => $friendsData['page'],
+                'has_more' => $friendsData['has_more'],
                 'items' => $friendsData['items'],
             ];
         }
 
         $nearData = $buildGroupItems($nearCourtIds, false);
-        if ($nearData['total'] > 0) {
+        if ((!$requestedGroup || $requestedGroup === 'near_court') && $nearData['total'] > 0) {
             $groups[] = [
                 'key' => 'near_court',
                 'title' => 'Gần sân',
                 'total' => $nearData['total'],
+                'page' => $nearData['page'],
+                'has_more' => $nearData['has_more'],
                 'items' => $nearData['items'],
             ];
         }

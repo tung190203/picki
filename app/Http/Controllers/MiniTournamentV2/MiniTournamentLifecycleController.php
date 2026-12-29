@@ -12,6 +12,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentAuditLog;
+use App\Models\MiniTournamentDuty;
 use App\Models\MiniTournamentMessage;
 use App\Models\MiniTournamentRefund;
 use App\Models\User;
@@ -49,6 +50,10 @@ class MiniTournamentLifecycleController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
             'description' => 'sometimes|nullable|string|max:5000',
+            'play_mode' => 'sometimes|integer|in:1,2,3',
+            'format' => 'sometimes|integer|in:1,2,3,4,5',
+            'allow_participant_add_friends' => 'sometimes|boolean',
+            'creator_join' => 'sometimes|boolean',
             'start_time' => 'sometimes|date',
             'end_time' => 'sometimes|nullable|date',
             'duration' => 'sometimes|nullable|integer|min:15|max:1440',
@@ -267,7 +272,7 @@ class MiniTournamentLifecycleController extends Controller
         }
 
         $actorId = (int) $request->user()->id;
-        if (!$this->isOwnerOrAdmin($tournament, $actorId)) {
+        if (!$this->canCoordinate($tournament, $actorId)) {
             return ResponseHelper::error('Bạn không có quyền sửa nhận diện kèo này', 403);
         }
 
@@ -279,31 +284,46 @@ class MiniTournamentLifecycleController extends Controller
             'cover_image' => 'sometimes|nullable|image|max:5120',
             'show_club_logo' => 'sometimes|boolean',
             'show_sponsors' => 'sometimes|boolean',
+            'edit_scope' => 'sometimes|string|in:this_occurrence,this_and_following,entire_series',
         ]);
 
-        $branding = is_array($tournament->branding) ? $tournament->branding : [];
+        $scope = $validated['edit_scope'] ?? 'this_occurrence';
+        unset($validated['edit_scope']);
 
+        $uploadedPath = null;
         if ($request->hasFile('cover_image')) {
-            $path = $request->file('cover_image')->store('mini_tournaments/posters', 'public');
-            $branding['cover_url'] = $path;
-            $tournament->poster = $path;
-        } elseif (array_key_exists('cover_url', $validated)) {
-            $branding['cover_url'] = $validated['cover_url'];
-            $tournament->poster = $validated['cover_url'];
+            $uploadedPath = $request->file('cover_image')->store('mini_tournaments/posters', 'public');
         }
 
-        foreach (['mode', 'preset', 'bg_color', 'show_club_logo', 'show_sponsors'] as $field) {
-            if (array_key_exists($field, $validated)) {
-                $branding[$field] = $validated[$field];
+        $targets = $this->resolveSeriesTargets($tournament, $scope);
+
+        DB::transaction(function () use ($targets, $validated, $uploadedPath) {
+            foreach ($targets as $target) {
+                $branding = is_array($target->branding) ? $target->branding : [];
+
+                if ($uploadedPath !== null) {
+                    $branding['cover_url'] = $uploadedPath;
+                    $target->poster = $uploadedPath;
+                } elseif (array_key_exists('cover_url', $validated)) {
+                    $branding['cover_url'] = $validated['cover_url'];
+                    $target->poster = $validated['cover_url'];
+                }
+
+                foreach (['mode', 'preset', 'bg_color', 'show_club_logo', 'show_sponsors'] as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $branding[$field] = $validated[$field];
+                    }
+                }
+
+                $target->branding = $branding;
+                $target->save();
             }
-        }
-
-        $tournament->branding = $branding;
-        $tournament->save();
+        });
 
         return ResponseHelper::success([
             'mini_tournament' => new MiniTournamentResource($tournament->fresh()->loadFullRelations()),
-            'branding' => $tournament->branding,
+            'branding' => $tournament->fresh()->branding,
+            'updated_count' => $targets->count(),
         ], 'Cập nhật ảnh bìa & nhận diện thành công');
     }
 
@@ -775,6 +795,8 @@ class MiniTournamentLifecycleController extends Controller
         $validated = $request->validate([
             'auto_approve' => 'sometimes|boolean',
             'invite_auto_join' => 'sometimes|boolean',
+            'allow_participant_add_friends' => 'sometimes|boolean',
+            'creator_join' => 'sometimes|boolean',
         ]);
 
         $autoJoinedCount = 0;
@@ -834,6 +856,77 @@ class MiniTournamentLifecycleController extends Controller
             'mini_tournament' => new MiniTournamentResource($tournament->fresh()->loadFullRelations()),
             'auto_joined_invites' => $autoJoinedCount,
         ], 'Cập nhật cài đặt kèo thành công');
+    }
+
+    /**
+     * PUT /api/mini-tournaments/{id}/duties
+     * Giao 1..3 việc độc lập (treasurer | coordinator | referee) cho 1 user trong kèo này.
+     * - Chỉ Admin kèo (người tạo kèo) được gán.
+     * - 1 user có thể giữ cùng lúc tối đa cả 3 việc.
+     * - KHÔNG clone sang các buổi sau trong chuỗi.
+     * - Người giữ vai treasurer (Giữ tiền) vẫn phải đóng tiền kèo bình thường.
+     */
+    public function updateUserDuties(Request $request, int $id)
+    {
+        $tournament = MiniTournament::find($id);
+        if (!$tournament) {
+            return ResponseHelper::error('Kèo đấu không tồn tại', 404);
+        }
+
+        $actorId = (int) $request->user()->id;
+        if (!$this->isOwnerOrAdmin($tournament, $actorId)) {
+            return ResponseHelper::error('Chỉ admin kèo (người tạo kèo) mới có quyền giao việc', 403);
+        }
+
+        $validated = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'duties' => 'required|array|max:3',
+            'duties.*' => 'string|in:treasurer,coordinator,referee',
+        ]);
+
+        $targetUser = User::find($validated['user_id']);
+        if ($targetUser && (bool) $targetUser->is_guest) {
+            return ResponseHelper::error('Không thể giao việc cho tài khoản khách', 422);
+        }
+
+        $duties = array_values(array_unique($validated['duties']));
+
+        $before = MiniTournamentDuty::where('mini_tournament_id', $tournament->id)
+            ->where('user_id', $validated['user_id'])
+            ->pluck('duty')
+            ->all();
+
+        DB::transaction(function () use ($tournament, $validated, $duties) {
+            MiniTournamentDuty::where('mini_tournament_id', $tournament->id)
+                ->where('user_id', $validated['user_id'])
+                ->delete();
+
+            foreach ($duties as $duty) {
+                MiniTournamentDuty::create([
+                    'mini_tournament_id' => $tournament->id,
+                    'user_id' => $validated['user_id'],
+                    'duty' => $duty,
+                ]);
+            }
+        });
+
+        $this->audit->record(
+            $tournament->id,
+            $actorId,
+            'role_assigned',
+            'user',
+            (int) $validated['user_id'],
+            ['duties' => $before],
+            ['duties' => $duties]
+        );
+
+        $this->broadcastTournamentUpdated($tournament->id, ['tournament', 'participants']);
+
+        return ResponseHelper::success([
+            'mini_tournament_id' => $tournament->id,
+            'user_id' => (int) $validated['user_id'],
+            'duties' => $duties,
+        ], 'Cập nhật giao việc trong kèo thành công');
     }
 
     /**

@@ -329,9 +329,19 @@ class ClubController extends Controller
 
     public function getFund($clubId)
     {
-        $club = Club::select(['id'])
+        $userId = auth()->id();
+        if (!$userId) {
+            return ResponseHelper::error('Bạn cần đăng nhập', 401);
+        }
+
+        $club = Club::select(['id', 'created_by'])
             ->with(['mainWallet:id,club_id,currency,qr_code_url,qr_note'])
             ->findOrFail($clubId);
+
+        if (!$club->isMember($userId) && (int) $club->created_by !== (int) $userId && !User::isAppAdmin($userId)) {
+            return ResponseHelper::error('Chỉ thành viên CLB mới có quyền xem thông tin quỹ CLB', 403);
+        }
+
         $mainWallet = $club->mainWallet;
 
         $fund = [
