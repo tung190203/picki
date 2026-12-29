@@ -14,6 +14,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentDuty;
 use App\Models\User;
 use App\Models\VnduprHistory;
 use App\Notifications\MiniMatchCreatedNotification;
@@ -29,6 +30,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class MiniMatchController extends Controller
@@ -847,23 +849,40 @@ class MiniMatchController extends Controller
         $tournament = $match->miniTournament;
         $sportId = $tournament->sport_id;
         $currentUserId = Auth::id();
-        $isOrganizer = $tournament->hasOrganizerOrStaff($currentUserId) || User::isAppAdmin($currentUserId);
-        $isReferee = $tournament->hasReferee($currentUserId);
+        $isCoordinator = Schema::hasTable('mini_tournament_duties')
+            && MiniTournamentDuty::where('mini_tournament_id', $tournament->id)
+                ->where('user_id', $currentUserId)
+                ->where('duty', MiniTournamentDuty::DUTY_COORDINATOR)
+                ->exists();
+        $isOrganizer = (int) $tournament->created_by === (int) $currentUserId
+            || $tournament->hasOrganizerOrStaff($currentUserId)
+            || $isCoordinator
+            || User::isAppAdmin($currentUserId);
+        $isReferee = $tournament->hasReferee($currentUserId)
+            || (Schema::hasTable('mini_tournament_duties')
+                && MiniTournamentDuty::where('mini_tournament_id', $tournament->id)
+                    ->where('user_id', $currentUserId)
+                    ->where('duty', MiniTournamentDuty::DUTY_REFEREE)
+                    ->exists());
 
-        // Kiểm tra quyền xác nhận
-        // - Organizer: xác nhận trực tiếp (không cần đợi 2 đội)
-        // - Referee: xác nhận trực tiếp (không cần đợi 2 đội)
-        // - Người chơi trong đội: cần cả 2 đội confirm
+        // Kiểm tra quyền xác nhận:
+        // - Admin kèo / Điều phối / Super Admin: xác nhận trực tiếp (không cần đợi 2 đội)
+        // - Trọng tài (referee): KHÔNG được xác nhận trận (chỉ chấm điểm nháp)
+        // - Người chơi trong trận: được xác nhận cho đội mình (cần cả 2 đội confirm)
         $userTeam = null;
-        if (!$isOrganizer && !$isReferee) {
-            if ($match->team1->members->contains('user_id', $currentUserId)) {
+        if (!$isOrganizer) {
+            if ($match->team1 && $match->team1->members->contains('user_id', $currentUserId)) {
                 $userTeam = $match->team1;
-            } elseif ($match->team2->members->contains('user_id', $currentUserId)) {
+            } elseif ($match->team2 && $match->team2->members->contains('user_id', $currentUserId)) {
                 $userTeam = $match->team2;
             }
 
             if (!$userTeam) {
-                return ResponseHelper::error('Bạn không có quyền xác nhận kết quả trận đấu này', 403);
+                $msg = $isReferee
+                    ? 'Trọng tài chỉ được chấm điểm tạm, không có quyền xác nhận trận đấu'
+                    : 'Bạn không có quyền xác nhận kết quả trận đấu này';
+
+                return ResponseHelper::error($msg, 403);
             }
         }
 
