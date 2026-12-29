@@ -1039,6 +1039,7 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
             Route::post('/{id}/reopen-session', [MiniTournamentLifecycleController::class, 'reopenSession'])->whereNumber('id');
             Route::post('/{id}/reopen', [MiniTournamentLifecycleController::class, 'reopenSession'])->whereNumber('id');
             Route::post('/{id}/cancel', [MiniTournamentLifecycleController::class, 'cancel'])->whereNumber('id');
+            Route::match(['put', 'patch'], '/{id}/duties', [MiniTournamentLifecycleController::class, 'updateUserDuties'])->whereNumber('id');
             Route::patch('/{id}/delegation', [MiniTournamentLifecycleController::class, 'updateDelegation'])->whereNumber('id');
             Route::patch('/{id}/settings', [MiniTournamentLifecycleController::class, 'updateSettings'])->whereNumber('id');
 

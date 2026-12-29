@@ -6,7 +6,9 @@ use App\Http\Resources\MiniTournamentResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubMember;
 use App\Models\CompetitionLocation;
+use App\Models\MiniMatch;
 use App\Models\MiniParticipant;
+use App\Models\MiniTeam;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\Sport;
@@ -217,5 +219,87 @@ class MiniTournamentV2Phase2CompatibilityTest extends TestCase
             ->assertOk();
         $this->assertCount(1, $listCollapsed->json('data.mini_tournaments'));
         $this->assertEquals($s1->id, $listCollapsed->json('data.mini_tournaments.0.id'));
+    }
+
+    public function test_three_independent_duties_not_cloned_referee_cannot_confirm_and_score_undo(): void
+    {
+        $owner = $this->makeUser('Admin Keo');
+        $multiUser = $this->makeUser('Multi Duty');
+        $referee = $this->makeUser('Referee Only');
+        $seriesId = (string) Str::uuid();
+
+        $t1 = $this->makeTournament($owner, ['recurrence_series_id' => $seriesId]);
+        $t2 = $this->makeTournament($owner, ['recurrence_series_id' => $seriesId, 'start_time' => now()->addDays(7)]);
+
+        // 1. Assign 2 duties (treasurer + coordinator) to 1 user -> NOT cloned to t2
+        $this->actingAs($owner, 'api')
+            ->putJson("/api/mini-tournaments/{$t1->id}/duties", [
+                'user_id' => $multiUser->id,
+                'duties' => ['treasurer', 'coordinator'],
+            ])
+            ->assertOk()
+            ->assertJsonCount(2, 'data.duties');
+
+        $this->assertDatabaseHas('mini_tournament_duties', [
+            'mini_tournament_id' => $t1->id,
+            'user_id' => $multiUser->id,
+            'duty' => 'treasurer',
+        ]);
+        $this->assertDatabaseMissing('mini_tournament_duties', [
+            'mini_tournament_id' => $t2->id,
+            'user_id' => $multiUser->id,
+        ]);
+
+        // 2. Assign referee-only -> can draft score (200), CANNOT confirm score (403)
+        $this->actingAs($owner, 'api')
+            ->putJson("/api/mini-tournaments/{$t1->id}/duties", [
+                'user_id' => $referee->id,
+                'duties' => ['referee'],
+            ])
+            ->assertOk();
+
+        $team1 = MiniTeam::create(['name' => 'T1', 'mini_tournament_id' => $t1->id]);
+        $team2 = MiniTeam::create(['name' => 'T2', 'mini_tournament_id' => $t1->id]);
+        $match = MiniMatch::create([
+            'mini_tournament_id' => $t1->id,
+            'team1_id' => $team1->id,
+            'team2_id' => $team2->id,
+            'status' => MiniMatch::STATUS_PENDING,
+            'is_bye' => false,
+            'match_version' => 1,
+        ]);
+
+        $this->actingAs($referee, 'api')
+            ->postJson("/api/mini-matches/{$match->id}/score", [
+                'mode' => 'draft',
+                'sets' => [['set_number' => 1, 'team1_score' => 5, 'team2_score' => 3]],
+            ])
+            ->assertOk();
+        $this->assertEquals(MiniMatch::STATUS_GOING_ON, $match->fresh()->status);
+
+        $this->actingAs($referee, 'api')
+            ->postJson("/api/mini-matches/{$match->id}/score", [
+                'mode' => 'confirm',
+                'sets' => [['set_number' => 1, 'team1_score' => 11, 'team2_score' => 7]],
+            ])
+            ->assertStatus(403);
+
+        // 3. Coordinator confirms score -> gets undo_token -> undo restores previous status
+        $confirmRes = $this->actingAs($multiUser, 'api')
+            ->postJson("/api/mini-matches/{$match->id}/score", [
+                'mode' => 'confirm',
+                'sets' => [['set_number' => 1, 'team1_score' => 11, 'team2_score' => 7]],
+            ])
+            ->assertOk();
+
+        $undoToken = $confirmRes->json('data.undo_token');
+        $this->assertNotEmpty($undoToken);
+        $this->assertEquals(MiniMatch::STATUS_COMPLETED, $match->fresh()->status);
+
+        $this->actingAs($multiUser, 'api')
+            ->postJson("/api/mini-tournaments/{$t1->id}/matches/undo", ['undo_token' => $undoToken])
+            ->assertOk();
+
+        $this->assertEquals(MiniMatch::STATUS_GOING_ON, $match->fresh()->status);
     }
 }
