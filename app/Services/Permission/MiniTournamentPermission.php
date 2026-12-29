@@ -3,7 +3,10 @@
 namespace App\Services\Permission;
 
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentDuty;
 use App\Models\MiniTournamentStaff;
+use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Permission matrix cho MiniTournament (Kèo đấu).
@@ -53,14 +56,17 @@ class MiniTournamentPermission
 
     public static function canScore(MiniTournament $t, int $userId): bool
     {
-        return self::isAdminOrBtc($t, $userId) || $t->hasReferee($userId);
+        return self::isAdminOrBtc($t, $userId)
+            || $t->hasReferee($userId)
+            || self::hasDuty($t, $userId, MiniTournamentDuty::DUTY_REFEREE);
     }
 
     // === Tài chính ===
 
     public static function canManageFinance(MiniTournament $t, int $userId): bool
     {
-        return self::isAdminOrBtc($t, $userId);
+        return self::isAdminOrBtc($t, $userId)
+            || self::hasDuty($t, $userId, MiniTournamentDuty::DUTY_TREASURER);
     }
 
     // === Vai trò ===
@@ -97,8 +103,24 @@ class MiniTournamentPermission
 
     // === Helpers ===
 
+    protected static function hasDuty(MiniTournament $t, int $userId, string $duty): bool
+    {
+        if (!Schema::hasTable('mini_tournament_duties')) {
+            return false;
+        }
+
+        return MiniTournamentDuty::where('mini_tournament_id', $t->id)
+            ->where('user_id', $userId)
+            ->where('duty', $duty)
+            ->exists();
+    }
+
     protected static function isAdminOrBtc(MiniTournament $t, int $userId): bool
     {
-        return $t->hasAdmin($userId) || $t->hasBtc($userId);
+        return (int) $t->created_by === $userId
+            || User::isAppAdmin($userId)
+            || $t->hasAdmin($userId)
+            || $t->hasBtc($userId)
+            || self::hasDuty($t, $userId, MiniTournamentDuty::DUTY_COORDINATOR);
     }
 }
