@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Http\Resources\Club\ClubFundCollectionResource;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentDuty;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Services\EventEditGuardService;
@@ -11,6 +12,7 @@ use App\Services\MiniTournamentService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Schema;
 
 class MiniTournamentResource extends JsonResource
 {
@@ -187,6 +189,27 @@ class MiniTournamentResource extends JsonResource
             'staff' => $this->whenLoaded('staff', function () {
                 return $this->buildStaffPayload();
             }),
+            'duties' => $model instanceof MiniTournament && Schema::hasTable('mini_tournament_duties')
+                ? MiniTournamentDuty::with('user:id,full_name,avatar_url')
+                    ->where('mini_tournament_id', $model->id)
+                    ->get()
+                    ->groupBy('user_id')
+                    ->map(function ($rows, $uid) {
+                        $u = $rows->first()?->user;
+
+                        return [
+                            'user_id' => (int) $uid,
+                            'user' => $u ? [
+                                'id' => $u->id,
+                                'full_name' => $u->full_name,
+                                'avatar_url' => $u->avatar_url,
+                            ] : null,
+                            'duties' => $rows->pluck('duty')->values()->all(),
+                        ];
+                    })
+                    ->values()
+                    ->all()
+                : [],
             'participants' => MiniParticipantResource::collection($participants),
             'matches' => $this->whenLoaded('matches', function () use ($model) {
                 $this->matches->each(fn ($m) => $m->setRelation('miniTournament', $model));
