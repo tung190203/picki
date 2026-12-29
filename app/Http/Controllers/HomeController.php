@@ -81,13 +81,38 @@ class HomeController extends Controller
         ];
         $nowVN = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
 
-        // Lấy upcoming mini tournaments
-        $upcomingMiniTournaments = MiniTournament::withFullRelations()
+        // Lấy upcoming mini tournaments (ẩn kèo đã huỷ, hỗ trợ collapse_series=1 gom 1 chuỗi 1 thẻ)
+        $upcomingMiniQuery = MiniTournament::withFullRelations()
             ->whereDate('start_time', '>=', $nowVN)
+            ->where('status', '!=', MiniTournament::STATUS_CANCELLED)
+            ->where(function ($q) {
+                $q->whereNull('lifecycle_status')
+                    ->orWhere('lifecycle_status', '!=', MiniTournament::LIFECYCLE_CANCELLED);
+            })
             ->where(function ($query) use ($userId) {
                 $query->whereHas('participants', fn ($p) => $p->where('user_id', $userId)->whereNull('declined_at'))
                     ->orWhereHas('staff', fn ($s) => $s->where('user_id', $userId));
-            })
+            });
+
+        if ($request->boolean('collapse_series')) {
+            $keepIds = (clone $upcomingMiniQuery)
+                ->setEagerLoads([])
+                ->reorder()
+                ->select([DB::raw('MIN(mini_tournaments.id) as keep_id'), 'recurrence_series_id'])
+                ->whereNotNull('recurrence_series_id')
+                ->groupBy('recurrence_series_id')
+                ->pluck('keep_id')
+                ->all();
+
+            $upcomingMiniQuery->where(function ($q) use ($keepIds) {
+                $q->whereNull('recurrence_series_id');
+                if (!empty($keepIds)) {
+                    $q->orWhereIn('mini_tournaments.id', $keepIds);
+                }
+            });
+        }
+
+        $upcomingMiniTournaments = $upcomingMiniQuery
             ->orderBy('start_time', 'asc')
             ->take($validated['mini_tournament_per_page'] ?? MiniTournament::PER_PAGE)
             ->get();

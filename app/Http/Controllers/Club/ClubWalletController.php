@@ -11,8 +11,10 @@ use App\Http\Resources\Club\ClubWalletResource;
 use App\Http\Resources\Club\ClubWalletTransactionResource;
 use App\Models\Club\Club;
 use App\Models\Club\ClubWallet;
+use App\Models\User;
 use App\Services\Club\ClubWalletService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,9 +24,25 @@ class ClubWalletController extends Controller
         protected ClubWalletService $walletService
     ) {}
 
+    private function ensureClubMember(Club $club): ?JsonResponse
+    {
+        $userId = auth()->id();
+        if (!$userId) {
+            return ResponseHelper::error('Bạn cần đăng nhập', 401);
+        }
+        if (!$club->isMember($userId) && (int) $club->created_by !== (int) $userId && !User::isAppAdmin($userId)) {
+            return ResponseHelper::error('Chỉ thành viên CLB mới có quyền xem thông tin quỹ CLB', 403);
+        }
+
+        return null;
+    }
+
     public function index(Request $request, $clubId)
     {
         $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
         $wallet = $this->walletService->getWallets($club, []);
 
         return ResponseHelper::success(ClubWalletResource::collection($wallet), 'Lấy ví thành công');
@@ -111,6 +129,10 @@ class ClubWalletController extends Controller
 
     public function getBalance($clubId, $walletId)
     {
+        $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
         $wallet = ClubWallet::where('club_id', $clubId)->findOrFail($walletId);
 
         return ResponseHelper::success([
@@ -123,6 +145,10 @@ class ClubWalletController extends Controller
 
     public function getTransactions(Request $request, $clubId, $walletId)
     {
+        $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
         $wallet = ClubWallet::where('club_id', $clubId)->findOrFail($walletId);
 
         $validated = $request->validate([
@@ -150,6 +176,9 @@ class ClubWalletController extends Controller
     public function getFundOverview(Request $request, $clubId)
     {
         $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
 
         $validated = $request->validate([
             'date_from' => 'sometimes|date',
@@ -164,6 +193,9 @@ class ClubWalletController extends Controller
     public function getFundQrCode($clubId)
     {
         $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
         $mainWallet = $club->mainWallet;
 
         $qrCodeUrl = null;

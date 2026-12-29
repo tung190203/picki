@@ -21,6 +21,7 @@ use App\Notifications\ClubActivityPaymentConfirmedNotification;
 use App\Notifications\ClubActivityPaymentRequestNotification;
 use App\Services\Club\ClubWalletTransactionService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -30,12 +31,28 @@ class ClubWalletTransactionController extends Controller
         protected ClubWalletTransactionService $transactionService
     ) {}
 
+    private function ensureClubMember(Club $club): ?JsonResponse
+    {
+        $userId = auth()->id();
+        if (!$userId) {
+            return ResponseHelper::error('Bạn cần đăng nhập', 401);
+        }
+        if (!$club->isMember($userId) && (int) $club->created_by !== (int) $userId && !User::isAppAdmin($userId)) {
+            return ResponseHelper::error('Chỉ thành viên CLB mới có quyền xem giao dịch quỹ CLB', 403);
+        }
+
+        return null;
+    }
+
     public function index(Request $request, $clubId)
     {
         $this->normalizeFilterArrayParams($request);
         $club = Club::find($clubId);
         if (!$club) {
             return ResponseHelper::error('CLB không tồn tại', 404);
+        }
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
         }
         $validated = $request->validate(array_merge($this->transactionFilterRules(), [
             'wallet_id' => 'sometimes|exists:club_wallets,id',
@@ -63,6 +80,9 @@ class ClubWalletTransactionController extends Controller
 
         $this->normalizeFilterArrayParams($request);
         $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
         $validated = $request->validate($this->transactionFilterRules());
 
         $transactions = $this->transactionService->getMyTransactions($club, $userId, $validated);
@@ -154,6 +174,11 @@ class ClubWalletTransactionController extends Controller
 
     public function show($clubId, $transactionId)
     {
+        $club = Club::findOrFail($clubId);
+        if ($denied = $this->ensureClubMember($club)) {
+            return $denied;
+        }
+
         $transaction = ClubWalletTransaction::whereHas('wallet', function ($q) use ($clubId) {
             $q->where('club_id', $clubId);
         })->with(['wallet', 'creator', 'confirmer'])->findOrFail($transactionId);

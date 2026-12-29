@@ -12,6 +12,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
+use App\Models\User;
 use App\Notifications\PaymentConfirmedNotification;
 use App\Notifications\PaymentRejectedNotification;
 use App\Notifications\PaymentReminderNotification;
@@ -36,10 +37,29 @@ class MiniTournamentPaymentController extends Controller
      */
     public function index(Request $request, $miniTournamentId)
     {
+        $userId = Auth::id();
+        if (!$userId) {
+            return ResponseHelper::error('Bạn cần đăng nhập để xem thông tin thanh toán', 401);
+        }
+
         $miniTournament = MiniTournament::with([
             'competitionLocation',
             'sport',
+            'staff',
         ])->findOrFail($miniTournamentId);
+
+        $isOrganizer = (int) $miniTournament->created_by === (int) $userId
+            || $miniTournament->hasOrganizerOrStaff((int) $userId)
+            || $miniTournament->isClubAdmin((int) $userId)
+            || User::isAppAdmin((int) $userId);
+
+        $isParticipant = $miniTournament->participants()
+            ->where('user_id', $userId)
+            ->exists();
+
+        if (!$isOrganizer && !$isParticipant) {
+            return ResponseHelper::error('Bạn không có quyền xem thông tin thanh toán của kèo đấu này', 403);
+        }
 
         // Load payments với user, confirmer và participant (để lấy guarantor nếu là guest)
         $payments = MiniParticipantPayment::with(['user', 'confirmer', 'participant'])
@@ -113,6 +133,12 @@ class MiniTournamentPaymentController extends Controller
         // Refresh payments và recalculate summaries
         $allRefreshedPayments = MiniParticipantPayment::with(['user', 'confirmer', 'participant'])
             ->where('mini_tournament_id', $miniTournamentId)
+            ->when(!$isOrganizer, function ($query) use ($userId) {
+                $query->where(function ($sub) use ($userId) {
+                    $sub->where('user_id', $userId)
+                        ->orWhereHas('participant', fn ($pq) => $pq->where('guarantor_user_id', $userId));
+                });
+            })
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -124,7 +150,7 @@ class MiniTournamentPaymentController extends Controller
         // total_expected = tổng phí kỳ vọng (đã trừ organizer vì họ CONFIRMED)
         $organizerCount = count($organizerIds);
         $memberParticipantCount = max(0, $participantCount - $organizerCount);
-        $totalExpected = $feePerPerson * $memberParticipantCount;
+        $totalExpected = $isOrganizer ? ($feePerPerson * $memberParticipantCount) : $allRefreshedPayments->sum('amount');
 
         $data = [
             'mini_tournament_id' => $miniTournament->id,

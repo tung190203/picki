@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MiniTournamentDuty;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Schema;
 
 class MiniParticipantResource extends JsonResource
 {
@@ -77,6 +79,13 @@ class MiniParticipantResource extends JsonResource
             'attendance_status' => $this->attendance_status ?? ($this->is_absent ? 'absent' : ($this->checked_in_at ? 'arrived' : 'not_arrived')),
             'guest_scope' => $this->guest_scope ?? 'event_only',
             'match_tier' => $this->match_tier,
+            'duties' => $this->user_id && Schema::hasTable('mini_tournament_duties')
+                ? MiniTournamentDuty::where('mini_tournament_id', $this->mini_tournament_id)
+                    ->where('user_id', $this->user_id)
+                    ->pluck('duty')
+                    ->values()
+                    ->all()
+                : [],
             'player_group' => $this->player_group,
             'modified_score' => $this->modified_score,
             'modify_gender' => $this->modify_gender,

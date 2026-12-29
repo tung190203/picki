@@ -6,20 +6,22 @@ use App\Events\MiniTournamentUpdated;
 use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentDuty;
 use App\Models\MiniTournamentRefund;
 use App\Models\MiniTournamentStaff;
+use App\Models\User;
 use App\Notifications\MiniTournamentV2EventNotification;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 trait MiniTournamentV2Helpers
 {
     /**
-     * Giữ nguyên RBAC hiện tại: Admin / BTC / Trọng tài (MiniTournamentStaff).
-     * Bỏ vai Giữ tiền / Điều phối riêng và bỏ giao người ghi điểm (Màn 6).
+     * Admin kèo = người tạo kèo (full quyền) + tương thích ngược ROLE_ADMIN & App Admin.
      */
     protected function isOwnerOrAdmin(MiniTournament $tournament, int $userId): bool
     {
-        if ((int) $tournament->created_by === $userId) {
+        if ((int) $tournament->created_by === $userId || User::isAppAdmin($userId)) {
             return true;
         }
 
@@ -29,16 +31,28 @@ trait MiniTournamentV2Helpers
             ->exists();
     }
 
+    protected function hasDuty(MiniTournament $tournament, int $userId, string $duty): bool
+    {
+        if (!Schema::hasTable('mini_tournament_duties')) {
+            return false;
+        }
+
+        return MiniTournamentDuty::where('mini_tournament_id', $tournament->id)
+            ->where('user_id', $userId)
+            ->where('duty', $duty)
+            ->exists();
+    }
+
+    /**
+     * Quyền tài chính kèo: Admin kèo hoặc người được giao việc Giữ tiền (treasurer).
+     */
     protected function canManageMoney(MiniTournament $tournament, int $userId): bool
     {
         if ($this->isOwnerOrAdmin($tournament, $userId)) {
             return true;
         }
 
-        if ($tournament->miniTournamentStaffs()
-            ->where('user_id', $userId)
-            ->where('role', MiniTournamentStaff::ROLE_STAFF)
-            ->exists()) {
+        if ($this->hasDuty($tournament, $userId, MiniTournamentDuty::DUTY_TREASURER)) {
             return true;
         }
 
@@ -46,19 +60,49 @@ trait MiniTournamentV2Helpers
             && (int) $tournament->treasurer_user_id === $userId;
     }
 
+    /**
+     * Quyền Điều phối (coordinator): quản lý người chơi, ảnh bìa, thể thức, tạo trận, xác nhận trận.
+     */
     protected function canCoordinate(MiniTournament $tournament, int $userId): bool
     {
         if ($this->isOwnerOrAdmin($tournament, $userId)) {
             return true;
         }
 
+        if ($this->hasDuty($tournament, $userId, MiniTournamentDuty::DUTY_COORDINATOR)) {
+            return true;
+        }
+
         return $tournament->miniTournamentStaffs()
             ->where('user_id', $userId)
-            ->whereIn('role', [MiniTournamentStaff::ROLE_STAFF, MiniTournamentStaff::ROLE_REFEREE])
+            ->where('role', MiniTournamentStaff::ROLE_STAFF)
             ->exists();
     }
 
+    /**
+     * Quyền chấm điểm tạm (draft): Admin kèo, Điều phối (coordinator), hoặc Trọng tài (referee).
+     */
     protected function canScoreMatch(MiniTournament $tournament, int $userId): bool
+    {
+        if ($this->canCoordinate($tournament, $userId)) {
+            return true;
+        }
+
+        if ($this->hasDuty($tournament, $userId, MiniTournamentDuty::DUTY_REFEREE)) {
+            return true;
+        }
+
+        return $tournament->miniTournamentStaffs()
+            ->where('user_id', $userId)
+            ->where('role', MiniTournamentStaff::ROLE_REFEREE)
+            ->exists();
+    }
+
+    /**
+     * Quyền xác nhận điểm (confirm): CHỈ Admin kèo hoặc Điều phối (coordinator).
+     * Trọng tài (referee) chỉ được chấm điểm tạm, KHÔNG được xác nhận trận.
+     */
+    protected function canConfirmScore(MiniTournament $tournament, int $userId): bool
     {
         return $this->canCoordinate($tournament, $userId);
     }

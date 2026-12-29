@@ -38,6 +38,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
+use App\Models\MiniTournamentDuty;
 use App\Models\MiniTournamentStaff;
 use App\Models\User;
 use App\Notifications\ClubTournamentCreatedNotification;
@@ -58,6 +59,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class MiniTournamentController extends Controller
@@ -1386,8 +1388,14 @@ class MiniTournamentController extends Controller
 
         $miniTournament = MiniTournament::findOrFail($id);
 
-        if (!$miniTournament->hasOrganizer($userId)) {
-            return ResponseHelper::error('Chỉ organizer kèo đấu mới có quyền thực hiện', 403);
+        $isCoordinator = Schema::hasTable('mini_tournament_duties')
+            && MiniTournamentDuty::where('mini_tournament_id', $miniTournament->id)
+                ->where('user_id', $userId)
+                ->where('duty', MiniTournamentDuty::DUTY_COORDINATOR)
+                ->exists();
+
+        if (!$miniTournament->hasOrganizer($userId) && !$isCoordinator) {
+            return ResponseHelper::error('Chỉ admin kèo hoặc điều phối mới có quyền thực hiện', 403);
         }
 
         $format = $miniTournament->match_format;
@@ -1440,10 +1448,13 @@ class MiniTournamentController extends Controller
             }
         }
 
+        $excludedIds = array_map('intval', (array) $request->input('excluded_participant_ids', []));
+
         $confirmedParticipants = $miniTournament->participants()
             ->with('user:id,full_name,avatar_url')
             ->where('is_confirmed', true)
             ->where('is_absent', false)
+            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('id', $excludedIds))
             ->get();
 
         if ($confirmedParticipants->isEmpty()) {
@@ -1682,6 +1693,8 @@ class MiniTournamentController extends Controller
                 'session_status' => MiniTournament::SESSION_STATUS_ONGOING,
                 'session_started_at' => now(),
                 'is_session_started' => true,
+                'lifecycle_status' => MiniTournament::LIFECYCLE_PLAYING,
+                'started_at_actual' => now(),
             ]);
         });
 
@@ -2002,8 +2015,14 @@ class MiniTournamentController extends Controller
 
         $miniTournament = MiniTournament::findOrFail($id);
 
-        if (!$miniTournament->hasOrganizer($userId)) {
-            return ResponseHelper::error('Chỉ organizer kèo đấu mới có quyền thực hiện', 403);
+        $isCoordinator = Schema::hasTable('mini_tournament_duties')
+            && MiniTournamentDuty::where('mini_tournament_id', $miniTournament->id)
+                ->where('user_id', $userId)
+                ->where('duty', MiniTournamentDuty::DUTY_COORDINATOR)
+                ->exists();
+
+        if (!$miniTournament->hasOrganizer($userId) && !$isCoordinator) {
+            return ResponseHelper::error('Chỉ admin kèo hoặc điều phối mới có quyền thực hiện', 403);
         }
 
         $participantId = $request->input('participant_id');
