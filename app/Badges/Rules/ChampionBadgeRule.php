@@ -5,13 +5,16 @@ namespace App\Badges\Rules;
 use App\Events\TournamentCompleted;
 use App\Models\Matches;
 use App\Models\Team;
+use App\Models\Tournament;
 use App\Models\User;
-use App\Models\VnduprHistory;
 use App\Services\BadgeService;
+use App\Services\RatingVerificationService;
 use App\Services\TournamentType\TournamentRankService;
 
 class ChampionBadgeRule implements BadgeRuleInterface
 {
+    public const AUTO_VERIFY_MIN_TEAMS = 8;
+
     public function badgeCode(): string
     {
         return 'CHAMPION';
@@ -27,22 +30,33 @@ class ChampionBadgeRule implements BadgeRuleInterface
         /** @var TournamentCompleted $event */
         $tournament = $event->tournament;
 
+        // Chỉ xét giải đã công bố (không phải nháp / đã hủy)
+        if (in_array((int) $tournament->status, [Tournament::DRAFT, Tournament::CANCELLED], true)) {
+            return;
+        }
+
         $tournamentType = $tournament->tournamentTypes->first();
         if (!$tournamentType) {
             return;
         }
 
-        // Luật anh Thắng: chỉ cấp CHAMPION khi giải đấu có ít nhất 1 trận được tính điểm trình
-        $matchIds = Matches::whereIn(
-            'tournament_type_id',
-            $tournament->tournamentTypes->pluck('id')
-        )->pluck('id');
+        $tournamentTypeIds = $tournament->tournamentTypes->pluck('id');
+        $matchesQuery = Matches::whereIn('tournament_type_id', $tournamentTypeIds);
+        $totalMatches = (clone $matchesQuery)->count();
 
-        $hasRatedMatch = $matchIds->isNotEmpty() && VnduprHistory::whereIn('match_id', $matchIds)
-            ->whereColumn('score_before', '!=', 'score_after')
+        // Giải phải có ít nhất 1 trận và MỌI trận đều đã có kết quả
+        if ($totalMatches === 0) {
+            return;
+        }
+
+        $unfinishedMatches = (clone $matchesQuery)
+            ->where(function ($q) {
+                $q->where('status', '!=', Matches::STATUS_COMPLETED)
+                    ->whereNull('winner_team_id');
+            })
             ->exists();
 
-        if (!$hasRatedMatch) {
+        if ($unfinishedMatches) {
             return;
         }
 
@@ -67,6 +81,20 @@ class ChampionBadgeRule implements BadgeRuleInterface
             return;
         }
 
+        // Luật mới (#16): Giải từ 8 đội trở lên và TOÀN BỘ đội đều là tài khoản thật (không có khách)
+        // -> đội vô địch được tự động cấp VERIFIED luôn; giải nhỏ hơn chờ admin duyệt.
+        $verificationService = app(RatingVerificationService::class);
+        $allTeamIds = Team::where('tournament_id', $tournament->id)->pluck('id');
+        $qualifiesForAutoVerify = $allTeamIds->count() >= self::AUTO_VERIFY_MIN_TEAMS;
+        if ($qualifiesForAutoVerify) {
+            foreach ($allTeamIds as $tid) {
+                if ($verificationService->teamHasGuest((int) $tid)) {
+                    $qualifiesForAutoVerify = false;
+                    break;
+                }
+            }
+        }
+
         /** @var BadgeService $badgeService */
         $badgeService = app(BadgeService::class);
 
@@ -79,11 +107,15 @@ class ChampionBadgeRule implements BadgeRuleInterface
             }
 
             $user = User::withTrashed()->find($member->id);
-            if (!$user) {
+            if (!$user || $user->is_guest) {
                 continue;
             }
 
             $badgeService->awardBadge((int) $member->id, $this->badgeCode(), $createdBy);
+
+            if ($qualifiesForAutoVerify && !$user->hasAnyBadge(['VERIFIED'])) {
+                $badgeService->awardBadge((int) $member->id, 'VERIFIED', $createdBy);
+            }
         }
     }
 }

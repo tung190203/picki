@@ -74,7 +74,8 @@ class QuickMatchController extends Controller
         $quickMatch = DB::transaction(function () use ($validated, $creator, $isSuperAdmin, $isRefereeScoring, $matchType, $avatarPath) {
             $score = $validated['score'] ?? null;
             $winner = $score ? (new QuickMatch)->determineWinner($score) : null;
-            $status = $isSuperAdmin || $isRefereeScoring
+            // Chỉ super admin mới tự chốt ngay; người chơi (kể cả tự bật is_referee_scoring) luôn cần đối thủ xác nhận
+            $status = $isSuperAdmin
                 ? QuickMatch::STATUS_COMPLETED
                 : QuickMatch::STATUS_PENDING;
 
@@ -92,7 +93,7 @@ class QuickMatchController extends Controller
                 'created_by' => $creator->id,
                 'scheduled_at' => $validated['scheduled_at'] ?? null,
                 'competition_location_id' => $validated['competition_location_id'] ?? null,
-                'is_referee_scoring' => $isRefereeScoring,
+                'is_referee_scoring' => $isSuperAdmin ? $isRefereeScoring : false,
                 'sport_id' => $validated['sport_id'] ?? QuickMatch::DEFAULT_SPORT_ID,
             ];
 
@@ -102,13 +103,8 @@ class QuickMatchController extends Controller
                 $this->saveMatchHistories($quickMatch); // tất cả players
                 $this->processVnduprScoring($quickMatch);
                 Broadcast::event(new QuickMatchConfirmed($quickMatch));
-            } elseif ($isRefereeScoring) {
-                // Luồng trọng tài nhập điểm: chỉ lưu vào profile thằng user request
-                $this->saveMatchHistories($quickMatch, [$creator->id]);
-                $this->processVnduprScoring($quickMatch, [$creator->id]);
-                Broadcast::event(new QuickMatchConfirmed($quickMatch));
             } else {
-                // Gửi notification cho team B
+                // Gửi notification cho đối thủ xác nhận
                 $this->sendInvitationNotifications($quickMatch, $creator->id);
             }
 
@@ -119,7 +115,7 @@ class QuickMatchController extends Controller
 
         return ResponseHelper::success(
             new QuickMatchResource($quickMatch),
-            $isSuperAdmin || $isRefereeScoring ? 'Tạo trận đấu nhanh thành công (đã xác nhận)' : 'Tạo trận đấu nhanh thành công',
+            $isSuperAdmin ? 'Tạo trận đấu nhanh thành công (đã xác nhận)' : 'Tạo trận đấu nhanh thành công, đang chờ đối thủ xác nhận',
         );
     }
 
@@ -129,6 +125,15 @@ class QuickMatchController extends Controller
 
         if (!$quickMatch) {
             return ResponseHelper::error('Không tìm thấy trận đấu.', 404);
+        }
+
+        $userId = Auth::id();
+        if (
+            !$quickMatch->isPlayerInMatch($userId)
+            && (int) $quickMatch->created_by !== (int) $userId
+            && !User::isAppAdmin((int) $userId)
+        ) {
+            return ResponseHelper::error('Bạn không có quyền xem trận đấu này.', 403);
         }
 
         return ResponseHelper::success(new QuickMatchResource($quickMatch));
@@ -221,6 +226,31 @@ class QuickMatchController extends Controller
 
         $score = $validated['score'];
 
+        // Xác định người gọi có phải phía đối thủ của người tạo (hoặc super admin) hay không
+        $creatorId = (int) $quickMatch->created_by;
+        $creatorInTeamA = $quickMatch->isPlayerInTeamA($creatorId);
+        $creatorInTeamB = $quickMatch->isPlayerInTeamB($creatorId);
+        $isOpponentConfirming = User::isAppAdmin((int) $userId)
+            || ($creatorInTeamA && $quickMatch->isPlayerInTeamB($userId))
+            || ($creatorInTeamB && $quickMatch->isPlayerInTeamA($userId))
+            || (!$creatorInTeamA && !$creatorInTeamB && $quickMatch->isPlayerInTeamB($userId) && (int) $userId !== $creatorId);
+
+        if (!$isOpponentConfirming) {
+            // Người tạo / cùng đội người tạo chỉ được cập nhật tỉ số nháp, không được tự chốt trận
+            $winner = $quickMatch->determineWinner($score);
+            $quickMatch->update([
+                'score' => $score,
+                'winner' => $winner,
+            ]);
+            $quickMatch->refresh();
+            $quickMatch->load('creator', 'competitionLocation');
+
+            return ResponseHelper::success(
+                new QuickMatchResource($quickMatch),
+                'Đã cập nhật tỉ số, đang chờ đối thủ xác nhận.'
+            );
+        }
+
         DB::transaction(function () use ($quickMatch, $score) {
             $quickMatch->update(['score' => $score]);
 
@@ -228,6 +258,7 @@ class QuickMatchController extends Controller
             $quickMatch->update([
                 'status' => QuickMatch::STATUS_COMPLETED,
                 'winner' => $winner,
+                'confirmed_at' => now(),
             ]);
             $this->saveMatchHistories($quickMatch);
             $this->processVnduprScoring($quickMatch);
@@ -240,7 +271,7 @@ class QuickMatchController extends Controller
 
         return ResponseHelper::success(
             new QuickMatchResource($quickMatch),
-            'Cập nhật điểm thành công.'
+            'Xác nhận và cập nhật điểm thành công.'
         );
     }
 
@@ -285,11 +316,8 @@ class QuickMatchController extends Controller
             return;
         }
 
-        // Luật (d): Mọi người trong trận đều chưa verify -> không tính điểm trình
+        // Trận không có ai verify VẪN tính điểm trình 100%; recordRatedMatchForUsers sẽ tự lọc khi đếm 10 trận verify
         $verificationService = app(RatingVerificationService::class);
-        if (!$verificationService->hasAnyVerifiedUser($allMatchPlayerIds)) {
-            return;
-        }
 
         $allMemberIds = $targetUserIds ?? $allMatchPlayerIds;
         $sportId = $quickMatch->sport_id ?? QuickMatch::DEFAULT_SPORT_ID;
@@ -407,7 +435,7 @@ class QuickMatchController extends Controller
                 $history = $historyMap->get($userId, collect());
 
                 $K = 0.3;
-                if ($user->is_anchor || $user->hasAnyBadge(['PICKI', 'CHAMPION', 'ANCHOR', 'VERIFIED'])) {
+                if ($verificationService->isUserVerified($user)) {
                     $K = 0.1;
                 } else {
                     $anchored = $user->total_matches_has_anchor ?? 0;

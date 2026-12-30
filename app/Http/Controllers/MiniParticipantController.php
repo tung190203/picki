@@ -118,7 +118,8 @@ class MiniParticipantController extends Controller
             $paymentStatus = PaymentStatusEnum::CONFIRMED;
         }
 
-        $isAutoJoin = $miniTournament->auto_approve && !$miniTournament->is_private;
+        // #26: Kèo riêng tư bật duyệt tự động (auto_approve = true) vẫn vào luôn khi còn chỗ
+        $isAutoJoin = (bool) $miniTournament->auto_approve;
         $isFull = $this->isFull($miniTournament);
         $isConfirmed = $isAutoJoin && !$isFull;
         $slotStatus = $isConfirmed
@@ -227,7 +228,7 @@ class MiniParticipantController extends Controller
             $existing = User::whereIn('id', $rawUserIds)->pluck('id')->all();
             $invalid = array_diff($rawUserIds, $existing);
             if (!empty($invalid)) {
-                return ResponseHelper::error('user_id không tồn tại: ' . implode(', ', $invalid), 422);
+                return ResponseHelper::error('Không tìm thấy một số người chơi trong danh sách mời', 422);
             }
         }
 
@@ -416,6 +417,7 @@ class MiniParticipantController extends Controller
                 'is_confirmed' => false,
                 'slot_status' => MiniParticipant::SLOT_WAITLIST,
                 'waitlist_position' => $pos,
+                'declined_at' => null,
             ]);
 
             return ResponseHelper::success(
@@ -432,6 +434,7 @@ class MiniParticipantController extends Controller
             'is_confirmed' => true,
             'slot_status' => MiniParticipant::SLOT_CONFIRMED,
             'waitlist_position' => null,
+            'declined_at' => null,
             'payment_status' => $paymentStatus,
         ]);
 
@@ -681,6 +684,7 @@ class MiniParticipantController extends Controller
                 'is_confirmed' => false,
                 'slot_status' => MiniParticipant::SLOT_WAITLIST,
                 'waitlist_position' => $pos,
+                'declined_at' => null,
             ]);
 
             return ResponseHelper::success(
@@ -697,6 +701,7 @@ class MiniParticipantController extends Controller
             'is_confirmed' => true,
             'slot_status' => MiniParticipant::SLOT_CONFIRMED,
             'waitlist_position' => null,
+            'declined_at' => null,
             'payment_status' => $paymentStatus,
         ]);
 
@@ -840,7 +845,7 @@ class MiniParticipantController extends Controller
         $participantIds = $validated['participant_ids'];
 
         if (empty($participantIds)) {
-            return ResponseHelper::error('Danh sách participant_ids trống', 400);
+            return ResponseHelper::error('Vui lòng chọn ít nhất một thành viên', 400);
         }
 
         $participants = MiniParticipant::with(['miniTournament', 'user'])
@@ -1398,7 +1403,7 @@ class MiniParticipantController extends Controller
             ->first();
 
         if (!$participant) {
-            return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
+            return ResponseHelper::error('Không tìm thấy thành viên trong kèo đấu này', 404);
         }
 
         $scoreService = new ParticipantScoreService;
@@ -1430,7 +1435,7 @@ class MiniParticipantController extends Controller
             ->first();
 
         if (!$participant) {
-            return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
+            return ResponseHelper::error('Không tìm thấy thành viên trong kèo đấu này', 404);
         }
 
         $gender = $request->validated()['gender'];
@@ -1460,7 +1465,7 @@ class MiniParticipantController extends Controller
             ->first();
 
         if (!$participant) {
-            return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
+            return ResponseHelper::error('Không tìm thấy thành viên trong kèo đấu này', 404);
         }
 
         $request->validate([

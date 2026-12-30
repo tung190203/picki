@@ -21,13 +21,13 @@ class RejectRefreshTokenMiddleware
             return $next($request);
         }
 
-        $bearer = $request->bearerToken();
-        if (!$bearer) {
-            return $next($request);
-        }
-
         try {
-            $payload = JWTAuth::setToken($bearer)->getPayload();
+            $token = JWTAuth::setRequest($request)->getToken();
+            if (!$token) {
+                return $next($request);
+            }
+
+            $payload = JWTAuth::setToken($token)->getPayload();
             if ($payload->get('type') === 'refresh') {
                 return ResponseHelper::error(
                     'Refresh token không được phép dùng để truy cập API. Vui lòng dùng access token.',
@@ -36,7 +36,7 @@ class RejectRefreshTokenMiddleware
                 );
             }
         } catch (Throwable $e) {
-            // Token malformed/expired will be handled by auth middleware when required
+            // Token malformed/expired/blacklisted will be handled by auth middleware when required
         }
 
         return $next($request);

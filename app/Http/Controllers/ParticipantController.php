@@ -581,10 +581,13 @@ class ParticipantController extends Controller
     public function acceptInvite($participantId)
     {
         $participant = Participant::with('tournament')->findOrFail($participantId);
-        if ($participant->user_id !== Auth::id()) {
+        if ((int) $participant->user_id !== (int) Auth::id()) {
             return ResponseHelper::error('Bạn không có quyền xác nhận lời mời tham gia này', 403);
         }
-        if ($participant && $participant->is_confirmed) {
+        if ($participant->self_registered) {
+            return ResponseHelper::error('Bạn đã tự đăng ký giải đấu này, vui lòng chờ ban tổ chức duyệt', 403);
+        }
+        if ($participant->is_confirmed) {
             return ResponseHelper::error('Lời mời tham gia đã được chấp nhận', 400);
         }
         $tournament = Tournament::findOrFail($participant->tournament_id);
@@ -982,7 +985,7 @@ class ParticipantController extends Controller
             ->first();
 
         if (!$participant) {
-            return ResponseHelper::error('Participant không tồn tại trong giải đấu này', 404);
+            return ResponseHelper::error('Không tìm thấy thành viên trong giải đấu này', 404);
         }
 
         $scoreService = new ParticipantScoreService;

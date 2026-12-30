@@ -8,6 +8,11 @@ export const login = async (data) => {
   return axiosInstance.post(`${authEndpoint}/login`, data).then((response) => response.data.data);
 };
 
+export const logout = async (refreshToken = null) => {
+  const payload = refreshToken ? { refresh_token: refreshToken } : {};
+  return axiosInstance.post(`${authEndpoint}/logout`, payload).then((response) => response.data);
+};
+
 export const register = async (data) => {
   return axiosInstance.post(`${authEndpoint}/register`, data).then((response) => response.data.data);
 };

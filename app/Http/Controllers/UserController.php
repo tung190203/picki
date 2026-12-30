@@ -359,9 +359,16 @@ class UserController extends Controller
         if (isset($validated['sport_ids'])) {
             $newSportIds = $validated['sport_ids'] ?? [];
             $newScoreValues = $validated['score_value'] ?? [];
-            $oldSports = $user->sports()->get();
+            $oldSports = $user->sports()->with('scores')->get();
             foreach ($oldSports as $oldSport) {
                 if (!in_array($oldSport->sport_id, $newSportIds)) {
+                    // Không cho xoá môn đã có điểm trình (tránh xoá rồi thêm lại để tự đổi điểm trình)
+                    $hasExistingRating = $oldSport->scores
+                        ->whereIn('score_type', ['vndupr_score', 'personal_score'])
+                        ->isNotEmpty();
+                    if ($hasExistingRating) {
+                        continue;
+                    }
                     $oldSport->scores()->delete();
                     $oldSport->delete();
                 }
@@ -376,18 +383,16 @@ class UserController extends Controller
                     ]);
                 }
                 if (!empty($scoreValue)) {
-                    $userSport->scores()
-                        ->where('score_type', 'personal_score')
-                        ->delete();
-                    $userSport->scores()->create([
-                        'score_type' => 'personal_score',
-                        'score_value' => $scoreValue,
-                    ]);
-                    $hasDupr = $userSport->scores()
-                        ->where('score_type', 'vndupr_score')
+                    // Chỉ cho khai báo điểm trình lần đầu; đã có điểm rồi thì chỉ trận đấu hoặc admin mới đổi được
+                    $hasExistingScore = $userSport->scores()
+                        ->whereIn('score_type', ['vndupr_score', 'personal_score'])
                         ->exists();
 
-                    if (!$hasDupr) {
+                    if (!$hasExistingScore) {
+                        $userSport->scores()->create([
+                            'score_type' => 'personal_score',
+                            'score_value' => $scoreValue,
+                        ]);
                         $userSport->scores()->create([
                             'score_type' => 'vndupr_score',
                             'score_value' => $scoreValue,

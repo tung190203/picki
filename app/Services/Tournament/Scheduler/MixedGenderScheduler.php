@@ -188,40 +188,29 @@ class MixedGenderScheduler
             $indexed[] = ['p' => $p, 'key' => $key, 'paired' => false];
         }
 
-        // Group females: pair females[i] with females[i+1] when count is even.
-        // This ensures each round has floor(f/2) matches without intra-round conflicts.
-        $femaleCount = count($byeSlots) + count(array_column($fullPartnerships, 'female'));
-        $females = array_unique(array_column($fullPartnerships, 'female'));
-        sort($females);
-        $pairedFemales = [];
-        for ($i = 0; $i + 1 < count($females); $i += 2) {
-            $pairedFemales[$females[$i]] = $females[$i + 1];
-            $pairedFemales[$females[$i + 1]] = $females[$i];
-        }
+        // #23: Sắp xếp cặp có tổng số trận đã đánh ÍT NHẤT lên đầu để ghép trận trước,
+        // giúp lượt nghỉ (BYE) chia đều cho tất cả người chơi khi 2 nhóm lệch số người (vd: 3 vs 5).
+        usort($indexed, function ($a, $b) use ($realMatchesPerMale, $realMatchesPerFemale) {
+            $scoreA = ($realMatchesPerMale[$a['p']['male']] ?? 0) + ($realMatchesPerFemale[$a['p']['female']] ?? 0);
+            $scoreB = ($realMatchesPerMale[$b['p']['male']] ?? 0) + ($realMatchesPerFemale[$b['p']['female']] ?? 0);
 
-        // First pass: greedily pair within same female-pair groups
-        // Process in order so early males (low bye count) don't monopolize all females
+            return $scoreA <=> $scoreB;
+        });
+
+        // Ghép cặp theo thứ tự ưu tiên người ít trận nhất (không trùng người chơi)
         for ($i = 0; $i < count($indexed); $i++) {
             if ($indexed[$i]['paired']) {
                 continue;
             }
 
             $p1 = $indexed[$i]['p'];
-            $f1 = $p1['female'];
-            $partnerFemale = $pairedFemales[$f1] ?? null;
-
-            // Find compatible partner: same female-pair group, not yet paired
             $bestIdx = null;
             for ($j = $i + 1; $j < count($indexed); $j++) {
                 if ($indexed[$j]['paired']) {
                     continue;
                 }
                 $p2 = $indexed[$j]['p'];
-                if ($p2['female'] !== $partnerFemale) {
-                    continue;
-                }
-                // Same male? can't pair
-                if ($p1['male'] === $p2['male']) {
+                if ($p1['male'] === $p2['male'] || $p1['female'] === $p2['female']) {
                     continue;
                 }
                 $bestIdx = $j;

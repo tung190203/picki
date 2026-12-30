@@ -215,6 +215,7 @@ Route::prefix('chatbot')->group(function () {
 
 // Clubs API: không throttle để mobile gọi nhiều không bị lỗi 429
 Route::middleware(['auth:api', 'update.last_login'])->group(function () {
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/auth/biometric/register', [AuthController::class, 'registerBiometric']);
     Route::get('/auth/biometric/list', [AuthController::class, 'listBiometrics']);
     Route::delete('/auth/biometric/{id}', [AuthController::class, 'deleteBiometric']);

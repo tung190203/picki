@@ -28,11 +28,10 @@ class LeaderboardQualifierService
     private const CACHE_TTL_SECONDS = 60;
 
     /**
-     * Badges that count as "anchor" for leaderboard qualification. Only these
-     * four codes qualify a user on their own — any other badge (achievements
-     * like MATCH_10, TOUR_BRONZE, etc.) is decorative and does NOT auto-qualify.
+     * Badges that count as "verified/anchor" for leaderboard qualification.
+     * Unified with RatingVerificationService::VERIFIED_BADGE_CODES (ANCHOR, VERIFIED, PICKI).
      */
-    private const ANCHOR_BADGE_CODES = ['ANCHOR', 'PICKI', 'CHAMPION', 'VERIFIED'];
+    private const ANCHOR_BADGE_CODES = RatingVerificationService::VERIFIED_BADGE_CODES;
 
     /**
      * True when the user holds at least one anchor badge (see ANCHOR_BADGE_CODES).

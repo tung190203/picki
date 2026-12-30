@@ -4,6 +4,7 @@ namespace App\Http\Controllers\MiniTournamentV2;
 
 use App\Helpers\ResponseHelper;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\MiniMatchController;
 use App\Http\Controllers\MiniTournamentV2\Concerns\MiniTournamentV2Helpers;
 use App\Http\Resources\MiniMatchResource;
 use App\Models\MiniMatch;
@@ -12,6 +13,7 @@ use App\Models\MiniParticipant;
 use App\Models\MiniTeam;
 use App\Models\MiniTeamMember;
 use App\Models\MiniTournament;
+use App\Models\VnduprHistory;
 use App\Services\MiniTournamentAuditService;
 use App\Services\MiniTournamentUndoService;
 use App\Services\RoundRobinSchedulerService;
@@ -232,6 +234,18 @@ class MiniMatchV2Controller extends Controller
                 ]
             );
         });
+
+        // Tính điểm trình VN-DUPR & đếm trận thống nhất với luồng confirm-result cũ (idempotent qua VnduprHistory)
+        if ($mode === 'confirm' && !$wasCompleted && !VnduprHistory::where('mini_match_id', $match->id)->exists()) {
+            $freshMatch = $match->fresh()->load(['miniTournament', 'team1.members.user', 'team2.members.user', 'results']);
+            if ($freshMatch && $freshMatch->team1 && $freshMatch->team2) {
+                app(MiniMatchController::class)->processMatchCompletion(
+                    $freshMatch,
+                    $tournament->sport_id,
+                    (bool) $freshMatch->disable_scoring
+                );
+            }
+        }
 
         $leaderboard = $mode === 'confirm'
             ? $this->scheduler->calculateLeaderboard($tournament->id)
@@ -877,7 +891,7 @@ class MiniMatchV2Controller extends Controller
             ->keyBy('id');
 
         if ($participantsById->count() !== count($allPids)) {
-            return ResponseHelper::error('Một hoặc nhiều participant_id không thuộc kèo đấu này', 422);
+            return ResponseHelper::error('Một hoặc nhiều người chơi không thuộc kèo đấu này', 422);
         }
 
         $match = null;

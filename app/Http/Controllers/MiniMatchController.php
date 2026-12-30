@@ -1183,7 +1183,7 @@ class MiniMatchController extends Controller
      *
      * @param  bool  $disableScoring  If true, records history/scores but keeps values unchanged
      */
-    private function processMatchCompletion($match, $sportId, bool $disableScoring = false)
+    public function processMatchCompletion($match, $sportId, bool $disableScoring = false)
     {
         // A. Xác định đội thắng
         $wins = $match->results->where('won_set', true)->groupBy('team_id')->map->count();
@@ -1350,13 +1350,14 @@ class MiniMatchController extends Controller
             $disableScoring = true;
         }
 
-        // ===== LUẬT (d): Mọi người trong trận đều chưa verify -> KHÔNG tính điểm trình =====
-        $verificationService = app(RatingVerificationService::class);
-        if (!$disableScoring && !$verificationService->hasAnyVerifiedUser($allMemberUserIds->all())) {
+        // Chỉ kèo chế độ Thi đấu (play_mode = 2) mới cộng/trừ điểm trình; Giải trí (1) và Luyện tập (3) không tính
+        if ($tournament && (int) $tournament->play_mode !== MiniTournament::PLAY_MODE_COMPETITION) {
             $disableScoring = true;
         }
 
-        // ===== ĐẾM TRẬN TÍNH ĐIỂM & TỰ CẤP VERIFIED (chỉ đếm khi trận thực sự tính điểm) =====
+        // Trận không có ai verify VẪN tính điểm trình 100%; recordRatedMatchForUsers tự kiểm tra điều kiện
+        // có >= 1 người verify và giới hạn 3 trận/ngày/người khi đếm vào tiến độ 10 trận verify.
+        $verificationService = app(RatingVerificationService::class);
         if (!$disableScoring) {
             $verificationService->recordRatedMatchForUsers($allMemberUserIds->all());
         }
@@ -1412,7 +1413,7 @@ class MiniMatchController extends Controller
                     $R_new = $R_old;
                 } else {
                     $K = 0.3;
-                    if ($user->is_anchor || $user->hasAnyBadge(['PICKI', 'CHAMPION', 'ANCHOR', 'VERIFIED'])) {
+                    if ($verificationService->isUserVerified($user)) {
                         $K = 0.1;
                     } else {
                         $anchored = $user->total_matches_has_anchor ?? 0;

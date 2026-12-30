@@ -3,28 +3,43 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Single Source of Truth cho luật Verify & Tính điểm trình VN-DUPR (Luật anh Thắng chốt):
+ * Single Source of Truth cho luật Verify & Tính điểm trình VN-DUPR (Luật mới 30/12):
  *
- * 1. Người chơi được verify khi thỏa 1 trong 3 điều kiện:
- *    - Admin cấp mỏ neo (`is_anchor = true` hoặc huy hiệu `ANCHOR`)
- *    - Chơi đủ >= 10 trận được tính điểm trình (`total_matches_has_anchor >= 10` hoặc huy hiệu `VERIFIED`)
- *    - Vô địch giải có ít nhất 1 trận được tính điểm (huy hiệu `CHAMPION`)
+ * 1. Người chơi được coi là "đã verify" khi thỏa:
+ *    - Không phải khách (`is_guest = false`)
+ *    - Có `is_anchor = true` (PICKI) HOẶC có 1 trong 3 huy hiệu: `ANCHOR`, `VERIFIED`, `PICKI`.
+ *    (Không dùng `CHAMPION` làm điều kiện verify mặc định; không dùng `total_matches_has_anchor >= 10`
+ *     làm nhánh tự thành mỏ neo — ai đã có huy hiệu VERIFIED thì giữ nguyên.)
  *
- * 2. Trận KHÔNG tính điểm trình khi gặp 1 trong 4 trường hợp:
- *    a) Người đang ở điểm <= 1.0 thua trận đó
- *    b) Trận được đánh dấu không tính điểm trình (`disable_scoring` / `casual`...)
- *    c) Trận có khách (bỏ cả trận)
- *    d) Mọi người trong trận đều chưa verify (`!hasAnyVerifiedUser($allUserIds)`)
+ * 2. Tính điểm trình:
+ *    - Trận KHÔNG có ai verify VẪN tính điểm trình 100% (Kèo, Giải, Trận nhanh).
+ *    - Chỉ KHÔNG tính điểm trình khi:
+ *      (a) Người đang ở điểm <= 1.0 thua trận đó
+ *      (b) Trận được đánh dấu không tính điểm trình (`disable_scoring` / `casual`)
+ *      (c) Trận có khách (bỏ cả trận)
+ *      (d) Kèo đấu không phải chế độ Thi đấu (`play_mode !== PLAY_MODE_COMPETITION`)
+ *
+ * 3. Đếm 10 trận để tự cấp VERIFIED:
+ *    - CHỈ đếm trận có ít nhất 1 người đã verify (`hasAnyVerifiedUser($allUserIds)`).
+ *    - Tối đa 3 trận được đếm / người / ngày.
  */
 class RatingVerificationService
 {
     public const VERIFY_MATCH_THRESHOLD = 10;
 
+    public const MAX_DAILY_VERIFY_MATCHES = 3;
+
     /**
-     * Kiểm tra 1 user đã được verify hay chưa (dùng chung cho cả `has_anchor` ở Resource lẫn 3 engine tính điểm).
+     * Chỉ 3 mã huy hiệu này (+ cờ is_anchor = PICKI) mới được coi là đã verify.
+     */
+    public const VERIFIED_BADGE_CODES = ['ANCHOR', 'VERIFIED', 'PICKI'];
+
+    /**
+     * Kiểm tra 1 user đã được verify hay chưa (dùng chung cho mọi màn & engine tính điểm).
      */
     public function isUserVerified(User|int|null $user): bool
     {
@@ -47,15 +62,11 @@ class RatingVerificationService
             return true;
         }
 
-        if ((int) ($user->total_matches_has_anchor ?? 0) >= self::VERIFY_MATCH_THRESHOLD) {
-            return true;
-        }
-
-        return $user->hasAnyBadge(['ANCHOR', 'VERIFIED', 'CHAMPION']);
+        return $user->hasAnyBadge(self::VERIFIED_BADGE_CODES);
     }
 
     /**
-     * Kiểm tra tập người chơi trong trận có ít nhất 1 người đã verify hay không (Luật d).
+     * Kiểm tra tập người chơi trong trận có ít nhất 1 người đã verify hay không.
      *
      * @param  array<int>  $userIds
      */
@@ -66,32 +77,32 @@ class RatingVerificationService
             return false;
         }
 
-        // Nhanh: check is_anchor hoặc total_matches_has_anchor >= 10 trong 1 query
-        $directVerified = DB::table('users')
+        // Check is_anchor (PICKI) trong 1 query
+        $directAnchor = DB::table('users')
             ->whereIn('id', $ids)
             ->where('is_guest', false)
-            ->where(function ($q) {
-                $q->where('is_anchor', true)
-                    ->orWhere('total_matches_has_anchor', '>=', self::VERIFY_MATCH_THRESHOLD);
-            })
+            ->where('is_anchor', true)
             ->exists();
 
-        if ($directVerified) {
+        if ($directAnchor) {
             return true;
         }
 
-        // Check huy hiệu ANCHOR / VERIFIED / CHAMPION trong 1 query
+        // Check huy hiệu ANCHOR / VERIFIED / PICKI trong 1 query
         return DB::table('user_badges')
             ->join('badges', 'badges.id', '=', 'user_badges.badge_id')
+            ->join('users', 'users.id', '=', 'user_badges.user_id')
             ->whereIn('user_badges.user_id', $ids)
-            ->whereIn('badges.code', ['ANCHOR', 'VERIFIED', 'CHAMPION'])
+            ->where('users.is_guest', false)
+            ->whereIn('badges.code', self::VERIFIED_BADGE_CODES)
             ->exists();
     }
 
     /**
-     * Ghi nhận +1 trận được tính điểm trình cho tất cả user thật trong trận (Kèo, Giải, Trận nhanh),
-     * và TỰ ĐỘNG cấp huy hiệu VERIFIED ngay khi đạt >= 10 trận (không bị chặn bởi các huy hiệu khác như MATCH_10,
-     * và không phụ thuộc UserObserver::updated).
+     * Ghi nhận +1 trận vào tiến độ verify (10 trận) cho tất cả user thật trong trận (Kèo, Giải, Trận nhanh):
+     * - CHỈ đếm nếu trận có ít nhất 1 người đã verify (`hasAnyVerifiedUser`).
+     * - Giới hạn tối đa 3 trận được đếm / người / ngày.
+     * - Tự động cấp huy hiệu VERIFIED khi đạt >= 10 trận.
      *
      * @param  array<int>  $userIds
      */
@@ -99,6 +110,11 @@ class RatingVerificationService
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $userIds))));
         if (empty($ids)) {
+            return;
+        }
+
+        // Chỉ đếm trận có ít nhất 1 người đã verify
+        if (!$this->hasAnyVerifiedUser($ids)) {
             return;
         }
 
@@ -111,8 +127,19 @@ class RatingVerificationService
         }
 
         $badgeService = app(BadgeService::class);
+        $today = now()->toDateString();
+        $ttl = now()->endOfDay()->addHour();
 
         foreach ($realUsers as $user) {
+            $cacheKey = "rating_verify_daily_count:{$user->id}:{$today}";
+            $dailyCount = (int) Cache::get($cacheKey, 0);
+
+            if ($dailyCount >= self::MAX_DAILY_VERIFY_MATCHES) {
+                continue;
+            }
+
+            Cache::put($cacheKey, $dailyCount + 1, $ttl);
+
             $newCount = ((int) ($user->total_matches_has_anchor ?? 0)) + 1;
             DB::table('users')
                 ->where('id', $user->id)
