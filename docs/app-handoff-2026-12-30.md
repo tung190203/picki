@@ -137,6 +137,71 @@
 
 ---
 
+### 1.7. Bổ sung cho Màn 4B (Sổ tiền, Hoàn tiền & `split_suggestion`)
+
+1. **Nút "Cần hoàn lại" cho người đã trả — `POST /api/mini-tournaments/{id}/refunds`** *(Mới)*
+   - **Request body:**
+     ```json
+     {
+       "participant_id": 123,
+       "amount": 100000,
+       "reason": "player_left",
+       "note": "Rút kèo trước giờ"
+     }
+     ```
+     - `participant_id` (`int`, required)
+     - `amount` (`int`, optional, `min:1` — bỏ trống BE tự lấy phần dư nếu `balance_diff > 0`, ngược lại lấy `amount_paid`)
+     - `reason` (`string`, optional: `removed_by_host | player_left | event_cancelled | overpayment`)
+     - `note` (`string | null`, optional)
+   - **Response `201`:** `{ "status": true, "message": "Đã tạo khoản cần hoàn tiền", "data": { "refund": { ... } } }`
+
+2. **Nút "Đã trả lại phần dư" / "Đã thu thêm" — `POST /api/mini-tournaments/{id}/ledger/settle-balance/{paymentId}`** *(Mới)*
+   - **Request body (mọi field đều optional):**
+     ```json
+     {
+       "action": "return_surplus",
+       "amount": 12000,
+       "payment_method": "cash",
+       "note": "Đã trả lại tiền mặt"
+     }
+     ```
+     - `action` (`"return_surplus" | "collect_shortfall"`, optional — bỏ trống BE tự nhận theo dấu `balance_diff`: `> 0` là `return_surplus`, `< 0` là `collect_shortfall`)
+     - `amount` (`int`, optional — mặc định `abs(balance_diff)`)
+     - `payment_method` (`"cash" | "transfer"`, optional — dùng cho `collect_shortfall` hoặc ghi nhận hình thức hoàn)
+     - `note` (`string | null`, optional)
+   - **Response `200`:**
+     ```json
+     {
+       "status": true,
+       "message": "Đã trả lại phần dư thành công",
+       "data": {
+         "action": "return_surplus",
+         "settled_amount": 12000,
+         "amount_due": 88000,
+         "amount_paid": 88000,
+         "balance_diff": 0,
+         "payment": { ... },
+         "refund": { ... }
+       }
+     }
+     ```
+     *(Lưu ý: `refund` là object khi `action == "return_surplus"`, và `null` khi `action == "collect_shortfall"`.)*
+
+3. **Cấu trúc `split_suggestion` trong `GET /api/mini-tournaments/{id}/ledger` (khi khác `null`):**
+   - Xuất hiện khi kèo bật `has_fee = true`, `auto_split_fee = true`, đã chốt `final_fee_per_person` và số người chơi hiện tại làm thay đổi mức chia (làm tròn lên 1.000đ):
+     ```json
+     "split_suggestion": {
+       "current_per_person": 100000,
+       "suggested_per_person": 88000,
+       "participant_count": 9
+     }
+     ```
+     - `current_per_person` (`int`)
+     - `suggested_per_person` (`int`)
+     - `participant_count` (`int`)
+
+---
+
 ## 2. Thay đổi quyền truy cập & mã lỗi HTTP (App cần bắt lỗi đúng)
 
 | Mục | Endpoint | Thay đổi | HTTP Status |
