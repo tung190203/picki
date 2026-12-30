@@ -1053,12 +1053,58 @@ const redirectByType = (alertObj) => {
 
     case "TournamentInvitationNotification":
     case "TournamentJoinConfirmedNotification":
+    case "TournamentPaymentConfirmedNotification":
+    case "TournamentPaymentRejectedNotification":
+    case "TournamentPaymentReminderNotification":
       if (!d.tournament_id) return;
       router.push({
         name: "tournament-detail",
         params: { id: d.tournament_id },
       });
       break;
+
+    case "BadgeGrantedNotification":
+    case "BadgeRevokedNotification":
+    case "BADGE_GRANTED":
+    case "BADGE_REVOKED": {
+      const uid = userStore.getUser?.id;
+      router.push(uid ? `/profile/${uid}` : "/profile");
+      break;
+    }
+
+    case "ClubNotificationSentNotification":
+    case "CLUB_NOTIFICATION": {
+      const entityType = d.entity_type || d.metadata?.entity_type;
+      const entityId = d.entity_id || d.metadata?.entity_id;
+      if (entityType === "tournament" && (d.tournament_id || entityId)) {
+        router.push({
+          name: "tournament-detail",
+          params: { id: d.tournament_id || entityId },
+        });
+        break;
+      }
+      if (entityType === "mini_tournament" && (d.mini_tournament_id || entityId)) {
+        router.push({
+          name: "mini-tournament-detail",
+          params: { id: d.mini_tournament_id || entityId },
+        });
+        break;
+      }
+      if (entityType === "activity" && d.club_id && (d.activity_id || d.club_activity_id || entityId)) {
+        router.push({
+          name: "club-detail-activity",
+          params: { id: d.club_id, activityId: d.activity_id || d.club_activity_id || entityId },
+        });
+        break;
+      }
+      if (!d.club_id) return;
+      router.push({
+        name: "club-detail",
+        params: { id: d.club_id },
+        query: { showNotifications: true },
+      });
+      break;
+    }
 
     case "ClubRoleChangeNotification":
     case "ClubInvitationNotification":
@@ -1068,7 +1114,6 @@ const redirectByType = (alertObj) => {
     case "ClubJoinRequestReceivedNotification":
     case "ClubJoinRequestRejectedNotification":
     case "ClubMemberKickedNotification":
-    case "ClubNotificationSentNotification":
     case "ClubRenamedNotification":
       if (!d.club_id) return;
       router.push({
@@ -1078,19 +1123,26 @@ const redirectByType = (alertObj) => {
       });
       break;
 
+    case "CLUB_ACTIVITY_CREATED":
     case "ClubActivityCancelledNotification":
+    case "ClubActivityCompletedFeeReminderNotification":
     case "ClubActivityInvitationNotification":
     case "ClubActivityJoinApprovedNotification":
     case "ClubActivityJoinRejectedNotification":
     case "ClubActivityJoinRequestNotification":
-      if (!d.club_id || !d.club_activity_id) return;
+    case "ClubActivityPaymentRequestNotification":
+    case "ClubActivityPaymentConfirmedNotification": {
+      const activityId = d.activity_id || d.club_activity_id || d.entity_id;
+      if (!d.club_id || !activityId) return;
       router.push({
         name: "club-detail-activity",
-        params: { id: d.club_id, activityId: d.club_activity_id },
+        params: { id: d.club_id, activityId },
       });
       break;
+    }
 
     case "ClubFundCollectionCreatedNotification":
+    case "ClubFundCollectionCancelledNotification":
     case "ClubFundCollectionReminderNotification":
     case "ClubFundContributionApprovedNotification":
     case "ClubFundContributionRejectedNotification":
@@ -1122,20 +1174,32 @@ const redirectByType = (alertObj) => {
       });
       break;
 
-    case "CLUB_TOURNAMENT_CREATED":
-      if (!d.tournament_id) return;
-      if (d.tournament_type === "mini_tournament") {
+    case "CLUB_TOURNAMENT_CREATED": {
+      const targetId = d.tournament_id || d.entity_id;
+      if (!targetId) return;
+      if (d.tournament_type === "mini_tournament" || d.entity_type === "mini_tournament") {
         router.push({
           name: "mini-tournament-detail",
-          params: { id: d.tournament_id },
+          params: { id: targetId },
         });
       } else {
         router.push({
           name: "tournament-detail",
-          params: { id: d.tournament_id },
+          params: { id: targetId },
         });
       }
       break;
+    }
+
+    case "CLUB_MINI_TOURNAMENT_CREATED": {
+      const miniId = d.mini_tournament_id || d.entity_id || d.tournament_id;
+      if (!miniId) return;
+      router.push({
+        name: "mini-tournament-detail",
+        params: { id: miniId },
+      });
+      break;
+    }
 
     case "MINI_TOURNAMENT_PROMOTION":
       if (!d.mini_tournament_id) return;
