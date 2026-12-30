@@ -11,10 +11,12 @@ use App\Models\MiniParticipant;
 use App\Models\MiniParticipantPayment;
 use App\Models\MiniTournament;
 use App\Models\MiniTournamentRefund;
+use App\Models\User;
 use App\Services\MiniTournamentAuditService;
 use App\Services\MiniTournamentUndoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class MiniParticipantV2Controller extends Controller
 {
@@ -626,13 +628,44 @@ class MiniParticipantV2Controller extends Controller
                     $tournament->increment('max_players');
                 }
 
+                $guestAvatar = $g['guest_avatar'] ?? $g['avatar'] ?? null;
+                $guestPhone = !empty($g['phone']) ? trim((string) $g['phone']) : null;
+
+                // Tạo User is_guest=true riêng cho mỗi khách (giống POST /{id}/guests) để app đếm đúng
+                // và 2 khách trùng tên không bị gộp thành 1 người trên BXH.
+                $guestUser = null;
+                if ($guestPhone) {
+                    $existingByPhone = User::where('phone', $guestPhone)->first();
+                    if ($existingByPhone) {
+                        $guestUser = $existingByPhone;
+                        if ($guestUser->is_guest) {
+                            $updates = ['full_name' => $g['name'], 'last_active_at' => now()];
+                            if ($guestAvatar) {
+                                $updates['avatar_url'] = $guestAvatar;
+                            }
+                            $guestUser->updateQuietly($updates);
+                        }
+                    }
+                }
+                if (!$guestUser) {
+                    $guestUser = User::create([
+                        'full_name' => $g['name'],
+                        'phone' => $guestPhone,
+                        'avatar_url' => $guestAvatar,
+                        'password' => Str::random(12),
+                        'visibility' => User::VISIBILITY_PRIVATE,
+                        'is_guest' => true,
+                        'last_active_at' => now(),
+                    ]);
+                }
+
                 $p = MiniParticipant::create([
                     'mini_tournament_id' => $tournament->id,
-                    'user_id' => null,
+                    'user_id' => $guestUser->id,
                     'is_guest' => true,
                     'guest_name' => $g['name'],
-                    'guest_phone' => $g['phone'] ?? null,
-                    'guest_avatar' => $g['guest_avatar'] ?? $g['avatar'] ?? null,
+                    'guest_phone' => $guestPhone,
+                    'guest_avatar' => $guestAvatar,
                     'modify_gender' => $g['gender'] ?? null,
                     'estimated_level' => $g['estimated_level'] ?? null,
                     'modified_score' => $g['estimated_level'] ?? null,
@@ -651,7 +684,7 @@ class MiniParticipantV2Controller extends Controller
                     $confirmedCount++;
                 }
 
-                $created[] = $p;
+                $created[] = $p->load('user');
             }
         });
 

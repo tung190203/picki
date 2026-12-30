@@ -70,6 +70,13 @@ class ConversationController extends Controller
             return ResponseHelper::error('Không tìm thấy Kèo/Giải/CLB tương ứng', 404);
         }
 
+        $isParticipant = $conversation->participants()
+            ->where('user_id', Auth::id())
+            ->exists();
+        if (!$isParticipant) {
+            return ResponseHelper::error('Bạn không có quyền truy cập nhóm chat này', 403);
+        }
+
         return ResponseHelper::success(
             new ConversationResource($conversation),
             'Lấy cuộc trò chuyện nhóm thành công'

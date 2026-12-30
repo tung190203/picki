@@ -165,14 +165,34 @@ class MiniTournamentController extends Controller
                 $paymentStatus = PaymentStatusEnum::PENDING;
             }
 
+            $confirmedCount = $miniTournament->participants()->where('is_confirmed', true)->count();
+            $maxPlayers = $miniTournament->max_players;
+            $waitlistPos = (int) ($miniTournament->participants()->max('waitlist_position') ?? 0);
+
             foreach ($inviteUsers as $userId) {
+                // Tránh trùng nếu người mời trùng chủ kèo đã join
+                if ($miniTournament->participants()->where('user_id', $userId)->exists()) {
+                    continue;
+                }
+
+                // #22: Nếu hết chỗ thì đẩy vào danh sách dự bị (waitlist), không vượt max_players
+                $isFull = $maxPlayers !== null && $confirmedCount >= (int) $maxPlayers;
+                $slotStatus = $isFull ? MiniParticipant::SLOT_WAITLIST : MiniParticipant::SLOT_CONFIRMED;
+                $isConfirmed = !$isFull;
+                $pos = $isFull ? ++$waitlistPos : null;
+
                 MiniParticipant::create([
                     'mini_tournament_id' => $miniTournament->id,
                     'user_id' => $userId,
-                    'is_confirmed' => true,
+                    'is_confirmed' => $isConfirmed,
+                    'slot_status' => $slotStatus,
+                    'waitlist_position' => $pos,
                     'is_invited' => true,
                     'payment_status' => $paymentStatus,
                 ]);
+                if ($isConfirmed) {
+                    $confirmedCount++;
+                }
                 $this->tournamentService->syncClubStaffRoleForParticipant($miniTournament, (int) $userId);
                 $user = User::find($userId);
                 if ($user) {
@@ -572,6 +592,22 @@ class MiniTournamentController extends Controller
 
         $originalFormat = $miniTournament->match_format;
 
+        // #24: Nếu đổi thể thức sẽ làm xoá các trận đã xếp -> yêu cầu xác nhận trước khi xoá
+        if (isset($data['match_format']) && $data['match_format'] !== $originalFormat) {
+            $existingMatchCount = $miniTournament->matches()->count();
+            if ($existingMatchCount > 0 && !$request->boolean('confirm_clear_matches', false)) {
+                return response()->json([
+                    'status' => false,
+                    'error_code' => 'CONFIRM_CLEAR_MATCHES',
+                    'message' => "Đổi thể thức sẽ xoá {$existingMatchCount} trận đã xếp. Vui lòng xác nhận để tiếp tục.",
+                    'data' => [
+                        'matches_to_delete' => $existingMatchCount,
+                        'requires_confirmation' => true,
+                    ],
+                ], 409, [], JSON_UNESCAPED_UNICODE);
+            }
+        }
+
         // Snapshot giá trị phí TRƯỚC khi update — $miniTournament->update($data) bên dưới
         // sẽ mutate model nên đọc has_fee sau update luôn trùng với $data.
         $oldHasFee = (bool) $miniTournament->has_fee;
@@ -840,10 +876,15 @@ class MiniTournamentController extends Controller
         }
 
         try {
-            $count = $this->tournamentService->cancelRecurrenceSeries((string) $tournamentId, $userId);
+            $result = $this->tournamentService->cancelRecurrenceSeriesWithDetails((string) $tournamentId, $userId);
 
             return ResponseHelper::success(
-                ['deleted_count' => $count],
+                [
+                    'deleted_count' => $result['deleted_count'],
+                    'deleted_ids' => $result['deleted_ids'],
+                    'skipped' => $result['skipped'],
+                    'skipped_count' => count($result['skipped']),
+                ],
                 'Đã xóa các kèo hợp lệ trong chuỗi lặp lại',
                 200
             );
@@ -2029,7 +2070,7 @@ class MiniTournamentController extends Controller
         $matchId = $request->input('match_id');
 
         if (!$participantId || !$matchId) {
-            return ResponseHelper::error('Thiếu participant_id hoặc match_id', 422);
+            return ResponseHelper::error('Vui lòng chọn thành viên hoặc trận đấu cần thao tác', 422);
         }
 
         $match = MiniMatch::where('id', $matchId)

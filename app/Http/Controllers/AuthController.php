@@ -371,6 +371,29 @@ class AuthController extends Controller
         return ResponseHelper::success(['status_code' => 'COMPLETED'], 'Mật khẩu đã được đặt lại thành công');
     }
 
+    public function logout(Request $request)
+    {
+        try {
+            $token = JWTAuth::setRequest($request)->getToken();
+            if ($token) {
+                JWTAuth::setToken($token)->invalidate(true);
+            }
+        } catch (Throwable $e) {
+            // Token already expired or invalidated
+        }
+
+        $refreshToken = $request->input('refresh_token');
+        if (is_string($refreshToken) && $refreshToken !== '') {
+            try {
+                JWTAuth::setToken($refreshToken)->invalidate(true);
+            } catch (Throwable $e) {
+                // Refresh token already expired or invalidated
+            }
+        }
+
+        return ResponseHelper::success(null, 'Đăng xuất thành công');
+    }
+
     public function refresh(Request $request)
     {
         $refreshToken = $request->bearerToken();
@@ -621,23 +644,25 @@ class AuthController extends Controller
         $accessToken = $request->input('access_token');
 
         try {
-            // Xác thực token Facebook thuộc đúng App ID của Picki qua debug_token
+            // Xác thực token Facebook thuộc đúng App ID của Picki qua debug_token (bắt buộc cấu hình)
             $fbAppId = config('services.facebook.client_id') ?: env('FACEBOOK_CLIENT_ID');
             $fbAppSecret = config('services.facebook.client_secret') ?: env('FACEBOOK_CLIENT_SECRET');
-            if ($fbAppId && $fbAppSecret) {
-                $debugRes = Http::get('https://graph.facebook.com/debug_token', [
-                    'input_token' => $accessToken,
-                    'access_token' => "{$fbAppId}|{$fbAppSecret}",
-                ])->json();
+            if (!$fbAppId || !$fbAppSecret) {
+                return ResponseHelper::error('Đăng nhập Facebook chưa được cấu hình đầy đủ trên máy chủ', 503, ['status_code' => 'OAUTH_NOT_CONFIGURED']);
+            }
 
-                $debugData = $debugRes['data'] ?? null;
-                if (
-                    !$debugData
-                    || empty($debugData['is_valid'])
-                    || (string) ($debugData['app_id'] ?? '') !== (string) $fbAppId
-                ) {
-                    return ResponseHelper::error('Token Facebook không hợp lệ hoặc không thuộc ứng dụng Picki', 401, ['status_code' => 'INVALID_TOKEN']);
-                }
+            $debugRes = Http::get('https://graph.facebook.com/debug_token', [
+                'input_token' => $accessToken,
+                'access_token' => "{$fbAppId}|{$fbAppSecret}",
+            ])->json();
+
+            $debugData = $debugRes['data'] ?? null;
+            if (
+                !$debugData
+                || empty($debugData['is_valid'])
+                || (string) ($debugData['app_id'] ?? '') !== (string) $fbAppId
+            ) {
+                return ResponseHelper::error('Token Facebook không hợp lệ hoặc không thuộc ứng dụng Picki', 401, ['status_code' => 'INVALID_TOKEN']);
             }
 
             $fbResponse = Http::get('https://graph.facebook.com/me', [
@@ -933,7 +958,10 @@ class AuthController extends Controller
                 env('APPLE_BUNDLE_ID'),
                 env('APPLE_SERVICES_ID'),
             ])));
-            if (!empty($allowedAudiences) && !in_array((string) ($data['aud'] ?? ''), $allowedAudiences, true)) {
+            if (empty($allowedAudiences)) {
+                return ResponseHelper::error('Đăng nhập Apple chưa được cấu hình đầy đủ trên máy chủ', 503, ['status_code' => 'OAUTH_NOT_CONFIGURED']);
+            }
+            if (!in_array((string) ($data['aud'] ?? ''), $allowedAudiences, true)) {
                 return ResponseHelper::error('Token Apple không thuộc ứng dụng Picki (aud)', 401, ['status_code' => 'INVALID_TOKEN']);
             }
 

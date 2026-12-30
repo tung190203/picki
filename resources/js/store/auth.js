@@ -72,7 +72,16 @@ export const useUserStore = defineStore("user", () => {
   };
 
   const logoutUser = async () => {
-    clearUserData()
+    try {
+      const token = localStorage.getItem(LOCAL_STORAGE_KEY.LOGIN_TOKEN);
+      const refreshToken = localStorage.getItem(LOCAL_STORAGE_KEY.REFRESH_TOKEN);
+      if (token) {
+        await AuthService.logout(refreshToken);
+      }
+    } catch {
+      // Ignore network/401 errors on logout, still clear local session
+    }
+    clearUserData();
   }
 
   const forgotPassword = async (data) => {
