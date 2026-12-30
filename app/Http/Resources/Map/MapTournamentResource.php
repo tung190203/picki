@@ -36,7 +36,9 @@ class MapTournamentResource extends JsonResource
             'fee_amount' => $this->has_fee ? (float) $this->fee_amount : null,
             'max_players' => $this->max_player,
             'max_team' => $this->max_team,
-            'participated_team' => $teams ? $teams->filter(fn ($t) => (($t->members_count ?? 0) + ($t->guest_members_count ?? 0)) >= 2)->count() : 0,
+            'participated_team' => $this->relationLoaded('teams')
+                ? $this->teams->count()
+                : (int) ($this->teams_count ?? $this->teams()->count()),
             'sports' => $this->whenLoaded('sports', fn () => UserSportResource::collection($this->sports)
             ),
             'competition_location' => $location ? [
