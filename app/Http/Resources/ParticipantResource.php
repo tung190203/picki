@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -53,7 +54,7 @@ class ParticipantResource extends JsonResource
                     ? (new UserListResource($this->whenLoaded('user')))->withoutSports()
                     : new UserListResource($this->whenLoaded('user'))),
             'guest_name' => $this->when($this->is_guest, $this->guest_name),
-            'guest_phone' => $this->when($this->is_guest, $this->guest_phone),
+            'guest_phone' => $this->when($this->is_guest && $this->canViewerSeeGuestPhone($request), $this->guest_phone),
             'guest_avatar' => $this->when($this->is_guest, $this->guest_avatar),
             'guarantor' => new UserListResource($this->whenLoaded('guarantor')),
             'guarantor_user_id' => $this->when($this->is_guest, $this->guarantor_user_id),
@@ -68,5 +69,26 @@ class ParticipantResource extends JsonResource
             'modified_score' => $this->modified_score,
             'effective_score' => $this->effective_score,
         ];
+    }
+
+    private function canViewerSeeGuestPhone(Request $request): bool
+    {
+        $viewerId = $request->user()?->id ?? auth()->id();
+        if (!$viewerId) {
+            return false;
+        }
+        if (User::isAppAdmin((int) $viewerId)) {
+            return true;
+        }
+        if ($this->guarantor_user_id && (int) $this->guarantor_user_id === (int) $viewerId) {
+            return true;
+        }
+        $tournament = $this->relationLoaded('tournament') ? $this->tournament : $this->tournament()->first();
+        if (!$tournament) {
+            return false;
+        }
+
+        return (int) $tournament->created_by === (int) $viewerId
+            || $tournament->tournamentStaffs()->where('user_id', $viewerId)->exists();
     }
 }

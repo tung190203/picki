@@ -20,9 +20,9 @@ use App\Models\VnduprHistory;
 use App\Notifications\MiniMatchCreatedNotification;
 use App\Notifications\MiniMatchResultConfirmedNotification;
 use App\Notifications\MiniMatchUpdatedNotification;
-use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
 use App\Services\MiniTournamentService;
+use App\Services\RatingVerificationService;
 use App\Services\Tournament\ByeResolver;
 use App\Support\MiniTeamNameBuilder;
 use Exception;
@@ -1350,30 +1350,15 @@ class MiniMatchController extends Controller
             $disableScoring = true;
         }
 
-        // ===== ANCHOR MATCH LOGIC =====
-        // Anchor count is only incremented for matches that affect rating
+        // ===== LUẬT (d): Mọi người trong trận đều chưa verify -> KHÔNG tính điểm trình =====
+        $verificationService = app(RatingVerificationService::class);
+        if (!$disableScoring && !$verificationService->hasAnyVerifiedUser($allMemberUserIds->all())) {
+            $disableScoring = true;
+        }
+
+        // ===== ĐẾM TRẬN TÍNH ĐIỂM & TỰ CẤP VERIFIED (chỉ đếm khi trận thực sự tính điểm) =====
         if (!$disableScoring) {
-            $badgeService = app(BadgeService::class);
-
-            $allUserIds = $allMemberUserIds->toArray();
-            $hasAnchorInMatch = false;
-            foreach ($allUserIds as $userId) {
-                if ($badgeService->has_any_badge($userId)) {
-                    $hasAnchorInMatch = true;
-                    break;
-                }
-            }
-
-            if ($hasAnchorInMatch) {
-                $nonAnchorIds = collect($allUserIds)
-                    ->filter(fn ($userId) => !$badgeService->has_any_badge($userId))
-                    ->values();
-
-                if ($nonAnchorIds->isNotEmpty()) {
-                    DB::table('users')->whereIn('id', $nonAnchorIds)
-                        ->increment('total_matches_has_anchor');
-                }
-            }
+            $verificationService->recordRatedMatchForUsers($allMemberUserIds->all());
         }
 
         // =====================================================

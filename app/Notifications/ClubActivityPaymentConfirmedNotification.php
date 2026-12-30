@@ -21,7 +21,7 @@ class ClubActivityPaymentConfirmedNotification extends ClubNotificationBase
 
     public function toDatabase(object $notifiable): array
     {
-        $amount = number_format($this->transaction->amount);
+        $amount = number_format($this->transaction->amount, 0, ',', '.');
         $message = "Thanh toán {$amount} VND cho sự kiện {$this->activity->title} đã được xác nhận";
 
         return self::payload('Đã xác nhận thanh toán', $message, [

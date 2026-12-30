@@ -21,7 +21,7 @@ class ClubActivityPaymentRequestNotification extends ClubNotificationBase
 
     public function toDatabase(object $notifiable): array
     {
-        $amount = number_format($this->transaction->amount);
+        $amount = number_format($this->transaction->amount, 0, ',', '.');
         $message = "Bạn cần thanh toán {$amount} VND cho sự kiện {$this->activity->title} tại CLB {$this->club->name}";
 
         return self::payload('Yêu cầu thanh toán sự kiện', $message, [

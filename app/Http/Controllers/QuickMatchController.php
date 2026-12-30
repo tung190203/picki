@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\VnduprHistory;
 use App\Notifications\QuickMatchInvitationNotification;
 use App\Services\ImageOptimizationService;
+use App\Services\RatingVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -266,11 +267,31 @@ class QuickMatchController extends Controller
 
     private function processVnduprScoring(QuickMatch $quickMatch, ?array $targetUserIds = null): void
     {
+        // Luật (b): Trận không bật tính điểm trình
         if (!$quickMatch->shouldCalculateVndupr()) {
             return;
         }
 
-        $allMemberIds = $targetUserIds ?? $quickMatch->allPlayerIds();
+        $allMatchPlayerIds = $quickMatch->allPlayerIds();
+        if (empty($allMatchPlayerIds)) {
+            return;
+        }
+
+        // Luật (c): Trận có khách -> bỏ CẢ TRẬN (không chỉ bỏ riêng khách)
+        $hasGuestInMatch = User::whereIn('id', $allMatchPlayerIds)
+            ->where('is_guest', true)
+            ->exists();
+        if ($hasGuestInMatch) {
+            return;
+        }
+
+        // Luật (d): Mọi người trong trận đều chưa verify -> không tính điểm trình
+        $verificationService = app(RatingVerificationService::class);
+        if (!$verificationService->hasAnyVerifiedUser($allMatchPlayerIds)) {
+            return;
+        }
+
+        $allMemberIds = $targetUserIds ?? $allMatchPlayerIds;
         $sportId = $quickMatch->sport_id ?? QuickMatch::DEFAULT_SPORT_ID;
         $score = $quickMatch->score ?? [];
 
@@ -328,6 +349,33 @@ class QuickMatchController extends Controller
 
         $teamAIds = $quickMatch->team_a ?? [];
         $teamBIds = $quickMatch->team_b ?? [];
+
+        // Luật (a): Người đang ở điểm <= 1.0 thua trận -> không tính điểm trình (chặn điểm xuống dưới 1.0)
+        $getQuickRating = function (int $uid) use ($userSportRecords, $scoreMap): float {
+            $us = $userSportRecords->get($uid);
+            $sc = $us ? $scoreMap->get($us->id) : null;
+
+            return $sc && $sc->score_value !== null ? (float) $sc->score_value : 1.0;
+        };
+
+        $teamALost = ($winnerTeamId === QuickMatch::WINNER_TEAM_B) || ($winnerTeamId === null && $S_t1 < $S_t2);
+        $teamBLost = ($winnerTeamId === QuickMatch::WINNER_TEAM_A) || ($winnerTeamId === null && $S_t2 < $S_t1);
+
+        if ($teamALost) {
+            foreach ($teamAIds as $uid) {
+                if ($getQuickRating((int) $uid) <= 1.0) {
+                    return;
+                }
+            }
+        }
+        if ($teamBLost) {
+            foreach ($teamBIds as $uid) {
+                if ($getQuickRating((int) $uid) <= 1.0) {
+                    return;
+                }
+            }
+        }
+
         $R_t1 = $calcAvgRating($teamAIds);
         $R_t2 = $calcAvgRating($teamBIds);
 
@@ -354,7 +402,7 @@ class QuickMatchController extends Controller
 
                 $userSport = $userSportRecords->get($userId);
                 $scoreRecord = $userSport ? $scoreMap->get($userSport->id) : null;
-                $R_old = $scoreRecord ? (float) $scoreRecord->score_value : 0;
+                $R_old = $scoreRecord ? max(1.0, (float) $scoreRecord->score_value) : 1.0;
 
                 $history = $historyMap->get($userId, collect());
 
@@ -376,7 +424,7 @@ class QuickMatchController extends Controller
                     }
                 }
 
-                $R_new = $R_old + (0.1 * $K * ($data['S'] - $data['E']));
+                $R_new = max(1.0, round($R_old + (0.1 * $K * ($data['S'] - $data['E'])), 3));
                 $scoreChange = $R_new - $R_old;
 
                 $vnduprHistoryRecords[] = [
@@ -403,6 +451,8 @@ class QuickMatchController extends Controller
 
         if (!empty($vnduprHistoryRecords)) {
             VnduprHistory::insert($vnduprHistoryRecords);
+            // Đếm +1 trận tính điểm trình & tự cấp VERIFIED khi đạt >= 10 trận
+            $verificationService->recordRatedMatchForUsers($allMatchPlayerIds);
         }
 
         foreach ($scoreUpserts as $upsert) {

@@ -275,7 +275,7 @@ class ClubWalletTransactionController extends Controller
             $user = User::find($tx->created_by);
             if ($user) {
                 $user->notify(new ClubActivityPaymentRequestNotification($club, $activity, $tx));
-                $amount = number_format($tx->amount);
+                $amount = number_format($tx->amount, 0, ',', '.');
                 SendPushJob::dispatch($user->id, 'Yêu cầu thanh toán sự kiện', "Bạn cần thanh toán {$amount} VND cho sự kiện {$activity->title}", [
                     'type' => 'CLUB_ACTIVITY_PAYMENT_REQUEST',
                     'club_id' => (string) $club->id,
@@ -298,7 +298,7 @@ class ClubWalletTransactionController extends Controller
         $user = User::find($transaction->created_by);
         if ($user) {
             $user->notify(new ClubActivityPaymentConfirmedNotification($club, $activity, $transaction));
-            $amount = number_format($transaction->amount);
+            $amount = number_format($transaction->amount, 0, ',', '.');
             SendPushJob::dispatch($user->id, 'Đã xác nhận thanh toán', "Thanh toán {$amount} VND cho sự kiện {$activity->title} đã được xác nhận", [
                 'type' => 'CLUB_ACTIVITY_PAYMENT_CONFIRMED',
                 'club_id' => (string) $club->id,

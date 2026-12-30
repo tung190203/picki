@@ -74,16 +74,22 @@ class SettingsService
             $changes['features'] = $data['features'];
         }
 
-        // Handle Goong map provider keys
-        if (isset($data['goong_api_key']) || isset($data['goong_map_key'])) {
-            $this->upsertSetting('goong.api_key', $data['goong_api_key'] ?? '', 'string');
-            $this->upsertSetting('goong.map_key', $data['goong_map_key'] ?? '', 'string');
-
-            // Invalidate Goong key cache so new keys take effect immediately
+        // Handle Goong map provider keys — chỉ cập nhật trường nào được gửi lên, giữ nguyên trường không gửi
+        $goongUpdated = false;
+        if (array_key_exists('goong_api_key', $data)) {
+            $apiVal = (string) ($data['goong_api_key'] ?? '');
+            $this->upsertSetting('goong.api_key', $apiVal, 'string');
+            $changes['goong_api_key'] = $this->maskValue($apiVal);
+            $goongUpdated = true;
+        }
+        if (array_key_exists('goong_map_key', $data)) {
+            $mapVal = (string) ($data['goong_map_key'] ?? '');
+            $this->upsertSetting('goong.map_key', $mapVal, 'string');
+            $changes['goong_map_key'] = $this->maskValue($mapVal);
+            $goongUpdated = true;
+        }
+        if ($goongUpdated) {
             app(GoongKeyResolver::class)->forgetCache();
-
-            $changes['goong_api_key'] = $this->maskValue($data['goong_api_key'] ?? '');
-            $changes['goong_map_key'] = $this->maskValue($data['goong_map_key'] ?? '');
         }
 
         if (!empty($changes)) {

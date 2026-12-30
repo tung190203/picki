@@ -61,7 +61,7 @@ class ClubExpenseService
             $currentBalance = (float) ($club->mainWallet?->balance ?? 0);
             if ($currentBalance < $amount) {
                 throw new BusinessException(
-                    'Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để tạo chi phí (' . number_format($amount) . 'đ). Vui lòng nạp thêm quỹ.'
+                    'Số dư quỹ CLB hiện tại (' . number_format($currentBalance, 0, ',', '.') . 'đ) không đủ để tạo chi phí (' . number_format($amount, 0, ',', '.') . 'đ). Vui lòng nạp thêm quỹ.'
                 );
             }
         }

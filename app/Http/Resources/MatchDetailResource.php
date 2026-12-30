@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Matches;
 use App\Models\TournamentType;
+use App\Services\RatingVerificationService;
 use App\Services\TournamentScoringTypeInferrer;
 use App\Services\TournamentType\BracketService;
 use App\Traits\FormatsTeamMembers;
@@ -210,21 +211,13 @@ class MatchDetailResource extends JsonResource
             'is_third_place' => $this->is_third_place,
             'is_final' => $this->isFinal(),
             'winner_id' => $this->winner_id,
-            'has_anchor' => collect()
-                ->merge(
-                    $homeTeam
-                        ? $homeTeam->members
-                        : collect()
-                )
-                ->merge(
-                    $awayTeam
-                        ? $awayTeam->members
-                        : collect()
-                )
-                ->contains(function ($user) {
-                    return $user->is_anchor
-                        || ($user->total_matches_has_anchor ?? 0) >= 10;
-                }),
+            'has_anchor' => app(RatingVerificationService::class)->hasAnyVerifiedUser(
+                collect()
+                    ->merge($homeTeam ? $homeTeam->members : collect())
+                    ->merge($awayTeam ? $awayTeam->members : collect())
+                    ->pluck('id')
+                    ->all()
+            ),
         ];
     }
 

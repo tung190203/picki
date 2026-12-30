@@ -10,6 +10,7 @@ use App\Http\Middleware\ParsePutFormData;
 use App\Http\Middleware\PerformanceMonitoringMiddleware;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\RejectRefreshTokenMiddleware;
 use App\Http\Middleware\SuperAdminMiddleware;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
@@ -71,6 +72,7 @@ class Kernel extends HttpKernel
         ],
 
         'api' => [
+            RejectRefreshTokenMiddleware::class,
             ParsePutFormData::class,
             // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             ThrottleRequests::class . ':api',
