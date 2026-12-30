@@ -439,8 +439,15 @@ const handleRemind = async (payment) => {
 
 const handleRemindAll = async () => {
   try {
-    await remindAllMiniTournamentPayments(props.miniId)
-    toast.success('Đã gửi nhắc thanh toán cho tất cả thành viên chưa thanh toán')
+    const res = await remindAllMiniTournamentPayments(props.miniId)
+    const data = res?.data?.data ?? res?.data ?? {}
+    const reminded = data?.reminded_count ?? 0
+    const skipped = data?.skipped_cooldown_count ?? 0
+    if (skipped > 0) {
+      toast.success(`Đã gửi nhắc thanh toán cho ${reminded} thành viên (bỏ qua ${skipped} người vừa được nhắc gần đây)`)
+    } else {
+      toast.success(res?.data?.message || `Đã gửi nhắc thanh toán cho ${reminded} thành viên`)
+    }
   } catch (error) {
     toast.error(error.response?.data?.message || 'Không thể gửi nhắc thanh toán')
   }
