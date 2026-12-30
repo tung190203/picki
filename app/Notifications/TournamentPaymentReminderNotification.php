@@ -20,7 +20,7 @@ class TournamentPaymentReminderNotification extends ClubNotificationBase
     {
         $message = "Bạn được nhắc nhở đóng phí tham gia giải đấu \"{$this->tournament->name}\".";
         if ($this->amountDue) {
-            $message .= ' Số tiền: ' . number_format($this->amountDue) . ' VNĐ.';
+            $message .= ' Số tiền: ' . number_format($this->amountDue, 0, ',', '.') . ' VNĐ.';
         }
 
         return self::payload('Nhắc nhở đóng phí giải đấu', $message, [
@@ -33,7 +33,7 @@ class TournamentPaymentReminderNotification extends ClubNotificationBase
     {
         $body = "Bạn được nhắc nhở đóng phí tham gia giải đấu \"{$this->tournament->name}\".";
         if ($this->amountDue) {
-            $body .= ' Số tiền: ' . number_format($this->amountDue) . ' VNĐ.';
+            $body .= ' Số tiền: ' . number_format($this->amountDue, 0, ',', '.') . ' VNĐ.';
         }
 
         return [

@@ -16,6 +16,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -141,6 +142,15 @@ class Handler extends ExceptionHandler
                 'success' => false,
                 'message' => $message,
             ], 403);
+        }
+
+        // Never leak raw SQL queries in API responses
+        if ($e instanceof QueryException && $request->is('api/*')) {
+            return response()->json([
+                'success' => false,
+                'status' => false,
+                'message' => 'Đã xảy ra lỗi xử lý dữ liệu. Vui lòng thử lại sau.',
+            ], 500);
         }
 
         // Handle generic HTTP exceptions for API routes

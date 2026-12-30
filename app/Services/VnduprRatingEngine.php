@@ -142,8 +142,19 @@ class VnduprRatingEngine
             }
         }
 
-        $disableScoring = false;
-        if ($homeLost) {
+        $disableScoring = (bool) ($inputs['disable_scoring'] ?? false);
+
+        // Luật (c): Trận có khách (kể cả guest không có user_id trong team_members) -> bỏ cả trận
+        $verificationService = app(RatingVerificationService::class);
+        $hasGuest = $userMap->contains(fn ($u) => (bool) $u->is_guest)
+            || $verificationService->teamHasGuest(isset($inputs['home_team_id']) ? (int) $inputs['home_team_id'] : null)
+            || $verificationService->teamHasGuest(isset($inputs['away_team_id']) ? (int) $inputs['away_team_id'] : null);
+        if ($hasGuest) {
+            return ['history_records' => 0, 'score_upserts' => 0, 'skipped' => 0];
+        }
+
+        // Luật (a): Người đang ở điểm <= 1.0 thua trận -> không tính điểm trình
+        if ($homeLost && !$disableScoring) {
             foreach ($homeUserIds as $uid) {
                 $u = $userMap->get($uid);
                 if ($u && !$u->is_guest && $getUserRating($uid) <= 1.0) {
@@ -160,6 +171,11 @@ class VnduprRatingEngine
                     break;
                 }
             }
+        }
+
+        // Luật (d): Mọi người trong trận đều chưa verify -> không tính điểm trình
+        if (!$disableScoring && !$verificationService->hasAnyVerifiedUser($allUserIds)) {
+            $disableScoring = true;
         }
 
         // Skip user đã có history cho (match, match_stage) — idempotent
@@ -261,6 +277,10 @@ class VnduprRatingEngine
         }
         foreach ($awayUserIds as $uid) {
             $process($uid, $S_away, $E_away);
+        }
+
+        if (!$disableScoring && !empty($vnduprHistoryRecords)) {
+            $verificationService->recordRatedMatchForUsers($allUserIds);
         }
 
         if (!empty($vnduprHistoryRecords)) {

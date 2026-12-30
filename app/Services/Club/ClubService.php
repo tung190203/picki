@@ -410,8 +410,13 @@ class ClubService
             if (!$userId) {
                 throw new BusinessException('CLB này là riêng tư. Bạn cần đăng nhập để xem');
             }
-            // Use is_member set by attachMembershipStatus above — NO extra query
-            if (!$club->is_member && !$isSuperAdmin) {
+            // Cho phép thành viên đang tham gia, super admin, HOẶC người đang có lời mời (Pending + invited_by != null) xem CLB riêng tư
+            $hasPendingInvite = ClubMember::where('club_id', $club->id)
+                ->where('user_id', $userId)
+                ->where('membership_status', ClubMembershipStatus::Pending)
+                ->whereNotNull('invited_by')
+                ->exists();
+            if (!$club->is_member && !$isSuperAdmin && !$hasPendingInvite) {
                 throw new BusinessException('Bạn không có quyền xem CLB riêng tư này');
             }
         }

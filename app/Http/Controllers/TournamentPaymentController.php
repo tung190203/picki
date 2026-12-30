@@ -531,11 +531,17 @@ class TournamentPaymentController extends Controller
                     'confirmed_by' => $tournament->auto_approve ? $userId : null,
                 ]);
 
-                if ($tournament->auto_approve && $participant) {
-                    $participant->update([
-                        'is_confirmed' => true,
-                        'payment_status' => PaymentStatusEnum::CONFIRMED,
-                    ]);
+                if ($participant) {
+                    if ($tournament->auto_approve) {
+                        $participant->update([
+                            'is_confirmed' => true,
+                            'payment_status' => PaymentStatusEnum::CONFIRMED,
+                        ]);
+                    } else {
+                        $participant->update([
+                            'payment_status' => PaymentStatusEnum::PAY_PENDING,
+                        ]);
+                    }
                 }
 
                 $payment = $existingPayment;
@@ -557,11 +563,17 @@ class TournamentPaymentController extends Controller
                     'confirmed_by' => $tournament->auto_approve ? $userId : null,
                 ]);
 
-                if ($tournament->auto_approve && $participant) {
-                    $participant->update([
-                        'is_confirmed' => true,
-                        'payment_status' => PaymentStatusEnum::CONFIRMED,
-                    ]);
+                if ($participant) {
+                    if ($tournament->auto_approve) {
+                        $participant->update([
+                            'is_confirmed' => true,
+                            'payment_status' => PaymentStatusEnum::CONFIRMED,
+                        ]);
+                    } else {
+                        $participant->update([
+                            'payment_status' => PaymentStatusEnum::PAY_PENDING,
+                        ]);
+                    }
                 }
             }
 

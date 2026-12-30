@@ -191,7 +191,7 @@ class MiniTournamentController extends Controller
                     if ($currentBalance < $feeAmount) {
                         $miniTournament->forceDelete();
 
-                        return ResponseHelper::error('Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount) . 'đ). Vui lòng nạp thêm quỹ.', 422);
+                        return ResponseHelper::error('Số dư quỹ CLB hiện tại (' . number_format($currentBalance, 0, ',', '.') . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount, 0, ',', '.') . 'đ). Vui lòng nạp thêm quỹ.', 422);
                     }
 
                     DB::transaction(function () use ($miniTournament, $club, $feeAmount) {

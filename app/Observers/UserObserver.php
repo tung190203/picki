@@ -56,13 +56,8 @@ class UserObserver
             User::clearRoleCache($user->id);
         }
 
-        // Auto-verify logic using BadgeService
+        // Auto-verify logic using BadgeService (không chặn nếu đã có huy hiệu khác như MATCH_10)
         if (!$user->wasChanged('total_matches_has_anchor')) {
-            return;
-        }
-
-        // Check if user already has any badge using BadgeService
-        if (app(BadgeService::class)->has_any_badge($user->id)) {
             return;
         }
 
@@ -70,7 +65,7 @@ class UserObserver
             return;
         }
 
-        if ((int) $user->total_matches_has_anchor >= self::AUTO_VERIFY_THRESHOLD) {
+        if ((int) $user->total_matches_has_anchor >= self::AUTO_VERIFY_THRESHOLD && !$user->hasAnyBadge(['VERIFIED'])) {
             app(BadgeService::class)->awardBadge($user->id, 'VERIFIED');
         }
     }

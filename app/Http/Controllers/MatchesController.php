@@ -21,9 +21,9 @@ use App\Models\TournamentCourt;
 use App\Models\TournamentStaff;
 use App\Models\TournamentType;
 use App\Models\User;
-use App\Services\BadgeService;
 use App\Services\LeaderboardQualifierService;
 use App\Services\MatchStageService;
+use App\Services\RatingVerificationService;
 use App\Services\Tournament\MatchResultValidator;
 use App\Services\TournamentRealtimeService;
 use App\Services\TournamentService;
@@ -1671,12 +1671,11 @@ class MatchesController extends Controller
         $resultIds = $match->results->pluck('id');
         MatchResult::whereIn('id', $resultIds)->update(['confirmed' => true]);
 
-        // ===== GUEST: skip VNDUPR + anchor counting for entire match if any guest is present =====
-        // Guest matches should not affect any user's rating or anchor count.
-        $hasGuest = $match->homeTeam->members->contains(fn ($m) => $m->is_guest)
-            || $match->awayTeam->members->contains(fn ($m) => $m->is_guest);
+        // ===== LUẬT (c) GUEST: kiểm tra thẳng bảng team_members (Team::members() đã lọc mất guest!) =====
+        $verificationService = app(RatingVerificationService::class);
+        $hasGuest = $verificationService->teamHasGuest($match->home_team_id)
+            || $verificationService->teamHasGuest($match->away_team_id);
         if ($hasGuest) {
-            // Still mark qualified status (badge presence decides it, guests don't)
             app(LeaderboardQualifierService::class)->markQualified($match);
             $this->checkAndAdvanceFromMultiLeg($match, $setsPerMatch);
 
@@ -1684,34 +1683,9 @@ class MatchesController extends Controller
         }
 
         // ===== QUALIFIED_FOR_RANKING =====
-        // Single source of truth for "this match counts toward leaderboard".
-        // Set before the legacy ANCHOR MATCH LOGIC so both paths stay in sync.
         app(LeaderboardQualifierService::class)->markQualified($match);
-
-        // ===== ANCHOR MATCH LOGIC =====
-        $allUsersInMatch = collect()
-            ->merge($match->homeTeam->members)
-            ->merge($match->awayTeam->members)
-            ->unique('id')
-            ->values();
-
-        $badgeService = app(BadgeService::class);
-
-        $hasAnchorInMatch = $allUsersInMatch->contains(function ($user) use ($badgeService) {
-            return $badgeService->has_any_badge($user->id);
-        });
-
-        if ($hasAnchorInMatch) {
-            $nonAnchorIds = $allUsersInMatch
-                ->filter(fn ($user) => !$badgeService->has_any_badge($user->id))
-                ->pluck('id');
-
-            if ($nonAnchorIds->isNotEmpty()) {
-                DB::table('users')
-                    ->whereIn('id', $nonAnchorIds)
-                    ->increment('total_matches_has_anchor');
-            }
-        }
+        // (Đếm total_matches_has_anchor & tự cấp VERIFIED đã chuyển vào VnduprRatingEngine
+        //  để CHỈ đếm những trận thực sự được tính điểm trình, không đếm trận giao hữu/chưa verify)
 
         // Tính S (Actual Score)
         $scores = $match->results

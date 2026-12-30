@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\MiniParticipant;
 use App\Models\Participant;
+use App\Services\RatingVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -160,7 +161,7 @@ class UserListResource extends JsonResource
                 fn () => $this->pivot->rank_in_club ?? null
             ),
             'is_anchor' => (bool) $this->is_anchor,
-            'is_verify' => (bool) ($this->total_matches_has_anchor >= 10),
+            'is_verify' => app(RatingVerificationService::class)->isUserVerified($this->resource),
             'is_guest' => (bool) $this->is_guest,
             'guest_name' => $guestName,
             'guest_avatar' => $guestAvatar,

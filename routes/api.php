@@ -555,7 +555,7 @@ Route::prefix('admin')->middleware(['auth:api', 'super_admin'])->group(function 
 
 Route::middleware(['auth:api', 'update.last_login'])->group(function () {
     // Test socket - chỉ cần auth, không cần super_admin
-    Route::post('/admin/test-socket', [DashboardController::class, 'testSocket']);
+    // Removed insecure /admin/test-socket route
     Route::post('/device-token/sync', [DeviceTokenController::class, 'sync']);
     Route::post('/notifications/setting', [DeviceTokenController::class, 'update']);
     Route::delete('/device-token/delete', [DeviceTokenController::class, 'destroy']);
