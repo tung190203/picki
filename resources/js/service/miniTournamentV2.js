@@ -127,6 +127,9 @@ export const approveAllTransfersV2 = (id) =>
 export const repriceSplitV2 = (id) =>
   axiosInstance.post(`${BASE}/${id}/payments/reprice`, {}, idempConfig()).then((r) => r.data);
 
+export const settleBalanceV2 = (id, paymentId, payload = {}) =>
+  axiosInstance.post(`${BASE}/${id}/ledger/settle-balance/${paymentId}`, payload, idempConfig()).then((r) => r.data);
+
 export const remindPaymentsV2 = (id, participantIds) =>
   axiosInstance
     .post(`${BASE}/${id}/ledger/remind`, { participant_ids: participantIds }, idempConfig())
@@ -134,6 +137,9 @@ export const remindPaymentsV2 = (id, participantIds) =>
 
 export const shareLedgerToChatV2 = (id) =>
   axiosInstance.post(`${BASE}/${id}/payments/share-to-chat`, {}, idempConfig()).then((r) => r.data);
+
+export const createRefundV2 = (id, payload) =>
+  axiosInstance.post(`${BASE}/${id}/refunds`, payload, idempConfig()).then((r) => r.data);
 
 export const resolveRefundV2 = (id, refundId, action, note = null) =>
   axiosInstance

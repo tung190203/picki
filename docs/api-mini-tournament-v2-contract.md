@@ -106,8 +106,10 @@
 | `POST` | `/api/mini-tournaments/{id}/ledger/reject-transfer/{paymentId}` | **Từ chối** ảnh chuyển khoản (`admin_note?`). |
 | `POST` | `/api/mini-tournaments/{id}/ledger/approve-all-transfers` | Duyệt tất cả ảnh CK đang chờ. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/recalculate-split` *(alias `/payments/reprice`)* | Chia lại tiền sân tự động (làm tròn lên 1.000đ, giữ khoản đã trả, trả `balance_diff`). |
+| `POST` | `/api/mini-tournaments/{id}/ledger/settle-balance/{paymentId}` | Xử lý chênh lệch tiền (Màn 4B): `action?: return_surplus \| collect_shortfall` (tự suy theo `balance_diff` nếu bỏ trống), `amount?`, `payment_method?`, `note?`. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/remind` | Nhắc tiền (`participant_ids[]`), cooldown 12 tiếng, trả `"Đã nhắc lúc HH:mm"`. |
 | `POST` | `/api/mini-tournaments/{id}/ledger/share-to-chat` *(alias `/payments/share-to-chat`)* | Gửi tóm tắt sổ tiền vào Chat kèo. |
+| `POST` | `/api/mini-tournaments/{id}/refunds` | Tạo khoản "Cần hoàn lại" cho người đã trả (`participant_id`, `amount?`, `reason?`, `note?`). Trả `201` kèm `refund`. |
 | `PATCH` | `/api/mini-tournaments/{id}/refunds/{refundId}` *(alias `POST .../resolve`)* | `action: refunded \| kept`, `note?`. |
 
 ### Nhóm D — Trận đấu (Màn 5 & Màn 7)
@@ -244,7 +246,11 @@
       "missing_total": 0,
       "missing_count": 0,
       "pending_refund_total": 0,
-      "split_suggestion": null
+      "split_suggestion": {
+        "current_per_person": 100000,
+        "suggested_per_person": 88000,
+        "participant_count": 9
+      }
     },
     "unpaid": [],
     "pending_review": [],

@@ -1066,9 +1066,11 @@ Route::middleware(['auth:api', 'update.last_login'])->group(function () {
             Route::post('/{id}/ledger/approve-all-transfers', [MiniTournamentLedgerController::class, 'approveAllTransfers'])->whereNumber('id');
             Route::post('/{id}/ledger/recalculate-split', [MiniTournamentLedgerController::class, 'recalculateSplit'])->whereNumber('id');
             Route::post('/{id}/payments/reprice', [MiniTournamentLedgerController::class, 'recalculateSplit'])->whereNumber('id');
+            Route::post('/{id}/ledger/settle-balance/{paymentId}', [MiniTournamentLedgerController::class, 'settleBalance'])->whereNumber(['id', 'paymentId']);
             Route::post('/{id}/ledger/remind', [MiniTournamentLedgerController::class, 'remind'])->whereNumber('id');
             Route::post('/{id}/ledger/share-to-chat', [MiniTournamentLedgerController::class, 'shareToChat'])->whereNumber('id');
             Route::post('/{id}/payments/share-to-chat', [MiniTournamentLedgerController::class, 'shareToChat'])->whereNumber('id');
+            Route::post('/{id}/refunds', [MiniTournamentLedgerController::class, 'createRefund'])->whereNumber('id');
             Route::patch('/{id}/refunds/{refundId}', [MiniTournamentLedgerController::class, 'resolveRefund'])->whereNumber(['id', 'refundId']);
             Route::post('/{id}/refunds/{refundId}/resolve', [MiniTournamentLedgerController::class, 'resolveRefund'])->whereNumber(['id', 'refundId']);
 
