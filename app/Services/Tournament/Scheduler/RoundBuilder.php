@@ -486,10 +486,16 @@ class RoundBuilder
 
         $n = count($indexed);
 
-        // Fewest BYE rounds first (fairness) — only if tracker is available
+        // #23: Ưu tiên ghép cặp có người chơi đã nghỉ (BYE) nhiều nhất lên đầu (DESC)
+        // để chia đều lượt nghỉ giữa mọi người chơi khi 2 nhóm lệch nhau (vd: 3 vs 5).
         if ($tracker !== null) {
             usort($indexed, function ($a, $b) use ($byeCount) {
-                return ($byeCount[$a['key']] ?? 0) - ($byeCount[$b['key']] ?? 0);
+                $playersA = self::getPartnershipPlayers($a['p']);
+                $playersB = self::getPartnershipPlayers($b['p']);
+                $byesA = array_sum(array_map(fn ($pid) => (int) ($byeCount['p_' . $pid] ?? 0), $playersA));
+                $byesB = array_sum(array_map(fn ($pid) => (int) ($byeCount['p_' . $pid] ?? 0), $playersB));
+
+                return $byesB <=> $byesA;
             });
         }
 
@@ -542,6 +548,9 @@ class RoundBuilder
                 ];
             } else {
                 $byeCount[$p1Key] = ($byeCount[$p1Key] ?? 0) + 1;
+                foreach ($p1Players as $pid) {
+                    $byeCount['p_' . $pid] = ($byeCount['p_' . $pid] ?? 0) + 1;
+                }
 
                 $matches[] = [
                     'team1_players' => self::partnershipToPlayers($p1),

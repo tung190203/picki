@@ -20,7 +20,7 @@ class AutoCloseTournaments extends Command
 
     public function handle(): int
     {
-        $tournaments = Tournament::where('status', '!=', Tournament::CLOSED)
+        $tournaments = Tournament::where('status', Tournament::OPEN)
             ->whereNotNull('end_date')
             ->where('end_date', '<', now())
             ->get();

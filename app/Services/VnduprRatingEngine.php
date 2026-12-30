@@ -173,10 +173,7 @@ class VnduprRatingEngine
             }
         }
 
-        // Luật (d): Mọi người trong trận đều chưa verify -> không tính điểm trình
-        if (!$disableScoring && !$verificationService->hasAnyVerifiedUser($allUserIds)) {
-            $disableScoring = true;
-        }
+        // Trận không có ai verify VẪN tính điểm trình 100% (chỉ không đếm vào tiến độ 10 trận verify)
 
         // Skip user đã có history cho (match, match_stage) — idempotent
         $existing = VnduprHistory::where('match_id', $matchId)
@@ -204,7 +201,8 @@ class VnduprRatingEngine
             $W,
             $now,
             $existingSet,
-            $disableScoring
+            $disableScoring,
+            $verificationService
         ) {
             if (isset($existingSet[$userId])) {
                 $skipped++;
@@ -227,9 +225,9 @@ class VnduprRatingEngine
             } else {
                 $history = $historyMap->get($userId, collect());
 
-                // K-factor theo rule cũ
+                // K-factor: dùng chung RatingVerificationService::isUserVerified (ANCHOR/VERIFIED/PICKI)
                 $K = 0.3;
-                if ($user->is_anchor || $user->hasAnyBadge(['PICKI', 'CHAMPION', 'ANCHOR', 'VERIFIED'])) {
+                if ($verificationService->isUserVerified($user)) {
                     $K = 0.1;
                 } else {
                     $anchored = $user->total_matches_has_anchor ?? 0;

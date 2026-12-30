@@ -57,28 +57,16 @@ class MiniTournamentService
         ])->toArray();
 
         $matchFormat = $data['match_format'] ?? null;
-        // standard (null or 'standard'): session ONGOING, matches visible immediately
-        // partner_rotation: session ONGOING (chờ organizer gọi /start-session)
-        // mixed_gender & rank_pairing: session PENDING_GROUP, chờ /start-session
+        // #27: Kèo mới tạo chưa bắt đầu buổi chơi -> KHÔNG đặt session_status = ONGOING ngay lúc tạo
         $sessionStatus = null;
-        if ($matchFormat === MiniTournament::MATCH_FORMAT_STANDARD || $matchFormat === null) {
-            $sessionStatus = MiniTournament::SESSION_STATUS_ONGOING;
-        } elseif ($matchFormat === MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
-            $sessionStatus = MiniTournament::SESSION_STATUS_ONGOING;
-        } elseif (in_array($matchFormat, [
+        if (in_array($matchFormat, [
             MiniTournament::MATCH_FORMAT_MIXED_GENDER,
             MiniTournament::MATCH_FORMAT_RANK_PAIRING,
         ], true)) {
             $sessionStatus = MiniTournament::SESSION_STATUS_PENDING_GROUP;
         }
 
-        // is_session_started: null → false (chưa chọn thể thức, chưa có session)
-        // standard/PR → true (matches visible), mixed/rank → false (chờ /start-session)
-        $isSessionStarted = !in_array($matchFormat, [
-            MiniTournament::MATCH_FORMAT_MIXED_GENDER,
-            MiniTournament::MATCH_FORMAT_RANK_PAIRING,
-            null,
-        ], true);
+        $isSessionStarted = false;
 
         $miniTournament = MiniTournament::create([
             ...$dataForCreate,
@@ -114,15 +102,17 @@ class MiniTournamentService
             $this->attachUserToMiniTournamentClubFund($miniTournament, $userId);
 
             if ($miniTournament->has_fee && !$miniTournament->auto_split_fee && !$miniTournament->use_club_fund) {
+                // Chủ kèo không nộp tiền thực nên ghi nhận amount = 0 (miễn phí), không cộng ảo vào Đã thu
                 MiniParticipantPayment::create([
                     'mini_tournament_id' => $miniTournament->id,
                     'participant_id' => $participant->id,
                     'user_id' => $userId,
-                    'amount' => $miniTournament->fee_amount,
+                    'amount' => 0,
                     'status' => MiniParticipantPayment::STATUS_CONFIRMED,
                     'paid_at' => now(),
                     'confirmed_at' => now(),
                     'confirmed_by' => $userId,
+                    'admin_note' => 'Chủ kèo (miễn phí)',
                 ]);
             }
         }
@@ -353,28 +343,17 @@ class MiniTournamentService
             'is_session_started',
         ]);
 
-        // Reset session fields per match_format (same logic as createTournament)
+        // #27: Kèo lặp lại mới tạo chưa tới giờ -> KHÔNG đặt session_status = ONGOING
         $matchFormat = $tournament->match_format;
-        if ($matchFormat === MiniTournament::MATCH_FORMAT_STANDARD) {
-            $newTournament->session_status = MiniTournament::SESSION_STATUS_ONGOING;
-            $newTournament->is_session_started = true;
-        } elseif ($matchFormat === MiniTournament::MATCH_FORMAT_PARTNER_ROTATION) {
-            $newTournament->session_status = MiniTournament::SESSION_STATUS_ONGOING;
-            $newTournament->is_session_started = true;
-        } elseif (in_array($matchFormat, [
+        if (in_array($matchFormat, [
             MiniTournament::MATCH_FORMAT_MIXED_GENDER,
             MiniTournament::MATCH_FORMAT_RANK_PAIRING,
         ], true)) {
             $newTournament->session_status = MiniTournament::SESSION_STATUS_PENDING_GROUP;
-            $newTournament->is_session_started = false;
-        } elseif ($matchFormat === null) {
-            // Kèo chưa chọn thể thức - giữ nguyên trạng thái chưa bắt đầu
-            $newTournament->session_status = null;
-            $newTournament->is_session_started = false;
         } else {
             $newTournament->session_status = null;
-            $newTournament->is_session_started = true;
         }
+        $newTournament->is_session_started = false;
 
         $newTournament->start_time = $nextStartTime;
         $newTournament->end_time = $nextEndTime;
@@ -456,6 +435,18 @@ class MiniTournamentService
 
     public function cancelRecurrenceSeries(string $seriesIdOrTournamentId, int $userId): int
     {
+        $result = $this->cancelRecurrenceSeriesWithDetails($seriesIdOrTournamentId, $userId);
+
+        return $result['deleted_count'];
+    }
+
+    /**
+     * #25: Huỷ toàn bộ chuỗi lặp lại, trả về cả danh sách buổi không huỷ được và lý do.
+     *
+     * @return array{deleted_count: int, deleted_ids: array<int>, skipped: array<int, array<string, mixed>>}
+     */
+    public function cancelRecurrenceSeriesWithDetails(string $seriesIdOrTournamentId, int $userId): array
+    {
         $seriesId = Str::isUuid($seriesIdOrTournamentId)
             ? $seriesIdOrTournamentId
             : MiniTournament::where('id', $seriesIdOrTournamentId)->value('recurrence_series_id');
@@ -474,27 +465,51 @@ class MiniTournamentService
             ->exists();
 
         if (!$hasPermission) {
-            throw new BusinessException('Chỉ organizer mới có quyền hủy chuỗi kèo đấu');
+            throw new BusinessException('Chỉ ban tổ chức mới có quyền hủy chuỗi kèo đấu');
         }
 
         $now = Carbon::now();
 
-        $candidates = MiniTournament::with('staff')
+        $allInSeries = MiniTournament::with('staff')
             ->where('recurrence_series_id', $seriesId)
-            ->where('status', '!=', MiniTournament::STATUS_CLOSED)
+            ->orderBy('start_time', 'asc')
             ->get();
 
         $deleteIds = [];
-        foreach ($candidates as $tournament) {
-            // Admin/organizer được huỷ kèo tương lai hoặc kèo đã qua giờ bắt đầu nhưng chưa có trận đấu nào.
-            $hasAnyMatch = MiniMatch::where('mini_tournament_id', $tournament->id)->exists();
-            if ($tournament->start_time && $tournament->start_time->lte($now) && $hasAnyMatch) {
+        $skipped = [];
+        foreach ($allInSeries as $tournament) {
+            if ((int) $tournament->status === MiniTournament::STATUS_CLOSED) {
+                $skipped[] = [
+                    'id' => $tournament->id,
+                    'name' => $tournament->name,
+                    'start_time' => $tournament->start_time?->toIso8601String(),
+                    'reason' => 'Buổi chơi đã kết thúc',
+                ];
+
                 continue;
             }
             $hasCompletedMatch = MiniMatch::where('mini_tournament_id', $tournament->id)
                 ->where('status', MiniMatch::STATUS_COMPLETED)
                 ->exists();
             if ($hasCompletedMatch) {
+                $skipped[] = [
+                    'id' => $tournament->id,
+                    'name' => $tournament->name,
+                    'start_time' => $tournament->start_time?->toIso8601String(),
+                    'reason' => 'Buổi chơi đã có trận đấu hoàn thành',
+                ];
+
+                continue;
+            }
+            $hasAnyMatch = MiniMatch::where('mini_tournament_id', $tournament->id)->exists();
+            if ($tournament->start_time && $tournament->start_time->lte($now) && $hasAnyMatch) {
+                $skipped[] = [
+                    'id' => $tournament->id,
+                    'name' => $tournament->name,
+                    'start_time' => $tournament->start_time?->toIso8601String(),
+                    'reason' => 'Buổi chơi đã bắt đầu và đã có trận đấu',
+                ];
+
                 continue;
             }
             $deleteIds[] = $tournament->id;
@@ -518,7 +533,11 @@ class MiniTournamentService
             }
         }
 
-        return count($deleteIds);
+        return [
+            'deleted_count' => count($deleteIds),
+            'deleted_ids' => $deleteIds,
+            'skipped' => $skipped,
+        ];
     }
 
     /**
@@ -532,7 +551,19 @@ class MiniTournamentService
             throw new BusinessException('Kèo đấu này không thuộc chuỗi lặp lại');
         }
 
-        $allTournaments = MiniTournament::where('recurrence_series_id', $seriesId)->get();
+        // #29 L19: Sửa cả chuỗi chỉ áp dụng từ buổi hiện tại trở đi (không làm đổi các buổi đã diễn ra trước đó)
+        $pivotTime = $tournament->start_time;
+        $allTournaments = MiniTournament::where('recurrence_series_id', $seriesId)
+            ->where(function ($q) use ($tournament, $pivotTime) {
+                $q->where('id', $tournament->id);
+                if ($pivotTime) {
+                    $q->orWhere('start_time', '>=', $pivotTime);
+                } else {
+                    $q->orWhere('start_time', '>=', Carbon::now());
+                }
+            })
+            ->where('status', '!=', MiniTournament::STATUS_CLOSED)
+            ->get();
 
         if ($allTournaments->isEmpty()) {
             throw new BusinessException('Chuỗi kèo đấu không tồn tại');
@@ -704,6 +735,25 @@ class MiniTournamentService
                 }
                 $this->upsertParticipantPaymentRecord($miniTournament, $participant, 0, MiniParticipantPayment::STATUS_CONFIRMED);
             } else {
+                // Giữ nguyên khoản đã nộp / đã xác nhận khi sửa phí kèo (#18), không reset về PENDING làm mất Đã thu
+                $existingPayment = MiniParticipantPayment::where('mini_tournament_id', $miniTournament->id)
+                    ->where('participant_id', $participant->id)
+                    ->first();
+
+                if ($existingPayment && in_array($existingPayment->status, [
+                    MiniParticipantPayment::STATUS_CONFIRMED,
+                    MiniParticipantPayment::STATUS_PAID,
+                ], true)) {
+                    // Giữ nguyên số tiền đã đóng (amount) và trạng thái; phần chênh lệch (thiếu/thừa)
+                    // được tính động dựa trên fee_per_person mới so với amount đã nộp.
+                    if ($existingPayment->status === MiniParticipantPayment::STATUS_CONFIRMED
+                        && $participant->payment_status !== PaymentStatusEnum::CONFIRMED) {
+                        $participant->update(['payment_status' => PaymentStatusEnum::CONFIRMED]);
+                    }
+
+                    continue;
+                }
+
                 if ($participant->payment_status !== PaymentStatusEnum::PENDING) {
                     $participant->update(['payment_status' => PaymentStatusEnum::PENDING]);
                 }

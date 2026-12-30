@@ -13,6 +13,7 @@ use App\Models\TournamentFundCollection;
 use App\Models\TournamentFundContribution;
 use App\Models\TournamentParticipantPayment;
 use App\Models\TournamentStaff;
+use App\Models\User;
 use App\Notifications\TournamentPaymentConfirmedNotification;
 use App\Services\BadgeService;
 use App\Services\ImageOptimizationService;
@@ -50,12 +51,30 @@ class TournamentPaymentController extends Controller
      */
     public function index(int $tournamentId)
     {
+        $currentUserId = Auth::id();
+        if (!$currentUserId) {
+            return ResponseHelper::error('Bạn cần đăng nhập để xem thông tin thanh toán', 401);
+        }
+
         $tournament = Tournament::with([
             'staff',
         ])->find($tournamentId);
 
         if (!$tournament) {
             return ResponseHelper::error('Giải đấu không tồn tại', 404);
+        }
+
+        $isOrganizer = $tournament->hasOrganizerOrStaff($currentUserId)
+            || (int) $tournament->created_by === (int) $currentUserId
+            || User::isAppAdmin((int) $currentUserId);
+
+        if (!$isOrganizer) {
+            $isParticipant = $tournament->participants()
+                ->where('user_id', $currentUserId)
+                ->exists();
+            if (!$isParticipant) {
+                return ResponseHelper::error('Bạn không có quyền xem danh sách thanh toán của giải đấu này', 403);
+            }
         }
 
         $organizerIds = $tournament->staff
@@ -66,94 +85,104 @@ class TournamentPaymentController extends Controller
         $participantCount = $tournament->participants()->where('is_confirmed', true)->count();
         $qrUrl = $tournament->qr_code_url;
 
-        // Preload tất cả payments cùng relations trong 1 query
-        $allPayments = TournamentParticipantPayment::with([
+        // Preload payments: BTC thấy toàn bộ, người chơi chỉ thấy khoản của mình (và khách mình bảo lãnh)
+        $paymentsQuery = TournamentParticipantPayment::with([
             'user',
             'confirmer',
             'participant',
             'participant.guarantor',
         ])
             ->where('tournament_id', $tournamentId)
-            ->orderBy('created_at', 'desc')
-            ->get();
+            ->orderBy('created_at', 'desc');
+
+        if (!$isOrganizer) {
+            $paymentsQuery->where(function ($q) use ($currentUserId) {
+                $q->where('user_id', $currentUserId)
+                    ->orWhereHas('participant', fn ($pq) => $pq->where('guarantor_user_id', $currentUserId));
+            });
+        }
+
+        $allPayments = $paymentsQuery->get();
 
         $feePerPerson = $this->calculateFeePerPerson($tournament);
 
-        // Auto-confirm payments cho organizers và guests được sponsor bởi organizer
-        $pendingPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
+        // Auto-confirm payments cho organizers và guests được sponsor bởi organizer (chỉ chạy khi BTC truy cập)
+        if ($isOrganizer) {
+            $pendingPayments = $allPayments->filter(fn ($p) => $p->status === TournamentParticipantPayment::STATUS_PENDING);
 
-        $autoConfirmPayments = $pendingPayments->filter(function ($payment) use ($organizerIds) {
-            if (in_array($payment->user_id, $organizerIds)) {
-                return true;
-            }
-            if ($payment->participant && $payment->participant->is_guest) {
-                $guarantorId = $payment->participant->guarantor_user_id;
+            $autoConfirmPayments = $pendingPayments->filter(function ($payment) use ($organizerIds) {
+                if (in_array($payment->user_id, $organizerIds)) {
+                    return true;
+                }
+                if ($payment->participant && $payment->participant->is_guest) {
+                    $guarantorId = $payment->participant->guarantor_user_id;
 
-                return $guarantorId && in_array($guarantorId, $organizerIds);
-            }
-
-            return false;
-        });
-
-        if ($autoConfirmPayments->isNotEmpty()) {
-            $autoConfirmIds = $autoConfirmPayments->pluck('id')->toArray();
-            TournamentParticipantPayment::whereIn('id', $autoConfirmIds)
-                ->update([
-                    'status' => TournamentParticipantPayment::STATUS_CONFIRMED,
-                    'confirmed_at' => now(),
-                    'confirmed_by' => Auth::id(),
-                    'paid_at' => now(),
-                ]);
-            // Refresh lại payments đã được update
-            $autoConfirmPayments->each(fn ($p) => $p->refresh());
-        }
-
-        // Tạo payment record cho organizers chưa có
-        if (!empty($organizerIds) && $tournament->has_fee) {
-            $existingOrgPayments = $allPayments->whereIn('user_id', $organizerIds)->pluck('user_id')->toArray();
-            $missingOrgIds = array_diff($organizerIds, $existingOrgPayments);
-
-            if (!empty($missingOrgIds)) {
-                $orgParticipants = Participant::where('tournament_id', $tournamentId)
-                    ->whereIn('user_id', $missingOrgIds)
-                    ->where('is_confirmed', true)
-                    ->get()
-                    ->keyBy('user_id');
-
-                $newPayments = [];
-                foreach ($missingOrgIds as $orgId) {
-                    if (isset($orgParticipants[$orgId])) {
-                        $participant = $orgParticipants[$orgId];
-                        $newPayments[] = [
-                            'tournament_id' => $tournamentId,
-                            'participant_id' => $participant->id,
-                            'user_id' => $orgId,
-                            'amount' => $feePerPerson,
-                            'status' => TournamentParticipantPayment::STATUS_CONFIRMED,
-                            'paid_at' => now(),
-                            'confirmed_at' => now(),
-                            'confirmed_by' => Auth::id(),
-                            'admin_note' => 'Auto tạo: chủ kèo mặc định đã đóng tiền',
-                        ];
-                    }
+                    return $guarantorId && in_array($guarantorId, $organizerIds);
                 }
 
-                if (!empty($newPayments)) {
-                    TournamentParticipantPayment::insert($newPayments);
-                    // Load lại payments để include trong response
-                    $newPaymentIds = TournamentParticipantPayment::whereIn('user_id', $missingOrgIds)
-                        ->where('tournament_id', $tournamentId)
-                        ->pluck('id')
-                        ->toArray();
-                    $newPaymentsReloaded = TournamentParticipantPayment::with([
-                        'user',
-                        'confirmer',
-                        'participant',
-                        'participant.guarantor',
-                    ])
-                        ->whereIn('id', $newPaymentIds)
-                        ->get();
-                    $allPayments = $allPayments->merge($newPaymentsReloaded);
+                return false;
+            });
+
+            if ($autoConfirmPayments->isNotEmpty()) {
+                $autoConfirmIds = $autoConfirmPayments->pluck('id')->toArray();
+                TournamentParticipantPayment::whereIn('id', $autoConfirmIds)
+                    ->update([
+                        'status' => TournamentParticipantPayment::STATUS_CONFIRMED,
+                        'confirmed_at' => now(),
+                        'confirmed_by' => Auth::id(),
+                        'paid_at' => now(),
+                    ]);
+                // Refresh lại payments đã được update
+                $autoConfirmPayments->each(fn ($p) => $p->refresh());
+            }
+
+            // Tạo payment record cho organizers chưa có
+            if (!empty($organizerIds) && $tournament->has_fee) {
+                $existingOrgPayments = $allPayments->whereIn('user_id', $organizerIds)->pluck('user_id')->toArray();
+                $missingOrgIds = array_diff($organizerIds, $existingOrgPayments);
+
+                if (!empty($missingOrgIds)) {
+                    $orgParticipants = Participant::where('tournament_id', $tournamentId)
+                        ->whereIn('user_id', $missingOrgIds)
+                        ->where('is_confirmed', true)
+                        ->get()
+                        ->keyBy('user_id');
+
+                    $newPayments = [];
+                    foreach ($missingOrgIds as $orgId) {
+                        if (isset($orgParticipants[$orgId])) {
+                            $participant = $orgParticipants[$orgId];
+                            $newPayments[] = [
+                                'tournament_id' => $tournamentId,
+                                'participant_id' => $participant->id,
+                                'user_id' => $orgId,
+                                'amount' => $feePerPerson,
+                                'status' => TournamentParticipantPayment::STATUS_CONFIRMED,
+                                'paid_at' => now(),
+                                'confirmed_at' => now(),
+                                'confirmed_by' => Auth::id(),
+                                'admin_note' => 'Auto tạo: chủ kèo mặc định đã đóng tiền',
+                            ];
+                        }
+                    }
+
+                    if (!empty($newPayments)) {
+                        TournamentParticipantPayment::insert($newPayments);
+                        // Load lại payments để include trong response
+                        $newPaymentIds = TournamentParticipantPayment::whereIn('user_id', $missingOrgIds)
+                            ->where('tournament_id', $tournamentId)
+                            ->pluck('id')
+                            ->toArray();
+                        $newPaymentsReloaded = TournamentParticipantPayment::with([
+                            'user',
+                            'confirmer',
+                            'participant',
+                            'participant.guarantor',
+                        ])
+                            ->whereIn('id', $newPaymentIds)
+                            ->get();
+                        $allPayments = $allPayments->merge($newPaymentsReloaded);
+                    }
                 }
             }
         }
