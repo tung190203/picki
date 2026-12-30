@@ -394,6 +394,13 @@ class AuthController extends Controller
                     'ban_reason' => $user->ban_reason,
                 ]);
             }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
+                ]);
+            }
             if ($user->is_merged) {
                 return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
                     'status_code' => 'USER_MERGED',
@@ -478,6 +485,13 @@ class AuthController extends Controller
                 return ResponseHelper::error('Tài khoản của bạn đã bị khóa: ' . ($user->ban_reason ?? 'Vui lòng liên hệ hỗ trợ'), 403, [
                     'status_code' => 'USER_BANNED',
                     'ban_reason' => $user->ban_reason,
+                ]);
+            }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
                 ]);
             }
             Auth::login($user);
@@ -607,6 +621,25 @@ class AuthController extends Controller
         $accessToken = $request->input('access_token');
 
         try {
+            // Xác thực token Facebook thuộc đúng App ID của Picki qua debug_token
+            $fbAppId = config('services.facebook.client_id') ?: env('FACEBOOK_CLIENT_ID');
+            $fbAppSecret = config('services.facebook.client_secret') ?: env('FACEBOOK_CLIENT_SECRET');
+            if ($fbAppId && $fbAppSecret) {
+                $debugRes = Http::get('https://graph.facebook.com/debug_token', [
+                    'input_token' => $accessToken,
+                    'access_token' => "{$fbAppId}|{$fbAppSecret}",
+                ])->json();
+
+                $debugData = $debugRes['data'] ?? null;
+                if (
+                    !$debugData
+                    || empty($debugData['is_valid'])
+                    || (string) ($debugData['app_id'] ?? '') !== (string) $fbAppId
+                ) {
+                    return ResponseHelper::error('Token Facebook không hợp lệ hoặc không thuộc ứng dụng Picki', 401, ['status_code' => 'INVALID_TOKEN']);
+                }
+            }
+
             $fbResponse = Http::get('https://graph.facebook.com/me', [
                 'fields' => 'id,name,email,picture',
                 'access_token' => $accessToken,
@@ -664,6 +697,13 @@ class AuthController extends Controller
                 return ResponseHelper::error('Tài khoản của bạn đã bị khóa: ' . ($user->ban_reason ?? 'Vui lòng liên hệ hỗ trợ'), 403, [
                     'status_code' => 'USER_BANNED',
                     'ban_reason' => $user->ban_reason,
+                ]);
+            }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
                 ]);
             }
 
@@ -741,6 +781,13 @@ class AuthController extends Controller
                     'ban_reason' => $user->ban_reason,
                 ]);
             }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
+                ]);
+            }
             Auth::login($user);
             $accessToken = JWTAuth::claims(['type' => 'access'])->fromUser($user);
             $refreshToken = JWTAuth::claims(['type' => 'refresh', 'exp' => now()->addDays(30)->timestamp])->fromUser($user);
@@ -804,6 +851,13 @@ class AuthController extends Controller
                     'ban_reason' => $user->ban_reason,
                 ]);
             }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
+                ]);
+            }
             Auth::login($user);
             $accessToken = JWTAuth::claims(['type' => 'access'])->fromUser($user);
             $refreshToken = JWTAuth::claims(['type' => 'refresh', 'exp' => now()->addDays(30)->timestamp])->fromUser($user);
@@ -861,6 +915,28 @@ class AuthController extends Controller
 
         try {
             $data = json_decode(json_encode($payload), true);
+
+            // Kiểm tra iss, exp và aud (Bundle ID của App / Services ID của Web Picki)
+            if (($data['iss'] ?? null) !== 'https://appleid.apple.com') {
+                return ResponseHelper::error('Token Apple không đúng nhà phát hành (iss)', 401, ['status_code' => 'INVALID_TOKEN']);
+            }
+            if (empty($data['exp']) || (int) $data['exp'] < time()) {
+                return ResponseHelper::error('Token Apple đã hết hạn', 401, ['status_code' => 'TOKEN_EXPIRED']);
+            }
+
+            $allowedAudiences = array_values(array_filter(array_unique([
+                config('services.apple.client_id'),
+                config('services.apple.bundle_id'),
+                config('services.apple.services_id'),
+                config('services.sign_in_with_apple.client_id'),
+                env('APPLE_CLIENT_ID'),
+                env('APPLE_BUNDLE_ID'),
+                env('APPLE_SERVICES_ID'),
+            ])));
+            if (!empty($allowedAudiences) && !in_array((string) ($data['aud'] ?? ''), $allowedAudiences, true)) {
+                return ResponseHelper::error('Token Apple không thuộc ứng dụng Picki (aud)', 401, ['status_code' => 'INVALID_TOKEN']);
+            }
+
             $appleId = $data['sub'];
             $email = $data['email'] ?? null;
             $name = $request->input('name');
@@ -898,6 +974,13 @@ class AuthController extends Controller
                 return ResponseHelper::error('Tài khoản của bạn đã bị khóa: ' . ($user->ban_reason ?? 'Vui lòng liên hệ hỗ trợ'), 403, [
                     'status_code' => 'USER_BANNED',
                     'ban_reason' => $user->ban_reason,
+                ]);
+            }
+
+            if ($user->is_merged) {
+                return ResponseHelper::error('Tài khoản của bạn đã được gộp vào tài khoản khác', 403, [
+                    'status_code' => 'USER_MERGED',
+                    'merged_into_user_id' => $user->merged_into_user_id,
                 ]);
             }
 
@@ -1060,20 +1143,49 @@ class AuthController extends Controller
     public function getBiometricChallenge(Request $request)
     {
         $challenge = bin2hex(random_bytes(32));
+        Cache::put("biometric_challenge:{$challenge}", [
+            'created_at' => now()->timestamp,
+        ], now()->addMinutes(5));
 
         return ResponseHelper::success([
             'challenge' => $challenge,
+            'expires_in' => 300,
         ], 'Biometric challenge generated');
+    }
+
+    private function normalizeBiometricPublicKey(string $rawKey): ?string
+    {
+        $trimmed = trim($rawKey);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (str_contains($trimmed, 'BEGIN PUBLIC KEY') || str_contains($trimmed, 'BEGIN RSA PUBLIC KEY') || str_contains($trimmed, 'BEGIN EC PUBLIC KEY')) {
+            return $trimmed;
+        }
+        $cleanBase64 = preg_replace('/\s+/', '', $trimmed);
+        if ($cleanBase64 === '' || base64_decode($cleanBase64, true) === false) {
+            return null;
+        }
+
+        return "-----BEGIN PUBLIC KEY-----\n" . chunk_split($cleanBase64, 64, "\n") . "-----END PUBLIC KEY-----\n";
     }
 
     public function registerBiometric(Request $request)
     {
         $request->validate([
-            'credential_id' => 'required|string',
+            'credential_id' => 'required|string|max:255',
             'public_key' => 'required|string',
             'device_name' => 'nullable|string',
             'platform' => 'nullable|in:ios,android,web',
         ]);
+
+        $pemKey = $this->normalizeBiometricPublicKey((string) $request->public_key);
+        $pubResource = $pemKey ? @openssl_pkey_get_public($pemKey) : false;
+        if ($pubResource === false) {
+            return ResponseHelper::error('Khóa công khai (public_key) không hợp lệ.', 422, [
+                'status_code' => 'INVALID_PUBLIC_KEY',
+            ]);
+        }
 
         $user = $request->user();
         $platform = $request->platform ?: 'web';
@@ -1087,7 +1199,7 @@ class AuthController extends Controller
             ],
             [
                 'credential_id' => $request->credential_id,
-                'public_key' => $request->public_key,
+                'public_key' => $pemKey,
                 'device_name' => $deviceName,
                 'last_used_at' => now(),
             ]
@@ -1102,14 +1214,34 @@ class AuthController extends Controller
     {
         $request->validate([
             'credential_id' => 'required|string',
+            'challenge' => 'required|string',
+            'signature' => 'required|string',
             'token' => 'sometimes|string',
             'platform' => 'nullable|in:ios,android,web',
         ]);
+
+        $challenge = (string) $request->input('challenge');
+        $challengeData = Cache::pull("biometric_challenge:{$challenge}");
+        if (!$challengeData) {
+            return ResponseHelper::error('Challenge không hợp lệ hoặc đã hết hạn / đã được sử dụng.', 401, [
+                'status_code' => 'INVALID_CHALLENGE',
+            ]);
+        }
 
         $biometric = UserBiometric::where('credential_id', $request->credential_id)->first();
         if (!$biometric) {
             return ResponseHelper::error('Thiết bị này chưa được kích hoạt Face ID / Vân tay. Vui lòng sử dụng mật khẩu để đăng nhập và kích hoạt Face ID / Vân tay.', 404, [
                 'status_code' => 'BIOMETRIC_NOT_REGISTERED',
+            ]);
+        }
+
+        $pemKey = $this->normalizeBiometricPublicKey((string) $biometric->public_key);
+        $pubResource = $pemKey ? @openssl_pkey_get_public($pemKey) : false;
+        $rawSig = base64_decode((string) $request->input('signature'), true);
+
+        if ($pubResource === false || $rawSig === false || @openssl_verify($challenge, $rawSig, $pubResource, OPENSSL_ALGO_SHA256) !== 1) {
+            return ResponseHelper::error('Chữ ký sinh trắc học không hợp lệ.', 401, [
+                'status_code' => 'INVALID_SIGNATURE',
             ]);
         }
 

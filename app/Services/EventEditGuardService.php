@@ -14,6 +14,7 @@ use App\Models\MiniTournament;
 use App\Models\MiniTournamentStaff;
 use App\Models\Tournament;
 use App\Models\TournamentFundCollection;
+use App\Models\TournamentStaff;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -69,8 +70,42 @@ class EventEditGuardService
                     ->exists();
             }
 
+            // Giải đấu: loại trừ khoản tự đánh dấu của chủ giải / BTC (organizer) và khách do BTC thêm/bảo lãnh
             return $event->payments()
                 ->whereIn('status', ['paid', 'confirmed'])
+                ->where(function ($q) use ($event) {
+                    $q->where(function ($userSub) use ($event) {
+                        $userSub->whereNotNull('user_id')
+                            ->where('user_id', '!=', $event->created_by)
+                            ->whereNotExists(function ($staffSub) use ($event) {
+                                $staffSub->select(DB::raw(1))
+                                    ->from('tournament_staff')
+                                    ->where('tournament_staff.tournament_id', $event->id)
+                                    ->whereColumn('tournament_staff.user_id', 'tournament_participant_payments.user_id')
+                                    ->where('tournament_staff.role', TournamentStaff::ROLE_ORGANIZER);
+                            });
+                    })->orWhere(function ($guestSub) use ($event) {
+                        $guestSub->whereNull('user_id')
+                            ->whereExists(function ($pSub) use ($event) {
+                                $pSub->select(DB::raw(1))
+                                    ->from('participants')
+                                    ->whereColumn('participants.id', 'tournament_participant_payments.participant_id')
+                                    ->where(function ($gSub) use ($event) {
+                                        $gSub->whereNull('participants.guarantor_user_id')
+                                            ->orWhere(function ($nonOrgSub) use ($event) {
+                                                $nonOrgSub->where('participants.guarantor_user_id', '!=', $event->created_by)
+                                                    ->whereNotExists(function ($staffSub) use ($event) {
+                                                        $staffSub->select(DB::raw(1))
+                                                            ->from('tournament_staff')
+                                                            ->where('tournament_staff.tournament_id', $event->id)
+                                                            ->whereColumn('tournament_staff.user_id', 'participants.guarantor_user_id')
+                                                            ->where('tournament_staff.role', TournamentStaff::ROLE_ORGANIZER);
+                                                    });
+                                            });
+                                    });
+                            });
+                    });
+                })
                 ->exists();
         });
     }

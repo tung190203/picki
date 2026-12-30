@@ -77,7 +77,7 @@ class TournamentResource extends JsonResource
             'can_delete' => $deleteBlockReason === null,
             'delete_block_reason' => $deleteBlockReason,
             'description' => $this->description,
-            'created_by' => new UserResource($this->whenLoaded('createdBy')),
+            'created_by' => new UserListResource($this->whenLoaded('createdBy')),
             'club_id' => $this->club_id,
             'club' => $this->whenLoaded('club', function () {
                 $club = $this->club;

@@ -320,6 +320,20 @@ class TournamentController extends Controller
             $query->filterByDate($request->start_date, $request->end_date);
         }
 
+        $userId = auth()->id();
+        if (!User::isAppAdmin($userId)) {
+            $query->where(function ($q) use ($userId) {
+                $q->where('is_private', '!=', 1);
+                if ($userId) {
+                    $q->orWhere('created_by', $userId)
+                        ->orWhereHas('tournamentStaffs', fn ($sq) => $sq->where('user_id', $userId))
+                        ->orWhereHas('participants', fn ($pq) => $pq->where('user_id', $userId))
+                        ->orWhereHas('club', fn ($cq) => $cq->where('created_by', $userId)
+                            ->orWhereHas('activeMembers', fn ($mq) => $mq->where('user_id', $userId)));
+                }
+            });
+        }
+
         $tournaments = $query->paginate(Tournament::PER_PAGE);
 
         $data = [
@@ -347,6 +361,10 @@ class TournamentController extends Controller
 
         if (!$tournament) {
             return ResponseHelper::error('Giải đấu không tồn tại', 404);
+        }
+
+        if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+            return ResponseHelper::error('Bạn không có quyền xem giải đấu riêng tư này', 403);
         }
 
         // Preload badges for all users (staff + participants + creator) to avoid N+1
@@ -551,6 +569,10 @@ class TournamentController extends Controller
             return ResponseHelper::error('Giải đấu không tồn tại', 404);
         }
 
+        if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+            return ResponseHelper::error('Bạn không có quyền xem giải đấu riêng tư này', 403);
+        }
+
         if ($err = $this->authorizeAdmin($tournament)) {
             return $err;
         }
@@ -608,6 +630,10 @@ class TournamentController extends Controller
             return ResponseHelper::error('Giải đấu không tồn tại', 404);
         }
 
+        if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+            return ResponseHelper::error('Bạn không có quyền xem giải đấu riêng tư này', 403);
+        }
+
         if ($err = $this->authorizeAdmin($tournament)) {
             return $err;
         }
@@ -656,6 +682,10 @@ class TournamentController extends Controller
                 return ResponseHelper::error('Giải đấu không tồn tại', 404);
             }
 
+            if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+                return ResponseHelper::error('Bạn không có quyền xem nhánh đấu của giải riêng tư này', 403);
+            }
+
             $tournamentType = $tournament->tournamentTypes->first();
 
             if (!$tournamentType) {
@@ -673,6 +703,27 @@ class TournamentController extends Controller
         } catch (Throwable $e) {
             return ResponseHelper::error('Có lỗi xảy ra khi lấy bracket giải đấu', 500);
         }
+    }
+
+    private function canViewPrivateTournament(Tournament $tournament, ?int $userId): bool
+    {
+        if (!$userId) {
+            return false;
+        }
+        if (User::isAppAdmin($userId) || (int) $tournament->created_by === $userId) {
+            return true;
+        }
+        if ($tournament->tournamentStaffs()->where('user_id', $userId)->exists()) {
+            return true;
+        }
+        if ($tournament->participants()->where('user_id', $userId)->exists()) {
+            return true;
+        }
+        if ($tournament->club_id && $tournament->club?->isMember($userId)) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -1371,6 +1422,10 @@ class TournamentController extends Controller
                 return ResponseHelper::error('Giải đấu không tồn tại', 404);
             }
 
+            if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+                return ResponseHelper::error('Bạn không có quyền xem nhánh đấu của giải riêng tư này', 403);
+            }
+
             // Phân quyền: organizer/staff/club-staff
             $authError = $this->authorizeAdmin($tournament);
             if ($authError !== null) {
@@ -1442,6 +1497,10 @@ class TournamentController extends Controller
             $tournament = Tournament::find($tournamentId);
             if (!$tournament) {
                 return ResponseHelper::error('Giải đấu không tồn tại', 404);
+            }
+
+            if ((bool) $tournament->is_private && !$this->canViewPrivateTournament($tournament, auth()->id())) {
+                return ResponseHelper::error('Bạn không có quyền xem nhánh đấu của giải riêng tư này', 403);
             }
 
             return ResponseHelper::success([

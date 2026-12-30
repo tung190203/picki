@@ -129,8 +129,9 @@ class AdminCompetitionLocationManagementService
             if ($imageFile instanceof UploadedFile) {
                 $imagePath = app(ImageOptimizationService::class)->optimize($imageFile, 'competition_locations');
                 $locationData['image'] = 'storage/' . $imagePath;
-            } elseif (array_key_exists('image', $data) && is_string($data['image'])) {
-                $locationData['image'] = $data['image'];
+            } elseif (array_key_exists('image', $data)) {
+                $rawImage = is_string($data['image']) ? trim($data['image']) : $data['image'];
+                $locationData['image'] = ($rawImage === null || $rawImage === '') ? null : $rawImage;
             }
 
             if (!empty($locationData)) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\RatingVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\MissingValue;
@@ -47,23 +48,22 @@ class MiniMatchResource extends JsonResource
         $team1Data = $this->buildTeam($this->whenLoaded('team1'));
         $team2Data = $this->buildTeam($this->whenLoaded('team2'));
 
-        $hasAnchor = false;
+        $memberUserIds = [];
         if ($this->relationLoaded('team1') && $this->team1 !== null && !($this->team1 instanceof MissingValue)) {
             foreach ($this->team1->members->pluck('user') as $user) {
-                if ($user && ($user->is_anchor || ($user->total_matches_has_anchor ?? 0) >= 10)) {
-                    $hasAnchor = true;
-                    break;
+                if ($user) {
+                    $memberUserIds[] = $user->id;
                 }
             }
         }
-        if (!$hasAnchor && $this->relationLoaded('team2') && $this->team2 !== null && !($this->team2 instanceof MissingValue)) {
+        if ($this->relationLoaded('team2') && $this->team2 !== null && !($this->team2 instanceof MissingValue)) {
             foreach ($this->team2->members->pluck('user') as $user) {
-                if ($user && ($user->is_anchor || ($user->total_matches_has_anchor ?? 0) >= 10)) {
-                    $hasAnchor = true;
-                    break;
+                if ($user) {
+                    $memberUserIds[] = $user->id;
                 }
             }
         }
+        $hasAnchor = app(RatingVerificationService::class)->hasAnyVerifiedUser($memberUserIds);
 
         return [
             'id' => $this->id,

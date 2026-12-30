@@ -138,7 +138,7 @@ class ClubMiniTournamentController extends Controller
                     $miniTournament->delete();
 
                     return ResponseHelper::error(
-                        'Số dư quỹ CLB hiện tại (' . number_format($currentBalance) . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount) . 'đ). Vui lòng nạp thêm quỹ.',
+                        'Số dư quỹ CLB hiện tại (' . number_format($currentBalance, 0, ',', '.') . 'đ) không đủ để chi trả phí kèo (' . number_format($feeAmount, 0, ',', '.') . 'đ). Vui lòng nạp thêm quỹ.',
                         422
                     );
                 }

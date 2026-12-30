@@ -81,13 +81,13 @@ class HomeController extends Controller
         ];
         $nowVN = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
 
-        // Lấy upcoming mini tournaments (ẩn kèo đã huỷ, hỗ trợ collapse_series=1 gom 1 chuỗi 1 thẻ)
+        // Lấy upcoming mini tournaments (loại cả kèo đã huỷ và kèo đã đóng, hỗ trợ collapse_series=1 gom 1 chuỗi 1 thẻ)
         $upcomingMiniQuery = MiniTournament::withFullRelations()
             ->whereDate('start_time', '>=', $nowVN)
-            ->where('status', '!=', MiniTournament::STATUS_CANCELLED)
+            ->whereNotIn('status', [MiniTournament::STATUS_CANCELLED, MiniTournament::STATUS_CLOSED])
             ->where(function ($q) {
                 $q->whereNull('lifecycle_status')
-                    ->orWhere('lifecycle_status', '!=', MiniTournament::LIFECYCLE_CANCELLED);
+                    ->orWhereNotIn('lifecycle_status', [MiniTournament::LIFECYCLE_CANCELLED, MiniTournament::LIFECYCLE_CLOSED]);
             })
             ->where(function ($query) use ($userId) {
                 $query->whereHas('participants', fn ($p) => $p->where('user_id', $userId)->whereNull('declined_at'))

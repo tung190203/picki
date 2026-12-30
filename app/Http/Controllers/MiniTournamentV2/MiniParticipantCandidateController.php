@@ -115,6 +115,14 @@ class MiniParticipantCandidateController extends Controller
                 $q->where('full_name', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%");
             });
+        } elseif ($courtLat !== null && $courtLng !== null) {
+            // Tính khoảng cách tới sân trước bằng Haversine, xếp gần sân lên đầu rồi mới lấy 200
+            $haversineSql = '(6371 * acos(LEAST(1.0, GREATEST(-1.0, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude))))))';
+            $nearCourtQuery->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->select('id')
+                ->selectRaw("{$haversineSql} as calc_distance_km", [$courtLat, $courtLng, $courtLat])
+                ->orderBy('calc_distance_km', 'asc');
         }
 
         $nearCourtIds = $nearCourtQuery->limit(200)->pluck('id')->map(fn ($v) => (int) $v)->all();

@@ -143,12 +143,19 @@ class RoundRobinSchedulerService
 
         $participants = $participantQuery->get()->keyBy('id');
 
-        // Map user_id -> participant_id for quick lookup
+        // Map user_id -> participant_id và guest_name -> participant_id (cho khách không có user_id)
         $userToParticipant = $participants
             ->filter(fn ($p) => $p->user_id !== null)
             ->map(fn ($p) => $p->user_id)
             ->flip()
             ->toArray();
+
+        $guestNameToParticipant = [];
+        foreach ($participants as $p) {
+            if ($p->is_guest && $p->user_id === null && !empty($p->guest_name)) {
+                $guestNameToParticipant[mb_strtolower(trim($p->guest_name))] = $p->id;
+            }
+        }
 
         // Standard format: matches are created manually without round_number
         // Non-standard formats: round_number is set by scheduler (including bye matches)
@@ -217,23 +224,31 @@ class RoundRobinSchedulerService
                 continue;
             }
 
-            // Build participant_id lists from team members
+            // Build participant_id lists from team members (hỗ trợ cả user_id lẫn khách không có user_id)
             $p1List = [];
             $p2List = [];
             foreach ($match->team1->members as $m) {
+                $pid = null;
                 if ($m->user_id && isset($userToParticipant[$m->user_id])) {
                     $pid = $userToParticipant[$m->user_id];
-                    if (isset($stats[$pid])) {
-                        $p1List[] = $pid;
-                    }
+                } elseif ($m->is_guest && !empty($m->guest_name)) {
+                    $key = mb_strtolower(trim($m->guest_name));
+                    $pid = $guestNameToParticipant[$key] ?? null;
+                }
+                if ($pid !== null && isset($stats[$pid])) {
+                    $p1List[] = $pid;
                 }
             }
             foreach ($match->team2->members as $m) {
+                $pid = null;
                 if ($m->user_id && isset($userToParticipant[$m->user_id])) {
                     $pid = $userToParticipant[$m->user_id];
-                    if (isset($stats[$pid])) {
-                        $p2List[] = $pid;
-                    }
+                } elseif ($m->is_guest && !empty($m->guest_name)) {
+                    $key = mb_strtolower(trim($m->guest_name));
+                    $pid = $guestNameToParticipant[$key] ?? null;
+                }
+                if ($pid !== null && isset($stats[$pid])) {
+                    $p2List[] = $pid;
                 }
             }
 

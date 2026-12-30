@@ -3,8 +3,10 @@
 namespace App\Badges\Rules;
 
 use App\Events\TournamentCompleted;
+use App\Models\Matches;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\VnduprHistory;
 use App\Services\BadgeService;
 use App\Services\TournamentType\TournamentRankService;
 
@@ -27,6 +29,20 @@ class ChampionBadgeRule implements BadgeRuleInterface
 
         $tournamentType = $tournament->tournamentTypes->first();
         if (!$tournamentType) {
+            return;
+        }
+
+        // Luật anh Thắng: chỉ cấp CHAMPION khi giải đấu có ít nhất 1 trận được tính điểm trình
+        $matchIds = Matches::whereIn(
+            'tournament_type_id',
+            $tournament->tournamentTypes->pluck('id')
+        )->pluck('id');
+
+        $hasRatedMatch = $matchIds->isNotEmpty() && VnduprHistory::whereIn('match_id', $matchIds)
+            ->whereColumn('score_before', '!=', 'score_after')
+            ->exists();
+
+        if (!$hasRatedMatch) {
             return;
         }
 

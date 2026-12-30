@@ -660,6 +660,8 @@ class ClubActivityController extends Controller
                 'participants.user' => function ($q) {
                     $q->select(['id', 'full_name', 'avatar_url', 'email', 'gender', 'is_super_admin']);
                 },
+                'participants.user.sports.sport',
+                'participants.user.sports.scores',
                 'participants.walletTransaction',
                 'miniTournament',
                 'fundCollection.contributions.user' => function ($q) {
