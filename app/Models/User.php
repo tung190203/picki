@@ -285,17 +285,9 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
      */
     public function getFriendsCount(): int
     {
-        $userClass = User::class;
-
-        return DB::table('follows as f1')
-            ->join('follows as f2', function ($join) {
-                $join->on('f1.user_id', '=', 'f2.followable_id')
-                    ->on('f1.followable_id', '=', 'f2.user_id');
-            })
-            ->where('f1.followable_type', $userClass)
-            ->where('f2.followable_type', $userClass)
-            ->where('f1.user_id', $this->id)
-            ->count();
+        // Dùng chung nguồn sự thật với User::friends() (mutual follow + cùng CLB đang active)
+        // để số Bạn bè trên Profile khớp 100% với màn Tìm kiếm > tab Bạn bè.
+        return $this->friends()->count();
     }
 
     /**
@@ -996,25 +988,26 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         $userId = $this->id;
 
         return User::query()
-            ->where(function ($q) use ($userId, $userClass) {
-                $q->whereExists(function ($sub) use ($userId, $userClass) {
-                    $sub->select(DB::raw(1))
-                        ->from('follows as f1')
-                        ->whereColumn('f1.followable_id', 'users.id')
-                        ->where('f1.user_id', $userId)
-                        ->where('followable_type', $userClass);
-                })
-                    ->whereExists(function ($sub) use ($userId, $userClass) {
+            ->where('is_guest', false)
+            ->where('id', '!=', $userId)
+            ->where(function ($outer) use ($userId, $userClass) {
+                $outer->where(function ($q) use ($userId, $userClass) {
+                    $q->whereExists(function ($sub) use ($userId, $userClass) {
                         $sub->select(DB::raw(1))
-                            ->from('follows as f2')
-                            ->whereColumn('f2.user_id', 'users.id')
-                            ->where('f2.followable_id', $userId)
+                            ->from('follows as f1')
+                            ->whereColumn('f1.followable_id', 'users.id')
+                            ->where('f1.user_id', $userId)
                             ->where('followable_type', $userClass);
-                    });
-            })
-            ->orWhere(function ($q) use ($userId) {
-                $q->where('id', '!=', $userId)
-                    ->whereExists(function ($sub) use ($userId) {
+                    })
+                        ->whereExists(function ($sub) use ($userId, $userClass) {
+                            $sub->select(DB::raw(1))
+                                ->from('follows as f2')
+                                ->whereColumn('f2.user_id', 'users.id')
+                                ->where('f2.followable_id', $userId)
+                                ->where('followable_type', $userClass);
+                        });
+                })
+                    ->orWhereExists(function ($sub) use ($userId) {
                         $sub->select(DB::raw(1))
                             ->from('club_members as cm1')
                             ->join('club_members as cm2', 'cm1.club_id', '=', 'cm2.club_id')

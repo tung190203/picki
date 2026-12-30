@@ -14,7 +14,10 @@ class SearchTournamentResource extends JsonResource
         $location = $this->whenLoaded('competitionLocation');
         $club = $this->whenLoaded('club');
         $participants = $this->whenLoaded('participants');
-        $teams = $this->whenLoaded('teams');
+        $teams = $this->relationLoaded('teams') ? $this->teams : null;
+        $participatedTeamCount = $teams !== null
+            ? $teams->count()
+            : (int) ($this->teams_count ?? $this->teams()->count());
         $tournamentStaffs = $this->whenLoaded('tournamentStaffs');
 
         $participantsCount = (int) ($this->participants_count ?? $participants?->count() ?? 0);
@@ -44,7 +47,7 @@ class SearchTournamentResource extends JsonResource
             'max_level' => $this->max_level,
             'max_players' => $this->max_player,
             'max_team' => $this->max_team,
-            'participated_team' => $teams ? $teams->filter(fn ($t) => (($t->members_count ?? 0) + ($t->guest_members_count ?? 0)) >= 2)->count() : 0,
+            'participated_team' => $participatedTeamCount,
             'slot_status' => $this->computeSlotStatus(),
             // Nested competition_location
             'competition_location' => $location ? [
@@ -64,8 +67,8 @@ class SearchTournamentResource extends JsonResource
                 'id' => $club->id,
                 'name' => $club->name,
             ] : null,
-            // Participated teams
-            'participated_teams' => $teams ? $teams->filter(fn ($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)
+            // Participated teams (khớp với trang chi tiết giải — không lọc cứng >= 2 thành viên)
+            'participated_teams' => $teams ? $teams
                 ->map(fn ($team) => [
                     'id' => $team->id,
                     'name' => $team->name,

@@ -92,8 +92,8 @@ class SearchCourtResource extends JsonResource
                     : null,
                 'max_team' => $t->max_team,
                 'participated_team' => $t->relationLoaded('teams')
-                    ? $t->teams->filter(fn ($team) => (($team->members_count ?? 0) + ($team->guest_members_count ?? 0)) >= 2)->count()
-                    : 0,
+                    ? $t->teams->count()
+                    : (int) ($t->teams_count ?? 0),
                 'club' => $t->relationLoaded('club') && $t->club ? [
                     'id' => $t->club->id,
                     'name' => $t->club->name,
