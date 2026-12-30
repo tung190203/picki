@@ -2136,6 +2136,19 @@ const updateMiniTournament = async (id, data) => {
             router.push({ name: 'mini-tournament-detail', params: { id: miniTournamentId } })
         }, 1000)
     } catch (error) {
+        if (error.response?.status === 409 && error.response?.data?.error_code === 'CONFIRM_CLEAR_MATCHES') {
+            const count = error.response?.data?.data?.matches_to_delete ?? 0
+            const msg = error.response?.data?.message || `Đổi thể thức sẽ xoá ${count} trận đã xếp. Bạn có chắc muốn tiếp tục?`
+            if (window.confirm(msg)) {
+                if (data instanceof FormData) {
+                    data.set('confirm_clear_matches', '1')
+                    await updateMiniTournament(id, data)
+                } else {
+                    await updateMiniTournament(id, { ...data, confirm_clear_matches: true })
+                }
+            }
+            return
+        }
         console.error('Error updating mini tournament:', error)
         applyServerValidationErrors(error)
         toast.error(getApiErrorMessage(error, 'Cập nhật kèo đấu thất bại.'))

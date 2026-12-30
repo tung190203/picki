@@ -356,6 +356,14 @@ export default {
                 mini.value = { ...mini.value, ...updated }
                 toast.success('Cập nhật thông tin kèo đấu thành công!')
             } catch (error) {
+                if (error.response?.status === 409 && error.response?.data?.error_code === 'CONFIRM_CLEAR_MATCHES') {
+                    const count = error.response?.data?.data?.matches_to_delete ?? 0
+                    const msg = error.response?.data?.message || `Đổi thể thức sẽ xoá ${count} trận đã xếp. Bạn có chắc muốn tiếp tục?`
+                    if (window.confirm(msg)) {
+                        await updateMiniTournament(id, { ...payload, confirm_clear_matches: true })
+                    }
+                    return
+                }
                 toast.error(error.response?.data?.message || 'Đã xảy ra lỗi khi cập nhật thông tin giải đấu.')
             }
         }
@@ -1012,8 +1020,17 @@ export default {
         const cancelRecurrenceSeries = async () => {
             const id = mini.value.id
             try {
-                await MiniTournamnetService.cancelRecurrenceSeries(id)
-                toast.success('Đã hủy toàn bộ chuỗi kèo đấu lặp lại!')
+                const res = await MiniTournamnetService.cancelRecurrenceSeries(id)
+                const deletedCount = res?.deleted_count ?? 0
+                const skipped = Array.isArray(res?.skipped) ? res.skipped : []
+                if (skipped.length > 0) {
+                    const reasons = skipped
+                        .map((s) => `${s.name || '#' + s.id} (${s.reason})`)
+                        .join('; ')
+                    toast.warning(`Đã hủy ${deletedCount} buổi. Còn ${skipped.length} buổi không hủy được: ${reasons}`)
+                } else {
+                    toast.success('Đã hủy toàn bộ chuỗi kèo đấu lặp lại!')
+                }
                 setTimeout(() => {
                     router.push('/')
                 }, 1500)
