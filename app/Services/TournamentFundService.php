@@ -237,12 +237,12 @@ class TournamentFundService
             ]
         );
 
-        // Sync Participant.payment_status = PAY_PENDING (đã nộp, chờ duyệt)
+        // Sync Participant.payment_status = WAITING_CONFIRM (đã nộp biên lai, chờ duyệt)
         $participant = Participant::where('tournament_id', $tournament->id)
             ->where('user_id', $user->id)
             ->first();
         if ($participant) {
-            $participant->update(['payment_status' => PaymentStatusEnum::PAY_PENDING]);
+            $participant->update(['payment_status' => PaymentStatusEnum::WAITING_CONFIRM]);
         }
 
         // Nếu có tournament fund collection, tạo contribution

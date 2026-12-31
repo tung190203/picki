@@ -348,6 +348,8 @@ class MiniTournamentPaymentController extends Controller
                         $myPayment->load(['user', 'confirmer']);
                         $payments[] = $myPayment;
                     }
+
+                    $participant->update(['payment_status' => PaymentStatusEnum::WAITING_CONFIRM]);
                 }
 
                 // Cập nhật payment của từng guest
@@ -396,7 +398,7 @@ class MiniTournamentPaymentController extends Controller
                 }
 
                 MiniParticipant::whereIn('id', $guestIds)
-                    ->update(['payment_status' => PaymentStatusEnum::PENDING->value]);
+                    ->update(['payment_status' => PaymentStatusEnum::WAITING_CONFIRM->value]);
 
                 DB::commit();
 
@@ -449,6 +451,8 @@ class MiniTournamentPaymentController extends Controller
                     'confirmed_by' => null,
                 ]);
             }
+
+            $participant->update(['payment_status' => PaymentStatusEnum::WAITING_CONFIRM]);
 
             DB::commit();
 
@@ -776,6 +780,9 @@ class MiniTournamentPaymentController extends Controller
                         );
                     }
                 }
+            } else {
+                // Từ chối biên lai -> đưa payment_status về pending để người chơi nộp lại
+                $participant->update(['payment_status' => PaymentStatusEnum::PENDING]);
             }
 
             $payment->load('user');
