@@ -18,12 +18,14 @@ class TournamentPaymentConfirmedNotification extends ClubNotificationBase
     public function toDatabase(object $notifiable): array
     {
         $tournament = $this->payment->tournament;
+        $tournamentId = $tournament?->id ?? $this->payment->tournament_id;
+        $tournamentName = $tournament?->name ?? '';
 
         return self::payload(
             'Xác nhận thanh toán thành công',
-            "Thanh toán phí giải đấu \"{$tournament->name}\" đã được xác nhận.",
+            "Thanh toán phí giải đấu \"{$tournamentName}\" đã được xác nhận.",
             [
-                'tournament_id' => $tournament->id,
+                'tournament_id' => $tournamentId,
                 'payment_id' => $this->payment->id,
             ]
         );
