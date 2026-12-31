@@ -527,7 +527,7 @@ export default {
             // Fallback cho dữ liệu cũ chưa có auto_payment_created:
             // auto-split chỉ coi là đã chia khoản thu khi xuất hiện trạng thái chờ/nộp tiền.
             return (mini.value?.participants || []).some((p) =>
-                p.payment_status === 'pending' || p.payment_status === 'paid'
+                p.payment_status === 'pending' || p.payment_status === 'paid' || p.payment_status === 'waiting_confirm'
             )
         })
 

@@ -1543,7 +1543,7 @@ const canShowPaymentButton = computed(() => {
   if (!hasFinancialManagement.value) return false
   if (tournament.value?.auto_split_fee) {
     return (tournament.value?.participants || []).some(
-      p => ['pending', 'paid', 'pay_pending'].includes(p.payment_status)
+      p => ['pending', 'paid', 'pay_pending', 'waiting_confirm'].includes(p.payment_status)
     )
   }
   return true
@@ -1554,7 +1554,7 @@ const canManagePayments = computed(() => {
   if (!isCreator.value) return false
   if (tournament.value?.auto_split_fee) {
     return (tournament.value?.participants || []).some(
-      p => ['pending', 'paid', 'pay_pending'].includes(p.payment_status)
+      p => ['pending', 'paid', 'pay_pending', 'waiting_confirm'].includes(p.payment_status)
     )
   }
   return true

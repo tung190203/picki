@@ -501,7 +501,7 @@ class TournamentPaymentController extends Controller
                 // Cập nhật payment_status cho guests
                 $guestPaymentStatus = $tournament->auto_approve
                     ? PaymentStatusEnum::CONFIRMED->value
-                    : PaymentStatusEnum::PENDING->value;
+                    : PaymentStatusEnum::WAITING_CONFIRM->value;
                 Participant::whereIn('id', $guestIds)
                     ->update(['payment_status' => $guestPaymentStatus]);
 
@@ -568,7 +568,7 @@ class TournamentPaymentController extends Controller
                         ]);
                     } else {
                         $participant->update([
-                            'payment_status' => PaymentStatusEnum::PAY_PENDING,
+                            'payment_status' => PaymentStatusEnum::WAITING_CONFIRM,
                         ]);
                     }
                 }
@@ -600,7 +600,7 @@ class TournamentPaymentController extends Controller
                         ]);
                     } else {
                         $participant->update([
-                            'payment_status' => PaymentStatusEnum::PAY_PENDING,
+                            'payment_status' => PaymentStatusEnum::WAITING_CONFIRM,
                         ]);
                     }
                 }
