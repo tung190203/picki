@@ -65,9 +65,9 @@ class DispatchBoardService
             ->with([
                 'group:id,name',
                 'tournamentType:id,tournament_id,format,match_rules',
-                'homeTeam.members:id,full_name',
+                'homeTeam.members:users.id,users.full_name',
                 'homeTeam.guestMembers.participant:id,guest_name',
-                'awayTeam.members:id,full_name',
+                'awayTeam.members:users.id,users.full_name',
                 'awayTeam.guestMembers.participant:id,guest_name',
                 'referee:id,full_name',
                 'submittedBy:id,full_name',

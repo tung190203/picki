@@ -567,14 +567,20 @@ class Tournament extends Model
 
     public function hasScoringPermission(int $userId): bool
     {
-        if (User::isAppAdmin($userId)) {
+        if (User::isAppAdmin($userId) || (int) $this->created_by === $userId) {
             return true;
         }
 
-        return $this->staff->contains(
+        $isStaff = $this->staff->contains(
             fn ($staff) => (int) $staff->pivot->user_id === $userId
             && in_array((int) $staff->pivot->role, [TournamentStaff::ROLE_ORGANIZER, TournamentStaff::ROLE_STAFF, TournamentStaff::ROLE_REFEREE])
         );
+
+        if ($isStaff) {
+            return true;
+        }
+
+        return $this->courts()->where('referee_user_id', $userId)->exists();
     }
 
     public function getHasFeeAttribute(): bool

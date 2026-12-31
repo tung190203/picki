@@ -25,10 +25,18 @@ class RefereeMatchService
     {
         $today = now()->toDateString();
 
+        $isAppAdmin = User::isAppAdmin((int) $user->id);
+
         $tournaments = Tournament::query()
             ->whereIn('status', [Tournament::DRAFT, Tournament::OPEN])
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
-            ->whereHas('staff', fn ($q) => $q->where('user_id', $user->id))
+            ->when(!$isAppAdmin, function ($q) use ($user) {
+                $q->where(function ($sub) use ($user) {
+                    $sub->where('created_by', $user->id)
+                        ->orWhereHas('staff', fn ($sq) => $sq->where('user_id', $user->id))
+                        ->orWhereHas('courts', fn ($cq) => $cq->where('referee_user_id', $user->id));
+                });
+            })
             ->with([
                 'competitionLocation:id,name',
                 'staff' => fn ($q) => $q->where('user_id', $user->id),
@@ -162,9 +170,9 @@ class RefereeMatchService
                 'tournamentCourt:id,name,referee_user_id',
                 'tournamentCourt.referee:id,full_name',
                 'referee:id,full_name',
-                'homeTeam.members:id,full_name',
+                'homeTeam.members:users.id,users.full_name',
                 'homeTeam.guestMembers.participant:id,guest_name',
-                'awayTeam.members:id,full_name',
+                'awayTeam.members:users.id,users.full_name',
                 'awayTeam.guestMembers.participant:id,guest_name',
                 'results',
             ])
@@ -266,9 +274,9 @@ class RefereeMatchService
             }
 
             $match->load([
-                'homeTeam.members:id,full_name',
+                'homeTeam.members:users.id,users.full_name',
                 'homeTeam.guestMembers.participant:id,guest_name',
-                'awayTeam.members:id,full_name',
+                'awayTeam.members:users.id,users.full_name',
                 'awayTeam.guestMembers.participant:id,guest_name',
             ]);
 
@@ -436,9 +444,9 @@ class RefereeMatchService
             ])
             ->with([
                 'tournamentCourt:id,name',
-                'homeTeam.members:id,full_name',
+                'homeTeam.members:users.id,users.full_name',
                 'homeTeam.guestMembers.participant:id,guest_name',
-                'awayTeam.members:id,full_name',
+                'awayTeam.members:users.id,users.full_name',
                 'awayTeam.guestMembers.participant:id,guest_name',
             ])
             ->get();
@@ -547,17 +555,17 @@ class RefereeMatchService
     private function resolveUserRoles(Tournament $tournament, int $userId): array
     {
         $roles = [];
-        if ($tournament->hasOrganizer($userId)) {
+        if ($tournament->hasOrganizer($userId) || (int) $tournament->created_by === $userId || User::isAppAdmin($userId)) {
             $roles[] = TournamentStaff::ROLE_ORGANIZER;
         }
         if ($tournament->hasBtc($userId)) {
             $roles[] = TournamentStaff::ROLE_STAFF;
         }
-        if ($tournament->hasReferee($userId)) {
+        if ($tournament->hasReferee($userId) || $tournament->courts->contains(fn ($c) => (int) $c->referee_user_id === $userId)) {
             $roles[] = TournamentStaff::ROLE_REFEREE;
         }
 
-        return $roles;
+        return array_values(array_unique($roles));
     }
 
     private function formatRoundLabel(Matches $m): string
