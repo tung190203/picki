@@ -267,15 +267,29 @@ class RoundRobinSchedulerService
                 $stats[$pid]['total_point_diff'] -= $pointDiff;
             }
 
-            // Wins/losses dựa trên số set thắng
+            // Wins/losses dựa trên số set thắng; nếu bằng set (hoặc dữ liệu cũ thiếu won_set) thì fallback team_win_id / tổng điểm
+            $team1Won = false;
+            $team2Won = false;
             if ($s1_sets > $s2_sets) {
+                $team1Won = true;
+            } elseif ($s2_sets > $s1_sets) {
+                $team2Won = true;
+            } elseif ($match->team_win_id !== null) {
+                $team1Won = (int) $match->team_win_id === (int) $match->team1_id;
+                $team2Won = (int) $match->team_win_id === (int) $match->team2_id;
+            } elseif ($t1_score !== $t2_score) {
+                $team1Won = $t1_score > $t2_score;
+                $team2Won = $t2_score > $t1_score;
+            }
+
+            if ($team1Won) {
                 foreach ($p1List as $pid) {
                     $stats[$pid]['wins']++;
                 }
                 foreach ($p2List as $pid) {
                     $stats[$pid]['losses']++;
                 }
-            } elseif ($s2_sets > $s1_sets) {
+            } elseif ($team2Won) {
                 foreach ($p2List as $pid) {
                     $stats[$pid]['wins']++;
                 }

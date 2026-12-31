@@ -164,7 +164,7 @@ class StandingsService
             }
         }
 
-        $played = $matches->count(); // Số leg đã chơi
+        $played = $wins + $draws + $losses; // Chỉ đếm số trận/leg thực sự đã đấu (không đếm trận chưa đấu)
 
         return [
             'team_id' => $teamId,
